@@ -13,7 +13,7 @@ import SwiftUI
 /// can't be edited — the clip's verbatim copy/paste fidelity lives elsewhere.
 struct SelectableText: NSViewRepresentable {
     let text: String
-    var font: NSFont = .systemFont(ofSize: 13)
+    var font: NSFont = .systemFont(ofSize: Theme.FontSize.body)
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSTextView.scrollableTextView()
@@ -33,6 +33,7 @@ struct SelectableText: NSViewRepresentable {
             textView.textContainer?.widthTracksTextView = true
             textView.font = font
             textView.textColor = NSColor(Theme.Text.t1)
+            textView.applyThemeTextChrome()
             textView.string = text
         }
         return scroll
@@ -55,16 +56,22 @@ struct JSONInspectorView: View {
     let raw: String
 
     @State private var showFormatted = true
+    /// Between the segments and around them; equal to `Radius.control − Radius.chip`.
+    private static let segmentGap = Theme.Radius.control - Theme.Radius.chip
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Picker("", selection: $showFormatted) {
-                Text("Formatted", bundle: .module).tag(true)
-                Text("Raw Text", bundle: .module).tag(false)
+            HStack(spacing: Self.segmentGap) {
+                InspectorSegment(label: Text("Formatted", bundle: .module), isSelected: showFormatted) { showFormatted = true }
+                InspectorSegment(label: Text("Raw Text", bundle: .module), isSelected: !showFormatted) { showFormatted = false }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+            // The segments' corners are the control's less this padding, so the two curves run parallel.
+            .padding(Self.segmentGap)
+            .background(Theme.Control.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                    .strokeBorder(Theme.Control.hairline, lineWidth: 1)
+            }
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
 
@@ -72,11 +79,39 @@ struct JSONInspectorView: View {
 
             SelectableText(
                 text: showFormatted ? formatted : raw,
-                font: .monospacedSystemFont(ofSize: 12.5, weight: .regular)
+                font: .monospacedSystemFont(ofSize: Theme.FontSize.callout, weight: .regular)
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.Surface.coal)
         }
+    }
+}
+
+/// One choice of the Formatted / Raw Text switch, drawn in the line ladder as a selected pinboard chip
+/// is: selected `l2` with `t1`, hovered `l1` with `t1`, otherwise `t2`. The system segmented control
+/// marks its selection in the system accent.
+private struct InspectorSegment: View {
+    let label: Text
+    let isSelected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            label
+                .font(.system(size: Theme.FontSize.callout, weight: .semibold))
+                .foregroundStyle(isSelected || hovering ? Theme.Text.t1 : Theme.Text.t2)
+                .padding(.horizontal, 10)
+                .frame(height: 22)
+                .background(isSelected ? Theme.Line.l2 : hovering ? Theme.Line.l1 : Color.clear,
+                            in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .onHover { hovering = $0 }
+        .animation(Theme.Motion.ease, value: hovering)
+        .animation(Theme.Motion.ease, value: isSelected)
     }
 }
 
@@ -105,7 +140,7 @@ struct BoundedPlainText: View {
 
     private func notice(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11, weight: .semibold))
+            .font(.system(size: Theme.FontSize.subheadline, weight: .semibold))
             .foregroundStyle(Theme.Text.t2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 18)
@@ -134,7 +169,7 @@ struct InspectorView: View {
                 .background(Theme.Surface.coal)
         } else if item.kind == .image {
             // An image item whose file went missing — show a clear placeholder, not blank.
-            ImageUnavailableView(symbolSize: 40, textSize: 14)
+            ImageUnavailableView(symbolHeight: 32, textSize: Theme.FontSize.title3)
                 .background(Theme.Surface.coal)
         } else {
             // Detection runs on the bounded inline `text` (cheap); each branch is a pure display
@@ -165,7 +200,7 @@ struct PinTitlebarButton: View {
             apply(isPinned)
         } label: {
             Image(systemName: isPinned ? "pin.fill" : "pin")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: Theme.FontSize.body, weight: .semibold))
                 .foregroundStyle(isPinned ? Theme.accent : Theme.Text.t3)
                 .frame(width: 32, height: 22)
                 .contentShape(Rectangle())

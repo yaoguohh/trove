@@ -3,13 +3,14 @@ import SwiftUI
 /// Pinboard colors by stored NAME ("red", "blue", …), so the hues can change without migrating data.
 /// The hues themselves are `Theme.Hue`.
 enum PinboardColor {
-    static let palette = ["red", "orange", "yellow", "green", "teal", "blue", "purple"]
+    /// What a new pinboard is given, in turn. "orange" and "pink" are retired: no new pinboard gets them.
+    static let palette = ["red", "yellow", "green", "teal", "blue", "purple"]
 
     static func color(named name: String) -> Color {
         switch name {
         case "red": Theme.Hue.red
-        case "orange": Theme.Hue.orange
-        case "yellow": Theme.Hue.yellow
+        // "orange" was the accent itself, so an orange pinboard read as selected; it shows yellow now.
+        case "yellow", "orange": Theme.Hue.yellow
         case "green": Theme.Hue.green
         case "teal": Theme.Hue.teal
         case "purple": Theme.Hue.purple

@@ -20,7 +20,7 @@ struct ImageCardBody: View {
                     .overlay { RoundedRectangle(cornerRadius: Theme.Radius.media, style: .continuous).strokeBorder(Theme.Line.l2, lineWidth: 1) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
-                ImageUnavailableView(symbolSize: 28, textSize: 13)
+                ImageUnavailableView(symbolHeight: 22, textSize: Theme.FontSize.body)
             }
         }
     }

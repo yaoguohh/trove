@@ -155,7 +155,7 @@ final class CardDragView: NSView, NSDraggingSource {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingTail
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 15, weight: .semibold),
+            .font: NSFont.systemFont(ofSize: Theme.FontSize.title3, weight: .semibold),
             .foregroundColor: NSColor(Theme.Text.t1),
             .paragraphStyle: paragraph
         ]

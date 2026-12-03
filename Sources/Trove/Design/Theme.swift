@@ -1,19 +1,19 @@
 import AppKit
 import SwiftUI
 
-/// Single source of truth for Trove's look: every color, radius, shadow and motion value a view
-/// uses is a token here (docs/DESIGN.md has the rules and the few exceptions). The palette is
+/// Single source of truth for Trove's look: every color, type size, radius, shadow and motion value a
+/// view uses is a token here (docs/DESIGN.md has the rules and the few exceptions). The palette is
 /// "anthracite", from the Tern design system: cool blue-gray neutrals with one warm ember accent,
-/// expressed as ladders — surface, text, line, accent-alpha — so every state change is one step up a
+/// expressed as ladders — surface, text, line, accent — so every state change is one step up a
 /// ladder. Trove is dark-only (AppDelegate pins `.darkAqua`), so each token has exactly one value.
 enum Theme {
     /// Surfaces step lighter as they rise: coal → card → raise.
     enum Surface {
         /// Ground: inspector background.
         static let coal = Color(hex: 0x121419)
-        /// Cards and controls. Opaque so a card fully occludes the blurred desktop behind the glass.
+        /// Opaque panes: the peek bubble, the welcome window's permission card, a dragged card's image.
         static let card = Color(hex: 0x1A1E25)
-        /// A hovered control, the rename button's disc.
+        /// A small control laid over content: the rename button's disc on a card.
         static let raise = Color(hex: 0x252932)
         /// A clip card on the panel's glass, as Tern's dark cards: the text color at 6%, so the glass
         /// shows through and the card reads as a lighter pane of it rather than a dark hole.
@@ -47,47 +47,69 @@ enum Theme {
         static let t3 = Color(hex: 0x6B7280)   // labels / icons / footers
     }
 
+    /// Type sizes: the macOS text styles at their default sizes, nothing in between, and nothing
+    /// readable under `subheadline`. SF Symbols set by a font take these too. The card sizes pick from
+    /// them (`CardMetrics`, ADR 0020).
+    enum FontSize {
+        static let subheadline: CGFloat = 11
+        static let callout: CGFloat = 12
+        static let body: CGFloat = 13
+        static let title3: CGFloat = 15
+        static let title2: CGFloat = 17
+    }
+
     /// White-alpha ladder for hover fills and hairlines. A hairline is a 1pt stroke of `l2`, never a
     /// border, so it never shifts layout.
     enum Line {
-        static let l1 = Color.white.opacity(0.07)   // hover fill
-        static let l2 = Color.white.opacity(0.10)   // hairline
+        static let l1 = Color.white.opacity(0.07)   // hover fill, a button's pane
+        static let l2 = Color.white.opacity(0.10)   // hairline, selected fill
         static let l3 = Color.white.opacity(0.15)   // strong hairline (active control)
-        static let l4 = Color.white.opacity(0.24)   // separators / grips
+        static let l4 = Color.white.opacity(0.24)   // separators / grips, selected text
         /// Top inner highlight on raised surfaces (Tern's `--glass-hi` in dark).
         static let glassHi = Color.white.opacity(0.05)
     }
 
-    /// The alpha steps for tinting a color — the accent, a hue, a semantic color — into a fill or a
-    /// line, so every tinted surface in the app reads at the same strength.
+    /// The alpha steps for tinting an identity hue into a fill or a line, so every tinted surface in the
+    /// app reads at the same strength. Warm colors never fill (docs/DESIGN.md "强调色与着色"): `fill` is
+    /// only the placeholder behind a source app or site that has no icon of its own.
     enum Tint {
         static let fill = 0.16
+        /// Status menu only, until it is redone.
         static let hairline = 0.22
         /// The source app's color glowing from a card's top-left corner (Tern's accent glow on its glass),
         /// at the corner; it fades out across the card.
         static let sourceGlow = 0.22
     }
 
-    /// The one accent. Used at fixed alpha steps for fills and rings; never a second brand hue.
-    static let accent = Color(hex: 0xE8734A)        // ember
+    /// The one accent, ember, and only for "now": the selection, the one primary action, a search
+    /// match, a shortcut being recorded. Never a second brand hue, and never a fill: ember is a line, a
+    /// label or an icon (ADR 0022).
+    static let accent = Color(hex: 0xE8734A)        // ember: lines and icons — the selected card, recording
+    /// The accent ladder.
     enum Accent {
-        static let fill = Theme.accent.opacity(Tint.fill)          // selected chip / primary button fill
-        static let ring = Theme.accent.opacity(0.18)               // focus / selection outer ring
-        static let hairline = Theme.accent.opacity(Tint.hairline)
+        /// Ember one step lighter on the same hue, for a primary button's label. The button's neutral
+        /// pane (`Control.fill`) over a white desktop takes plain ember to 4.1:1; this keeps 4.8:1 even
+        /// under the pointer. Only for button labels.
+        static let label = Color(hex: 0xFC8A62)
         static let highlight = Theme.accent.opacity(0.28)          // search-match highlight
+        /// Status menu only, until it is redone: warm fills are retired (ADR 0022).
+        static let fill = Theme.accent.opacity(Tint.fill)
+        static let hairline = Theme.accent.opacity(Tint.hairline)
     }
 
-    /// Semantic colors are independent of the accent.
+    /// Semantic colors are independent of the accent and only color icons (the status menu's warning
+    /// text and fill go when it is redone).
     enum Semantic {
-        static let warn = Color(hex: 0xE89C4A)
+        /// Amber, toward yellow so it can't pass for ember (OKLCH hue 78 against ember's 40).
+        static let warn = Color(hex: 0xEFB146)
     }
 
     /// The identity hues: anthracite's bright terminal set, balanced against the dark card surface.
     /// Pinboards pick one by name; a source app without a readable icon gets one by its name's hash.
-    /// Never used for chrome or state — that is the accent's job.
+    /// Never used for chrome or state — that is the accent's job. There is no orange: it was the
+    /// accent itself, so an orange pinboard read as selected (pinboards stored as "orange" show yellow).
     enum Hue {
         static let red = Color(hex: 0xEF7A72)
-        static let orange = Theme.accent
         static let yellow = Color(hex: 0xF0D88A)
         static let green = Color(hex: 0x9CC98A)
         static let teal = Color(hex: 0x8CD0C2)
@@ -96,7 +118,7 @@ enum Theme {
         /// Only for pinboards created before v1.2.0, whose stored color name is "pink".
         static let pink = Color(hex: 0xE2A3C0)
 
-        static let all = [red, orange, yellow, green, teal, blue, purple]
+        static let all = [red, yellow, green, teal, blue, purple]
     }
 
     /// Fixed radii, smallest to largest. App-style icons are the one exception: they use the macOS
@@ -110,6 +132,17 @@ enum Theme {
         static let panel: CGFloat = 16
 
         static func icon(size: CGFloat) -> CGFloat { size * 0.22 }
+    }
+
+    /// Buttons (`ControlButtonStyle`): a neutral pane from the line ladder whatever the action, so warm
+    /// colors never fill. The window's one primary action colors only its label, ember.
+    enum Control {
+        static let fill = Line.l1
+        /// One step up the ladder under the pointer (docs/DESIGN.md "悬停").
+        static let hoverFill = Line.l2
+        static let hairline = Line.l2
+        static let label = Text.t1
+        static let primaryLabel = Accent.label
     }
 
     /// Shadows by elevation. Everything that casts one uses one of these.

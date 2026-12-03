@@ -63,7 +63,7 @@ struct PeekView: View {
             opensInBrowser = false
         }
         return Image(systemName: opensInBrowser ? "arrow.up.right" : "arrow.up.left.and.arrow.down.right")
-            .font(.system(size: 10, weight: .semibold))
+            .font(.system(size: Theme.FontSize.subheadline, weight: .semibold))
             .foregroundStyle(Theme.Text.t3)
             .frame(width: PeekController.hintWidth, height: PeekController.lineHeight, alignment: .trailing)
             .allowsHitTesting(false)
@@ -78,7 +78,7 @@ struct PeekView: View {
                 .scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if item.kind == .image {
-            ImageUnavailableView(symbolSize: 30, textSize: 12)
+            ImageUnavailableView(symbolHeight: 24, textSize: Theme.FontSize.callout)
         } else {
             Text(item.text.prefix(PeekController.bubbleTextCap))
                 .font(Font(PeekController.textFont))

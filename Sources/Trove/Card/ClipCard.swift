@@ -31,9 +31,9 @@ struct ClipCard: View {
         SourceAppIconProvider.accentColor(for: item, fallback: sourceStyle.color)
     }
 
-    /// Selection = one step up the glass + a 1.5pt accent hairline + a soft 18% outer ring (Tern's focus
-    /// ring), instead of a thick system-blue stroke.
-    private static let ringWidth: CGFloat = 4
+    /// The selected card's ember line, inside the edge. With the card one step up the glass it is all the
+    /// selection needs; an outer ember ring turned brown over the glass (ADR 0022).
+    private static let selectedLineWidth: CGFloat = 1.5
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous)
@@ -72,16 +72,8 @@ struct ClipCard: View {
         }
         .clipShape(shape)
         .overlay {
-            // Hairline (l2) at rest; the accent hairline when selected.
-            shape.strokeBorder(isSelected ? Theme.accent : Theme.Line.l2, lineWidth: isSelected ? 1.5 : 1)
-        }
-        .overlay {
-            // Outer ring sits fully outside the card edge: the overlay is inflated by half the ring
-            // width so a centered stroke spans exactly [edge, edge + ringWidth].
-            RoundedRectangle(cornerRadius: metrics.cornerRadius + Self.ringWidth / 2, style: .continuous)
-                .stroke(Theme.Accent.ring, lineWidth: Self.ringWidth)
-                .padding(-Self.ringWidth / 2)
-                .opacity(isSelected ? 1 : 0)
+            // Hairline (l2) at rest; the accent line when selected, inside the edge like the hairline.
+            shape.strokeBorder(isSelected ? Theme.accent : Theme.Line.l2, lineWidth: isSelected ? Self.selectedLineWidth : 1)
         }
         .animation(Theme.Motion.out(), value: isHovered)
         .animation(Theme.Motion.out(), value: isSelected)
@@ -180,7 +172,7 @@ private struct ClipCardMetaRow: View {
                     .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
             } else if item.isPinned {
                 Image(systemName: "pin.fill")
-                    .font(.system(size: metrics.detailSize - 1, weight: .semibold))
+                    .font(.system(size: metrics.detailSize, weight: .semibold))
                     .foregroundStyle(Theme.Text.t2)
                     .rotationEffect(.degrees(45))
                     .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
@@ -188,7 +180,7 @@ private struct ClipCardMetaRow: View {
             if item.isTruncated {
                 // Only the rare ceiling-hit clip: honest signal that paste won't include the tail.
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: metrics.detailSize - 1, weight: .semibold))
+                    .font(.system(size: metrics.detailSize, weight: .semibold))
                     .foregroundStyle(Theme.Semantic.warn)
                     .help(String(localized: "This clip was too large and was shortened; pasting will not include the full content.", bundle: .module))
                     .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)

@@ -219,6 +219,11 @@ struct ClipStoreDeletePinboardTests {
 @MainActor
 struct ClipStorePinboardReorderTests {
     // Default seeded order is [Favorites, Work, Code].
+    @Test func defaultPinboardsUseNoRetiredColor() {
+        let (store, _) = makeTempStore()
+        #expect(store.pinboards.map(\.colorName) == ["yellow", "blue", "purple"])
+    }
+
     @Test func movesToEnd() {
         let (store, _) = makeTempStore()
         let ids = store.pinboards.map(\.id)

@@ -31,12 +31,10 @@ struct PinboardStrip: View {
                 )
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 17, weight: .medium))
-                    .frame(width: itemHeight, height: itemHeight)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.pressable)
-            .foregroundStyle(Theme.Text.t1)
+            .buttonStyle(.toolbarIcon)
+            .help(String(localized: "New Pinboard", bundle: .module))
+            .accessibilityLabel(Text("New Pinboard", bundle: .module))
         }
         .coordinateSpace(name: Self.rowSpace)
         .onPreferenceChange(ChipFramePreferenceKey.self) { frames in
@@ -181,18 +179,20 @@ struct TopPinboardButton: View {
                     .fill(color)
                     .frame(width: 11, height: 11)
                 Text(pinboard.name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isSelected ? Theme.Text.t1 : Theme.Text.t2)
+                    .font(.system(size: Theme.FontSize.body, weight: .semibold))
+                    .foregroundStyle(isSelected || hovering ? Theme.Text.t1 : Theme.Text.t2)
             }
             .padding(.horizontal, 10)
             .frame(maxHeight: .infinity)
-            // Selected: the pinboard's own color at 16% (Tern's selected-fill step); hover: l1.
-            .background(isSelected ? color.opacity(Theme.Tint.fill) : hovering ? Theme.Line.l1 : Color.clear, in: Capsule())
+            // Up the line ladder, never the pinboard's color (its dot carries that): hovered l1,
+            // selected l2.
+            .background(isSelected ? Theme.Line.l2 : hovering ? Theme.Line.l1 : Color.clear, in: Capsule())
             // Without this the padding around the label isn't tappable (.plain buttons
             // only hit the text/icon), which made the pill feel unclickable at its edges.
             .contentShape(Capsule())
         }
         .buttonStyle(.pressable)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .onHover { hovering = $0 }
         .animation(Theme.Motion.ease, value: hovering)
         .animation(Theme.Motion.ease, value: isSelected)

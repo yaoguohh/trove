@@ -71,12 +71,12 @@ the menu-bar menu shows a warning row while either is missing:
 
 - **Accessibility** — named **Device Control and Data Access** from macOS 27 (System Settings →
   Privacy & Security) — lets Trove put the clip you choose into the app you were in, by sending it
-  `⌘V`. Without it, choosing a clip only copies it to the clipboard. **Allow…** in the welcome window
-  (or **Turn On Auto-Paste…** in the menu) opens that page with a small panel beside it: drag Trove's
+  `⌘V`. Without it, choosing a clip only copies it to the clipboard. **Allow** in the welcome window
+  (or **Turn On Auto-Paste** in the menu) opens that page with a small panel beside it: drag Trove's
   icon into the list.
 - **Paste from Other Apps** (macOS 15.4 and later, System Settings → Privacy & Security): allow
   Trove there, or macOS asks every time Trove records a copy — and Trove records nothing when it is
-  denied. The menu's **Allow Clipboard Access…** row opens that page.
+  denied. The menu's **Allow Clipboard Access** row opens that page.
 
 ## Privacy
 
@@ -100,7 +100,7 @@ Everything stays on your Mac.
 ## Updates
 
 Trove checks for updates automatically in the background and via **menu bar → “Check for
-Updates…”**, using Sparkle with EdDSA-signed appcasts (independent of Apple notarization).
+Updates”**, using Sparkle with EdDSA-signed appcasts (independent of Apple notarization).
 
 ## Build (from source)
 

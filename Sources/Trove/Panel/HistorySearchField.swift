@@ -14,14 +14,14 @@ struct HistorySearchField: View {
             // the text's cap-height middle. Baseline alignment put it 0.7pt low.
             HStack(alignment: .center, spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: Theme.FontSize.body, weight: .semibold))
                     .foregroundStyle(Theme.Text.t3)
 
                 // Placeholder always shows when empty; the field is always the text first
                 // responder so typing never loses its first character.
                 TextField("", text: $query, prompt: Text("Clipboard history", bundle: .module))
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: Theme.FontSize.body, weight: .semibold))
                     .foregroundStyle(Theme.Text.t1)
                     .frame(width: 150) // fixed width: animating it shifted the pinboards and made clicks miss
                     .focused(focus, equals: .search)
@@ -38,12 +38,14 @@ struct HistorySearchField: View {
                     query = ""   // the onChange(of: query) above re-activates the history scope
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: Theme.FontSize.callout, weight: .semibold))
                         .frame(width: 18, height: 18)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
                 .foregroundStyle(Theme.Text.t3)
+                .help(String(localized: "Clear Search", bundle: .module))
+                .accessibilityLabel(Text("Clear Search", bundle: .module))
             }
         }
         .padding(.horizontal, 12)

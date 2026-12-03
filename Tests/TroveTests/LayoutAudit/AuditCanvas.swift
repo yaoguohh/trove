@@ -293,9 +293,15 @@ final class AuditCanvas {
         }
     }
 
+    /// How far below the Latin baseline a Han character's face ends, in ems (measured in the system
+    /// font's PingFang SC: 1.34pt at 13pt).
+    static let hanFaceDrop = 0.103
+
     /// The top of a text run's ink and its baseline: the bottom of the densest band of rows, so
-    /// descenders (p, y, g) don't pull it down.
-    func textLine(_ box: Box, bg: RGB) -> (top: Double, baseline: Double, center: Double) {
+    /// descenders (p, y, g) don't pull it down. `han`: the run is set in Han characters, which have no
+    /// baseline and no descenders; their visible bottom is the bottom of the characters' faces, a little
+    /// below the Latin baseline (docs/DESIGN.md "对齐").
+    func textLine(_ box: Box, bg: RGB, han: Bool = false) -> (top: Double, baseline: Double, center: Double) {
         let (xs, ys) = pixelRange(box.rect)
         guard !xs.isEmpty, !ys.isEmpty else { return (box.minY, box.maxY, box.midY) }
         var strongest = 0.0
@@ -307,9 +313,36 @@ final class AuditCanvas {
             counts.append(n)
         }
         let peak = counts.max() ?? 0
-        let last = counts.lastIndex { Double($0) >= Double(peak) * 0.3 } ?? (counts.count - 1)
+        let last = han
+            ? counts.lastIndex { $0 > 0 } ?? (counts.count - 1)
+            : counts.lastIndex { Double($0) >= Double(peak) * 0.3 } ?? (counts.count - 1)
         let baseline = Double(ys.lowerBound + last + 1) / scale
         return (box.minY, baseline, (box.minY + baseline) / 2)
+    }
+
+    /// `box` without a focused field's insertion point at its left: a bar under 3pt wide and as tall as
+    /// the line, taller than any letter beside it. Text with a space after its first word leaves the bar
+    /// in a run of its own; Chinese has none, so the bar joins the text.
+    func droppingInsertionPoint(_ box: Box, bg: RGB, minDiff: Double = 25) -> Box {
+        let (xs, ys) = pixelRange(box.rect)
+        guard !xs.isEmpty, !ys.isEmpty else { return box }
+        func height(_ x: Int) -> Int {
+            let inked = ys.filter { pixel(x, $0).distance(to: bg) >= minDiff }
+            guard let top = inked.first, let bottom = inked.last else { return 0 }
+            return bottom - top + 1
+        }
+        let line = xs.map(height).max() ?? 0
+        let tall = { (x: Int) in height(x) >= line - Int(self.scale) }
+        // The bar's first full column, past an anti-aliased edge.
+        var x = xs.lowerBound
+        while x < xs.lowerBound + Int(scale), !tall(x) { x += 1 }
+        let bar = x
+        while x < xs.upperBound, x - bar < Int(3 * scale), tall(x) { x += 1 }
+        // Nothing as tall as the line at the left, or wider than a bar: no insertion point.
+        guard x > bar, x - bar < Int(3 * scale) else { return box }
+        // One more pixel for the bar's anti-aliased edge.
+        let start = Double(x + 1) / scale
+        return ink(in: CGRect(x: start, y: box.minY - 1, width: box.maxX - start + 1, height: box.height + 2), bg: bg, minDiff: minDiff, relative: 0) ?? box
     }
 
     /// Outer bounds of the filled shape under `seed`: scans out along the seed's row and column until
@@ -391,13 +424,19 @@ final class AuditReport {
     private var tableOpen = false
     private(set) var failures = 0
 
+    /// Whether the copy being measured is set in Han characters (Chinese).
+    static var hanCopy: Bool { AppInfo.language.hasPrefix("zh") }
+
     /// For lines through the visible edges of text and symbols: every glyph carries its own side bearing
     /// (about 0.5–1.5pt at these sizes, varying with the letter or symbol), so things laid out on one
-    /// line show that much spread in their ink.
-    static let glyphTolerance: Double = 1.5
+    /// line show that much spread in their ink. A Han character's face sits in its square with wider
+    /// margins (「出」 keeps 0.12 em on its right, 1.6pt at 13pt), so Chinese copy gets 2pt.
+    static var glyphTolerance: Double { hanCopy ? 2 : 1.5 }
     /// For text centered in a frame (half the difference of its two side bearings), and for a symbol
-    /// centered on a text line (each symbol's ink sits a little differently in its own box).
-    static let glyphCenterTolerance: Double = 0.75
+    /// centered on a text line (each symbol's ink sits a little differently in its own box). A Chinese
+    /// sentence ends in 「。」, whose dot keeps 0.16 em of its box on the right (2.1pt at 13pt), so
+    /// centered Chinese copy gets 1pt.
+    static var glyphCenterTolerance: Double { hanCopy ? 1 : 0.75 }
 
     func section(_ title: String, _ note: String? = nil) {
         lines.append("")
@@ -456,7 +495,7 @@ final class AuditReport {
     }
 
     func write(to url: URL) throws {
-        let header = "# 布局测量（\(AppInfo.language)）\n\n2 倍渲染，按看得见的像素量，单位 pt；偏差超过 0.5pt 记 ✗。比较文字和符号边缘的对齐线放宽到 1.5pt、文字居中和符号对文字的中线放宽到 0.75pt：每个字形自带 0.5–1.5pt 的左右留白，随字母和符号变。\n"
+        let header = "# 布局测量（\(AppInfo.language)）\n\n2 倍渲染，按看得见的像素量，单位 pt；偏差超过 0.5pt 记 ✗。比较文字和符号边缘的对齐线放宽到 \(String(format: "%g", Self.glyphTolerance))pt、文字居中和符号对文字的中线放宽到 \(String(format: "%g", Self.glyphCenterTolerance))pt：每个字形自带 0.5–1.5pt 的左右留白，随字母和符号变\(Self.hanCopy ? "；汉字的字面在字身框里留白更大（句末「。」尤其大），没有基线，底边量字面底边" : "")。\n"
         try (header + lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
     }
 

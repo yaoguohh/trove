@@ -91,12 +91,10 @@ struct PanelView: View {
                 model.resetFilters()
             } label: {
                 Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.system(size: 16, weight: .medium))
-                    .frame(width: PanelLayout.toolbarHeight, height: PanelLayout.toolbarHeight)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.pressable)
-            .foregroundStyle(Theme.Text.t2)
+            .buttonStyle(.toolbarIcon)
+            .help(String(localized: "Show All", bundle: .module))
+            .accessibilityLabel(Text("Show All", bundle: .module))
 
             Spacer(minLength: 0)
 
@@ -132,18 +130,16 @@ struct PanelView: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(Theme.Text.t2)
-                .frame(width: PanelLayout.toolbarHeight, height: PanelLayout.toolbarHeight)
-                .contentShape(Rectangle())
         }
-        // The button menu style with a plain button draws the label as laid out here. The borderless
-        // style draws its own control: it ignored the label's frame, font and color, and left the
-        // glyph 4pt right of its 28pt square.
+        // The button menu style draws the label with the button style, as the other toolbar icons. The
+        // borderless menu style draws its own control: it ignored the label's frame, font and color,
+        // and left the glyph 4pt right of its 28pt square.
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(.toolbarIcon)
         .menuIndicator(.hidden)
         .fixedSize()
+        .help(String(localized: "More", bundle: .module))
+        .accessibilityLabel(Text("More", bundle: .module))
     }
 
     private var timeline: some View {
@@ -298,9 +294,10 @@ struct PanelView: View {
                 .frame(height: 54)
                 .foregroundStyle(Theme.Text.t3)
             Text("Nothing here yet", bundle: .module)
-                .font(.headline)
+                .font(.system(size: Theme.FontSize.body, weight: .bold))
                 .foregroundStyle(Theme.Text.t1)
             Text("Copy something and it will appear here.", bundle: .module)
+                .font(.system(size: Theme.FontSize.body))
                 .foregroundStyle(Theme.Text.t2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -7,7 +7,7 @@ struct KeyCapView: View {
 
     var body: some View {
         Text(symbol)
-            .font(.system(size: 11.5, weight: .medium, design: .rounded))
+            .font(.system(size: Theme.FontSize.subheadline, weight: .medium, design: .rounded))
             .frame(minWidth: 15, minHeight: 19)
             .padding(.horizontal, 3)
             .foregroundStyle(Theme.Text.t1)
@@ -42,7 +42,7 @@ struct ShortcutRecorder: View {
                     if isRecording {
                         if liveModifierSymbols.isEmpty {
                             Text("Recording", bundle: .module)
-                                .font(.system(size: 10.5, weight: .medium))
+                                .font(.system(size: Theme.FontSize.subheadline, weight: .medium))
                                 .foregroundStyle(Theme.accent)
                         } else {
                             ForEach(Array(liveModifierSymbols.enumerated()), id: \.offset) { _, symbol in
@@ -78,7 +78,7 @@ struct ShortcutRecorder: View {
                     // The glyph sits on the frame's trailing edge, so its visible edge lines up with the
                     // other controls at the end of a row; the frame keeps the click target.
                     Image(systemName: isRecording ? "xmark.circle.fill" : "arrow.counterclockwise")
-                        .font(.system(size: isRecording ? 12 : 11, weight: .medium))
+                        .font(.system(size: isRecording ? Theme.FontSize.callout : Theme.FontSize.subheadline, weight: .medium))
                         .foregroundStyle(Theme.Text.t3)
                         .frame(width: Self.trailingSlot, height: Self.trailingSlot, alignment: .trailing)
                         .contentShape(Rectangle())

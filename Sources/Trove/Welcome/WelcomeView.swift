@@ -42,9 +42,8 @@ struct WelcomeView: View {
                 // then "Done". "Later" answers Esc.
                 Button(action: onDone) {
                     Text(status.accessibilityGranted ? String(localized: "Done", bundle: .module) : String(localized: "Later", bundle: .module))
-                        .modifier(ButtonFace(prominent: status.accessibilityGranted))
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.control(isPrimary: status.accessibilityGranted))
                 .keyboardShortcut(status.accessibilityGranted ? .defaultAction : .cancelAction)
             }
         }
@@ -62,12 +61,12 @@ struct WelcomeView: View {
             AppIconImage(image: NSApp.applicationIconImage, size: Layout.appIcon)
                 .padding(.bottom, 10)
             Text(reason == .firstLaunch ? String(localized: "Welcome to Trove", bundle: .module) : String(localized: "Turn On Auto-Paste", bundle: .module))
-                .font(.system(size: 18, weight: .bold))
+                .font(.system(size: Theme.FontSize.title2, weight: .bold))
                 .foregroundStyle(Theme.Text.t1)
             Text(reason == .firstLaunch
                  ? String(localized: "Everything you copy, one shortcut away.", bundle: .module)
                  : String(localized: "This clip is on the clipboard, so ⌘V pastes it. Once Trove has access, choosing a card pastes it for you.", bundle: .module))
-                .font(.system(size: 12.5))
+                .font(.system(size: Theme.FontSize.body))
                 .foregroundStyle(Theme.Text.t2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -91,16 +90,17 @@ struct WelcomeView: View {
         }
     }
 
+    /// A neutral tile: the window's one ember is its primary button.
     private func feature(icon: String, title: String, detail: String) -> some View {
         HStack(alignment: .top, spacing: Layout.iconGap) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.accent)
+                .font(.system(size: Theme.FontSize.body, weight: .semibold))
+                .foregroundStyle(Theme.Text.t2)
                 .frame(width: Layout.tile, height: Layout.tile)
-                .background(Theme.Accent.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+                .background(Theme.Line.l1, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.Text.t1)
-                Text(detail).font(.system(size: 12)).foregroundStyle(Theme.Text.t2)
+                Text(title).font(.system(size: Theme.FontSize.body, weight: .semibold)).foregroundStyle(Theme.Text.t1)
+                Text(detail).font(.system(size: Theme.FontSize.callout)).foregroundStyle(Theme.Text.t2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -116,20 +116,21 @@ struct WelcomeView: View {
                 detail: String(localized: "Lets Trove paste into the app you were in.", bundle: .module),
                 granted: status.accessibilityGranted,
                 action: Text("Allow", bundle: .module),
-                prominent: true,
+                isPrimary: true,
                 perform: onGrantAccessibility
             )
             if ClipboardAccessPermission.isAvailable {
-                // Starts where the text does.
+                // Starts where the text does and stops at the card's padding, like the rows' content.
                 Rectangle().fill(Theme.Line.l2).frame(height: 1)
                     .padding(.leading, Layout.cardPadding + Layout.permissionIcon + Layout.iconGap)
+                    .padding(.trailing, Layout.cardPadding)
                 permissionRow(
                     icon: "doc.on.clipboard.fill",
                     title: String(localized: "Paste from Other Apps", bundle: .module),
                     detail: String(localized: "Allow Trove here, or macOS asks before each copy is recorded.", bundle: .module),
                     granted: status.clipboardAllowed,
                     action: Text("Open Settings", bundle: .module),
-                    prominent: false,
+                    isPrimary: false,
                     perform: onOpenClipboardSettings
                 )
             }
@@ -147,54 +148,31 @@ struct WelcomeView: View {
         detail: String,
         granted: Bool,
         action: Text,
-        prominent: Bool,
+        isPrimary: Bool,
         perform: @escaping () -> Void
     ) -> some View {
         HStack(spacing: Layout.iconGap) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: Theme.FontSize.body, weight: .semibold))
                 .foregroundStyle(granted ? Theme.Text.t3 : Theme.Semantic.warn)
                 .frame(width: Layout.permissionIcon)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.Text.t1)
-                Text(detail).font(.system(size: 11.5)).foregroundStyle(Theme.Text.t2)
+                Text(verbatim: title).font(.system(size: Theme.FontSize.body, weight: .medium)).foregroundStyle(Theme.Text.t1)
+                Text(detail).font(.system(size: Theme.FontSize.callout)).foregroundStyle(Theme.Text.t2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Layout.iconGap)
             if granted {
                 Label { Text("Allowed", bundle: .module) } icon: { Image(systemName: "checkmark") }
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: Theme.FontSize.callout, weight: .medium))
                     .foregroundStyle(Theme.Text.t2)
             } else {
-                Button(action: perform) {
-                    action.modifier(ButtonFace(prominent: prominent))
-                }
-                .buttonStyle(.pressable)
-                .keyboardShortcut(prominent ? .defaultAction : nil)
+                Button(action: perform) { action }
+                    .buttonStyle(.control(isPrimary: isPrimary))
+                    .keyboardShortcut(isPrimary ? .defaultAction : nil)
             }
         }
         .padding(Layout.cardPadding)
         .animation(Theme.Motion.ease, value: granted)
-    }
-}
-
-/// The two button looks in the window: `prominent` is the ember primary action, the other a quiet
-/// line-ladder control.
-private struct ButtonFace: ViewModifier {
-    let prominent: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(prominent ? Theme.accent : Theme.Text.t1)
-            .padding(.horizontal, 12)
-            .frame(height: 28)
-            .background(prominent ? Theme.Accent.fill : Theme.Line.l1,
-                        in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .strokeBorder(prominent ? Theme.Accent.hairline : Theme.Line.l2, lineWidth: 1)
-            }
-            .contentShape(Rectangle())
     }
 }

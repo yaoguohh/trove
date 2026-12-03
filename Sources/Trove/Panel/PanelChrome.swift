@@ -59,6 +59,15 @@ enum PanelChrome {
 /// A borderless panel that can become key, so its buttons and Esc work.
 class KeyablePanel: NSPanel {
     override var canBecomeKey: Bool { true }
+
+    /// Every text field in the window edits in this one field editor (SwiftUI's own subclass, so it is
+    /// adjusted rather than replaced): Trove's text chrome instead of the system accent's caret and
+    /// selection.
+    override func fieldEditor(_ createFlag: Bool, for object: Any?) -> NSText? {
+        let editor = super.fieldEditor(createFlag, for: object)
+        (editor as? NSTextView)?.applyThemeTextChrome()
+        return editor
+    }
 }
 
 /// A borderless panel that can still become key so the hosted SwiftUI search field receives text;

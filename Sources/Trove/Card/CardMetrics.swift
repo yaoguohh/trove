@@ -2,9 +2,9 @@ import CoreGraphics
 
 /// A card's geometry, in one of three sizes picked by the display the panel shows on (see `Size`).
 /// Each size is designed on its own, the way the macOS sidebar's small, medium and large sizes are: the
-/// type steps along the macOS text styles, the icons along their usual sizes, and a larger card holds
-/// more text rather than the same text enlarged. The insets, hairlines and corners stay the same in
-/// every size. See docs/adr/0020-card-sizes.md.
+/// type steps along the macOS text styles (`Theme.FontSize`), the icons along their usual sizes, and a
+/// larger card holds more text rather than the same text enlarged. The insets, hairlines and corners stay
+/// the same in every size. See docs/adr/0020-card-sizes.md.
 struct CardMetrics {
     /// The card sizes. A display tall in points (a large display set to "More Space") sits farther away
     /// and leaves the panel a small share of its height, so it gets a larger card; a laptop gets the
@@ -48,21 +48,24 @@ struct CardMetrics {
 
     init(size: Size) {
         self.size = size
-        // Type: macOS text styles — Callout 12, Body 13, Title 3 15, Title 2 17; Subheadline 11 and
-        // Callout 12 for the small print.
+        // From the type scale; a larger card takes the next step (the table in ADR 0020).
+        typealias Scale = Theme.FontSize
         switch size {
         case .small:
             width = 200; height = 176
             iconSize = 18; siteIconSize = 24
-            nameSize = 12; detailSize = 11; titleSize = 13; bodySize = 12; captionSize = 11
+            nameSize = Scale.callout; detailSize = Scale.subheadline; titleSize = Scale.body
+            bodySize = Scale.callout; captionSize = Scale.subheadline
         case .medium:
             width = 224; height = 200
             iconSize = 20; siteIconSize = 26
-            nameSize = 13; detailSize = 11; titleSize = 15; bodySize = 13; captionSize = 11
+            nameSize = Scale.body; detailSize = Scale.subheadline; titleSize = Scale.title3
+            bodySize = Scale.body; captionSize = Scale.subheadline
         case .large:
             width = 272; height = 240
             iconSize = 24; siteIconSize = 32
-            nameSize = 15; detailSize = 12; titleSize = 17; bodySize = 15; captionSize = 12
+            nameSize = Scale.title3; detailSize = Scale.callout; titleSize = Scale.title2
+            bodySize = Scale.title3; captionSize = Scale.callout
         }
     }
 

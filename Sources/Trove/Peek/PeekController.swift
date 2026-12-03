@@ -33,7 +33,7 @@ final class PeekController {
     static let hintWidth: CGFloat = 12
     static let hintGap: CGFloat = 8
     /// The bubble's text font; `bubbleSize` measures with the same one `PeekView` draws with.
-    static let textFont = NSFont.systemFont(ofSize: 13)
+    static let textFont = NSFont.systemFont(ofSize: Theme.FontSize.body)
     /// One line of `textFont` as text lays it out (16pt at 13pt, Chinese and emoji lines included): the
     /// hint centers on the first line, and a capped bubble ends on a whole line.
     static let lineHeight = NSLayoutManager().defaultLineHeight(for: textFont)

@@ -145,15 +145,17 @@ struct LayoutAuditTests {
             // Inside the rounded ends, so the capsule's own hairline isn't measured as content.
             let parts = canvas.segments(in: CGRect(x: capsule.minX + 8, y: capsule.minY + 3, width: capsule.width - 16, height: capsule.height - 6), bg: fill, minDiff: 20, gap: 4)
             parts.forEach { canvas.mark($0, .systemYellow) }
-            if parts.count >= 2, let word = parts.last {
-                // The last word only: the first one carries the insertion point of the focused field.
+            if parts.count >= 2 {
                 let glass = parts[0]
-                let text = canvas.textLine(word, bg: fill)
+                // The whole placeholder, without the focused field's insertion point before it.
+                let placeholder = canvas.droppingInsertionPoint(parts.dropFirst().reduce(parts[1]) { $0.union($1) }, bg: fill)
+                canvas.mark(placeholder, .systemGreen)
+                let text = canvas.textLine(placeholder, bg: fill, han: AuditReport.hanCopy)
                 report.info("放大镜 可见左边距（到胶囊左缘）", String(format: "%.1f（框内边距 12，加上符号自带的留白）", glass.minX - capsule.minX))
                 report.check("放大镜 中心 y", glass.midY, capsule.midY)
                 report.check("占位文字 字身中线 y", text.center, capsule.midY)
                 report.check("放大镜 中心 y（文字字身中线）", glass.midY, text.center)
-                report.info("占位文字 右边距", String(format: "%.1f（文字框宽 150，右侧留白随文字长度变）", capsule.maxX - word.maxX))
+                report.info("占位文字 右边距", String(format: "%.1f（文字框宽 150，右侧留白随文字长度变）", capsule.maxX - placeholder.maxX))
             }
             canvas.crop(CGRect(x: search.minX - 8, y: 4, width: min(W - search.minX, 420), height: bar + 16), "search")
         }
@@ -162,7 +164,7 @@ struct LayoutAuditTests {
             guard parts.count >= 2 else { continue }
             let bg = canvas.background(of: chip.rect.insetBy(dx: -2, dy: -2))
             report.check("收藏板 \(i + 1) 圆点 中心 y", parts[0].midY, barMid)
-            report.check("收藏板 \(i + 1) 文字 字身中线 y", canvas.textLine(parts[1], bg: bg).center, barMid)
+            report.check("收藏板 \(i + 1) 文字 字身中线 y", canvas.textLine(parts[1], bg: bg, han: AuditReport.hanCopy).center, barMid)
         }
         canvas.crop(CGRect(x: 0, y: 0, width: 120, height: 120), "left")
         canvas.crop(CGRect(x: W - 120, y: 0, width: 120, height: 80), "right")
@@ -183,17 +185,15 @@ struct LayoutAuditTests {
         try #require(cards.count == 4)
         let metrics = CardMetrics(size: .init(screenHeight: screen.frame.height))
         let gap = PanelLayout.inset
-        // The selected card's outer ring reads as part of its shape; place it from its neighbor.
-        cards[0] = Box(minX: cards[1].minX - gap - cards[1].width, minY: cards[1].minY, maxX: cards[1].minX - gap, maxY: cards[1].maxY)
         report.section("面板 · 卡片", "\(metrics.size) 号卡片，" + String(format: "%.0f×%.0f，左右和底边内边距 %.0f，信息行 %.0f（来源图标），行上下各 %.0f，卡片间距 %.0f。", metrics.width, metrics.height, metrics.contentInset, metrics.iconSize, metrics.metaSpace, gap))
         cards.forEach { canvas.mark($0, .systemTeal) }
         report.info("工具栏这一行的实际高度", String(format: "%.1f（卡片顶 − 12 − 12）", cards[1].minY - 2 * inset))
         report.check("卡片 顶（搜索框底 + 12）", cards[1].minY, inset + bar + inset)
         report.check("卡片 底到面板底", H - cards[1].maxY, inset)
         report.check("卡片 高", cards[1].height, metrics.height)
-        report.check("第一张卡 左", cards[0].minX, inset)
+        report.check("第一张卡（选中） 左", cards[0].minX, inset)
+        report.check("选中卡片 宽（描边画在边内）", cards[0].width, metrics.width)
         report.check("卡片间距", cards[2].minX - cards[1].maxX, gap)
-        report.info("选中外圈到面板边", String(format: "左 %.1f（外圈 4pt）", cards[0].minX - 4))
 
         // The selected card's accent hairline runs through its corners; its insides match the others.
         let cardInset = metrics.contentInset
@@ -216,12 +216,19 @@ struct LayoutAuditTests {
             report.check("\(name) 来源图标 顶（行上方间距）", icon.map { $0.minY - card.minY }, space)
             // Small icon sizes come from the icon's own small bitmaps, drawn with less margin.
             report.check("\(name) 来源图标 可见边长", icon?.width, metrics.iconSize, tolerance: 1)
-            report.check("\(name) 名称 字身中线 y（图标中心）", title.map { canvas.textLine($0, bg: rowBg).center }, icon?.midY ?? 0, tolerance: AuditReport.glyphCenterTolerance)
+            report.check("\(name) 名称 字身中线 y（图标中心）", title.map { canvas.textLine($0, bg: rowBg, han: AuditReport.hanCopy).center }, icon?.midY ?? 0, tolerance: AuditReport.glyphCenterTolerance)
             report.check("\(name) 时间 右（内边距）", time.map { card.maxX - $0.maxX }, cardInset, tolerance: AuditReport.glyphTolerance)
-            // Name and time on one baseline, read where the time starts with a digit ("5 分钟前"):
-            // ideographs sit a little below the Latin baseline.
-            if index == 3, let time, let digit = canvas.ink(in: CGRect(x: time.minX - 1, y: time.minY - 1, width: 6, height: time.height + 2), bg: rowBg, minDiff: 40) {
-                report.check("\(name) 时间 基线（名称基线）", digit.maxY, title.map { canvas.textLine($0, bg: rowBg).baseline } ?? 0)
+            // Name and time on one baseline. In Latin, the name's baseline against the time's leading digit
+            // ("5 min ago"). Han characters have no baseline: the bottoms of their faces, the name's ("图片")
+            // against the time's ("5分钟前"). A face drops below the baseline in proportion to its size, so
+            // the larger name's bottom sits that much lower.
+            if index == 3, let time, let title {
+                if AuditReport.hanCopy {
+                    let drop = AuditCanvas.hanFaceDrop * (metrics.nameSize - metrics.detailSize)
+                    report.check("\(name) 时间 字面底边（名称字面底边）", canvas.textLine(time, bg: rowBg, han: true).baseline, canvas.textLine(title, bg: rowBg, han: true).baseline - drop)
+                } else if let digit = canvas.ink(in: CGRect(x: time.minX - 1, y: time.minY - 1, width: 6, height: time.height + 2), bg: rowBg, minDiff: 40) {
+                    report.check("\(name) 时间 基线（名称基线）", digit.maxY, canvas.textLine(title, bg: rowBg).baseline)
+                }
             }
             report.info("\(name) 信息行占高", String(format: "%.1f（顶边到图标底，再加行下间距 %.1f）", (icon?.maxY ?? 0) - card.minY + space, space))
 
@@ -370,7 +377,7 @@ struct LayoutAuditTests {
             icons.append((label, icon?.midX))
             texts.append((label, text?.minX))
             if let text, let icon {
-                let line = canvas.textLine(text, bg: row.bg)
+                let line = canvas.textLine(text, bg: row.bg, han: AuditReport.hanCopy)
                 if text.height < 16 {
                     report.check("\(label) 图标中心 y（文字字身中线）", icon.midY, line.center, tolerance: AuditReport.glyphCenterTolerance)
                 }
@@ -445,8 +452,11 @@ struct LayoutAuditTests {
         if let icon = rows.first?.parts.first {
             report.check("页头图标 中心 x（窗口中线）", icon.midX, W / 2)
         }
-        for (i, row) in rows.enumerated() where row.parts.count == 1 && row.container == nil && i > 0 && i < 3 {
-            report.check("第 \(i) 行文字 中心 x（窗口中线）", row.parts[0].midX, W / 2)
+        // The title and the subtitle, centered: by their ink, within half the difference of the end
+        // glyphs' bearings. A full-width comma leaves a gap wide enough to split a Chinese line in two runs.
+        for (i, row) in rows.enumerated() where row.container == nil && i > 0 && i < 3 {
+            let text = row.parts.dropFirst().reduce(row.parts[0]) { $0.union($1) }
+            report.check("第 \(i) 行文字 中心 x（窗口中线）", text.midX, W / 2, tolerance: AuditReport.glyphCenterTolerance)
         }
         let gaps = zip(rows, rows.dropFirst()).map { String(format: "%.1f", $1.band.minY - $0.band.maxY) }.joined(separator: "，")
         report.info("相邻行的可见间隔（从上到下）", gaps)
@@ -457,22 +467,29 @@ struct LayoutAuditTests {
         }
         report.check("底部留白", rows.last.map { canvas.size.height - $0.band.maxY }, grid.inset)
 
-        // Feature rows (first launch): an accent tile with a glyph, then a title and a detail line.
-        let features = rows.filter { $0.container == nil && $0.parts.count >= 2 && ($0.parts.first?.width ?? 0) > 26 && ($0.parts.first?.width ?? 0) < 34 }
+        // Feature rows (first launch): a tile with a glyph, then a title and a detail line. The tile is
+        // `l1`, too faint to split runs by, so it is found by its fill at the window's left inset.
+        let features: [(row: Row, tile: Box)] = rows.compactMap { row in
+            let seed = CGPoint(x: grid.inset + 3, y: row.band.minY + grid.tile / 2)
+            guard row.container == nil, canvas.color(at: seed).distance(to: outside) >= 8 else { return nil }
+            let tile = Self.shape(canvas, row: seed, column: CGPoint(x: grid.inset + grid.tile / 2, y: row.band.minY + 3), outside: outside)
+            return (tile.width > 26 && tile.width < 34) ? (row, tile) : nil
+        }
         var featureIcons: [(String, Double?)] = []
         var featureTexts: [(String, Double?)] = []
-        for (i, row) in features.enumerated() {
-            let tile = row.parts[0]
+        for (i, (row, tile)) in features.enumerated() {
+            canvas.mark(tile, .systemTeal)
             let fill = canvas.color(at: CGPoint(x: tile.minX + 3, y: tile.midY))
             let glyph = canvas.ink(in: tile.rect.insetBy(dx: 2, dy: 2), bg: fill, relative: 0.35)
             canvas.mark(glyph, .systemYellow)
             report.check("用法 \(i + 1) 图标字形中心 x（方块中心）", glyph?.midX, tile.midX)
             report.check("用法 \(i + 1) 图标字形中心 y（方块中心）", glyph?.midY, tile.midY)
             featureIcons.append(("用法 \(i + 1)", tile.minX))
-            featureTexts.append(("用法 \(i + 1)", row.parts[1].minX))
-            let firstLine = canvas.segments(in: row.parts[1].rect.insetBy(dx: -1, dy: -1), axis: .vertical, bg: outside, minDiff: 25, gap: 1.5).first
+            guard let text = row.parts.first(where: { $0.minX > tile.maxX }) else { continue }
+            featureTexts.append(("用法 \(i + 1)", text.minX))
+            let firstLine = canvas.segments(in: text.rect.insetBy(dx: -1, dy: -1), axis: .vertical, bg: outside, minDiff: 25, gap: 1.5).first
             if let firstLine {
-                report.info("用法 \(i + 1) 标题行与方块", String(format: "标题字身中线 %.1f，方块中心 %.1f，方块顶 %.1f，标题顶 %.1f", canvas.textLine(firstLine, bg: outside).center, tile.midY, tile.minY, firstLine.minY))
+                report.info("用法 \(i + 1) 标题行与方块", String(format: "标题字身中线 %.1f，方块中心 %.1f，方块顶 %.1f，标题顶 %.1f", canvas.textLine(firstLine, bg: outside, han: AuditReport.hanCopy).center, tile.midY, tile.minY, firstLine.minY))
             }
         }
 
@@ -501,8 +518,14 @@ struct LayoutAuditTests {
                     let label = canvas.ink(in: buttonBox.rect.insetBy(dx: 2, dy: 2), bg: fill, relative: 0.4)
                     canvas.mark(label, .systemYellow)
                     report.check("权限 \(i + 1) 按钮文字 中心 x", label?.midX, buttonBox.midX, tolerance: AuditReport.glyphCenterTolerance)
-                    report.check("权限 \(i + 1) 按钮文字 字身中线 y", label.map { canvas.textLine($0, bg: fill).center }, buttonBox.midY)
+                    report.check("权限 \(i + 1) 按钮文字 字身中线 y", label.map { canvas.textLine($0, bg: fill, han: AuditReport.hanCopy).center }, buttonBox.midY)
                 }
+            }
+            // The divider between the rows spans what their content does: from the text to the padding.
+            for divider in cardRows.filter({ $0.band.height <= 2 }).compactMap({ canvas.ink(in: $0.band.rect.insetBy(dx: 0, dy: -0.5), bg: cardFill, minDiff: 8, relative: 0) }) {
+                canvas.mark(divider, .systemOrange)
+                report.check("权限分隔线 左（文字起点）", divider.minX, card.minX + grid.cardPadding + grid.permissionIcon + grid.iconGap)
+                report.check("权限分隔线 右距卡片", card.maxX - divider.maxX, grid.cardPadding)
             }
             report.line("权限行 图标中线 x", permIcons, at: grid.inset + grid.cardPadding + grid.permissionIcon / 2)
             report.line("文字起点：用法 / 权限", featureTexts + permTexts, at: grid.inset + grid.tile + grid.iconGap, tolerance: AuditReport.glyphTolerance)
@@ -545,7 +568,9 @@ struct LayoutAuditTests {
             canvas.mark(group)
             report.section("面板 · 空状态")
             let timelineTop = PanelLayout.inset + PanelLayout.toolbarHeight
-            report.check("图标与文字整体 中心 x", group?.midX, canvas.size.width / 2)
+            // As wide as its text, so centered as text is: by the ink, within half the difference of the
+            // two end glyphs' bearings.
+            report.check("图标与文字整体 中心 x", group?.midX, canvas.size.width / 2, tolerance: AuditReport.glyphCenterTolerance)
             report.check("图标与文字整体 中心 y（工具栏以下区域的中线）", group?.midY, (timelineTop + canvas.size.height) / 2)
             report.info("整体", String(format: "y %.1f–%.1f", group?.minY ?? 0, group?.maxY ?? 0))
             canvas.crop(CGRect(x: canvas.size.width / 2 - 200, y: 0, width: 400, height: canvas.size.height), "center")
@@ -636,9 +661,9 @@ struct LayoutAuditTests {
         let backdrops = [("白", NSColor.white), ("中灰", NSColor(white: 0.5, alpha: 1)), ("黑", NSColor.black)]
 
         /// Shows each backdrop under `window`, photographs `area` (window points, top-left origin) and
-        /// returns the glass color read in `probe` (same coordinates).
-        func photograph(_ window: NSWindow, _ name: String, area: CGRect, probe: CGRect) async throws -> [(String, RGB)] {
-            var colors: [(String, RGB)] = []
+        /// returns the colors read in `probes` (same coordinates), one list per backdrop.
+        func photograph(_ window: NSWindow, _ name: String, area: CGRect, probes: [CGRect]) async throws -> [(String, [RGB])] {
+            var colors: [(String, [RGB])] = []
             for (backdropName, color) in backdrops {
                 let backdrop = NSWindow(contentRect: window.frame.insetBy(dx: -60, dy: -60), styleMask: .borderless, backing: .buffered, defer: false)
                 backdrop.backgroundColor = color
@@ -655,11 +680,17 @@ struct LayoutAuditTests {
                 backdrop.orderOut(nil)
                 let image = try #require(NSImage(contentsOf: file))
                 let canvas = AuditCanvas(name: "glass-read", image: image, size: area.size, backdrop: .black)
-                colors.append((backdropName, canvas.background(of: probe.offsetBy(dx: -area.minX, dy: -area.minY))))
+                colors.append((backdropName, probes.map { canvas.background(of: $0.offsetBy(dx: -area.minX, dy: -area.minY)) }))
             }
             return colors
         }
+        /// The glass color read in `probe`.
+        func photograph(_ window: NSWindow, _ name: String, area: CGRect, probe: CGRect) async throws -> [(String, RGB)] {
+            try await photograph(window, name, area: area, probes: [probe]).map { ($0.0, $0.1[0]) }
+        }
         let t1 = RGB(NSColor(Theme.Text.t1)), t2 = RGB(NSColor(Theme.Text.t2)), t3 = RGB(NSColor(Theme.Text.t3))
+        // Warn colors only icons, so it needs the 3:1 of a graphic, not the 4.5:1 of text.
+        let warn = RGB(NSColor(Theme.Semantic.warn))
 
         // The panel: window glass. Read right of the reset button, left of the search field.
         do {
@@ -686,6 +717,7 @@ struct LayoutAuditTests {
                 // The glass card's accepted cost (ADR 0019): over a white desktop the time reads at about
                 // 2.8:1. The floor catches it getting fainter still.
                 report.atLeast("卡片 \(backdrop)色桌面 t2 对比度（时间）", t2.contrast(with: card), 2.5)
+                report.atLeast("卡片 \(backdrop)色桌面 warn 对比度（截断标记）", warn.contrast(with: card), 3)
             }
             for (backdrop, glass) in try await photograph(panel, "面板", area: area, probe: probe) {
                 let tern = try #require(Self.ternWindowGlass[backdrop])
@@ -726,6 +758,44 @@ struct LayoutAuditTests {
                 report.atLeast("状态菜单 \(backdrop)色桌面 t3 对比度", t3.contrast(with: glass), 3)
             }
             menu.orderOut(nil)
+        }
+
+        // Buttons (`ControlButtonStyle`): the primary button's ember label on its neutral pane, at rest
+        // and one step up under the pointer. On the menu glass (where the update pill goes) it is
+        // photographed like the glass; on the welcome window's opaque surfaces it is rendered.
+        do {
+            let ember = RGB(NSColor(Theme.Control.primaryLabel))
+            let probes = ControlButtonProbe<Color>.probes
+            func record(_ place: String, _ colors: [RGB]) {
+                let (rest, hover, bare) = (colors[0], colors[1], colors[2])
+                report.info("主按钮 \(place) 按钮底", "\(rest.hex)，悬停 \(hover.hex)；直接放在底上 ember \(String(format: "%.1f", ember.contrast(with: bare)))（\(bare.hex)）")
+                report.atLeast("主按钮 \(place) ember 字对比度", ember.contrast(with: rest), 4.5)
+                report.atLeast("主按钮 \(place) ember 字对比度（悬停）", ember.contrast(with: hover), 4.5)
+            }
+
+            let hosting = NSHostingView(rootView: ControlButtonProbe(surface: GlassTint(opacity: Theme.Glass.menuOpacity)))
+            let size = ControlButtonProbe<Color>.size
+            let window = KeyablePanel(contentRect: NSRect(x: 300, y: 300, width: size.width, height: size.height), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.contentView = PanelChrome.makeGlassContainer(content: hosting, cornerRadius: Theme.Radius.card)
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.level = .popUpMenu
+            window.hidesOnDeactivate = false
+            window.orderFront(nil)
+            try await Task.sleep(for: .milliseconds(700))
+            for (backdrop, colors) in try await photograph(window, "按钮-状态菜单", area: CGRect(origin: .zero, size: size), probes: probes) {
+                record("状态菜单玻璃 \(backdrop)色桌面", colors)
+            }
+            window.orderOut(nil)
+
+            for (place, surface) in [("欢迎窗口 coal", Theme.Surface.coal), ("欢迎窗口权限卡 card", Theme.Surface.card)] {
+                let renderer = ImageRenderer(content: ControlButtonProbe(surface: surface))
+                renderer.scale = 2
+                let image = try #require(renderer.nsImage)
+                let canvas = AuditCanvas(name: "button-\(place)", image: image, size: size, backdrop: NSColor(surface))
+                record(place, probes.map { canvas.background(of: $0) })
+            }
+            report.atLeast("欢迎窗口权限卡 warn 对比度（缺权限的图标）", warn.contrast(with: RGB(NSColor(Theme.Surface.card))), 3)
         }
         try report.write(to: output.appendingPathComponent("report.md"))
     }
@@ -776,5 +846,37 @@ enum AuditError: Error, CustomStringConvertible {
         case let .language(requested, resolved):
             "asked for \(requested) copy, Trove's string bundle resolved to \(resolved)"
         }
+    }
+}
+
+/// A primary `ControlButtonStyle` button over `surface`, a swatch of the hover fill under it and bare
+/// surface to the right, for the button contrast in `LayoutAuditTests.glass`.
+private struct ControlButtonProbe<Surface: View>: View {
+    let surface: Surface
+
+    static var size: CGSize { CGSize(width: 200, height: inset * 2 + ControlButtonStyle.height * 2 + gap) }
+    private static var inset: CGFloat { 20 }
+    private static var gap: CGFloat { 12 }
+    /// The button's pane (in its left padding, clear of the label), the hover swatch, the bare surface.
+    static var probes: [CGRect] {
+        let h = ControlButtonStyle.height
+        return [
+            CGRect(x: inset + 3, y: inset + 8, width: 6, height: h - 16),
+            CGRect(x: inset + 20, y: inset + h + gap + 8, width: 40, height: h - 16),
+            CGRect(x: size.width - 40, y: inset, width: 30, height: h)
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Self.gap) {
+            Button {} label: { Text(verbatim: "Update") }
+                .buttonStyle(.control(isPrimary: true))
+            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                .fill(Theme.Control.hoverFill)
+                .frame(width: 80, height: ControlButtonStyle.height)
+        }
+        .padding(Self.inset)
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .background(surface)
     }
 }

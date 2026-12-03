@@ -27,6 +27,10 @@
 "Nothing here yet" = "还没有内容";
 "Copy something and it will appear here." = "复制点什么，它就会出现在这里。";
 "Clipboard history" = "剪贴板历史";
+"Show All" = "显示全部";
+"New Pinboard" = "新建收藏板";
+"More" = "更多";
+"Clear Search" = "清除搜索";
 "Type" = "类型";
 "All" = "全部";
 "Clear History" = "清空历史";
@@ -69,7 +73,8 @@
 "Welcome to Trove" = "欢迎使用 Trove";
 "Everything you copy, one shortcut away." = "复制过的内容，一个快捷键就能找回。";
 "Turn On Auto-Paste" = "开启自动粘贴";
-"This clip is on the clipboard, so ⌘V pastes it. Once Trove has access, choosing a card pastes it for you." = "这一条已经复制好了，按 ⌘V 就能粘贴。授权后，选中卡片会直接粘贴进去。";
+/* 两句各占一行：按宽度自然折行时，「粘贴」被拆在两行。 */
+"This clip is on the clipboard, so ⌘V pastes it. Once Trove has access, choosing a card pastes it for you." = "这一条已经复制好了，按 ⌘V 就能粘贴。\n授权后，选中卡片会直接粘贴进去。";
 "Press %@ in any app" = "在任何应用里按 %@";
 "Your clipboard history opens over the app you're in." = "剪贴板历史会浮在当前应用上方。";
 "Choose a card to paste it" = "选中卡片即粘贴";

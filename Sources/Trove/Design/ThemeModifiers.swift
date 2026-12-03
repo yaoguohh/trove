@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Press feedback for every plain button (Tern's `:active`).
@@ -107,5 +108,59 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// Every text button: a neutral pane of the line ladder (`Theme.Control`) with a hairline, one step up
+/// under the pointer, pressed to `Motion.scale`. `isPrimary` — the window's one primary action — colors
+/// the label and its icon ember (`Accent.label`); nothing else changes.
+struct ControlButtonStyle: ButtonStyle {
+    static let height: CGFloat = 28
+    static let padding: CGFloat = 12
+
+    let isPrimary: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        ControlButtonFace(configuration: configuration, isPrimary: isPrimary)
+    }
+}
+
+private struct ControlButtonFace: View {
+    let configuration: ButtonStyleConfiguration
+    let isPrimary: Bool
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+        configuration.label
+            .font(.system(size: Theme.FontSize.callout, weight: .semibold))
+            .foregroundStyle(!isEnabled ? Theme.Text.t3 : isPrimary ? Theme.Control.primaryLabel : Theme.Control.label)
+            .padding(.horizontal, ControlButtonStyle.padding)
+            .frame(height: ControlButtonStyle.height)
+            .background(hovering && isEnabled ? Theme.Control.hoverFill : Theme.Control.fill, in: shape)
+            .overlay { shape.strokeBorder(Theme.Control.hairline, lineWidth: 1) }
+            .contentShape(shape)
+            .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
+            .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
+            .onHover { hovering = $0 }
+            .animation(Theme.Motion.ease, value: hovering)
+    }
+}
+
+extension ButtonStyle where Self == ControlButtonStyle {
+    static func control(isPrimary: Bool = false) -> ControlButtonStyle { ControlButtonStyle(isPrimary: isPrimary) }
+}
+
+extension NSTextView {
+    /// Trove's text chrome in place of the system accent: a `t1` insertion point and an `l4` selection
+    /// under `t1` text. Every text view takes it: the field editor of Trove's panels (`KeyablePanel`)
+    /// and the inspector's text.
+    func applyThemeTextChrome() {
+        insertionPointColor = NSColor(Theme.Text.t1)
+        selectedTextAttributes = [
+            .backgroundColor: NSColor(Theme.Line.l4),
+            .foregroundColor: NSColor(Theme.Text.t1)
+        ]
     }
 }
