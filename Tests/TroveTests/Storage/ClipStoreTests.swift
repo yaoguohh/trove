@@ -133,7 +133,7 @@ struct ClipStoreUndoDeleteTests {
         #expect(restored?.text == "hello")
     }
 
-    @Test func undoDropsPinboardWhenBoardWasDeleted() {
+    @Test func undoKeepsThePinWhenTheBoardWasDeleted() {
         let (store, _) = makeTempStore()
         store.add(text: "p", sourceApp: "X")
         let board = store.pinboards[0]
@@ -144,9 +144,75 @@ struct ClipStoreUndoDeleteTests {
         store.delete(pinned)
         store.deletePinboard(board) // board gone while the clip is on the undo stack
         let restored = store.undoDelete()
-        // Restored loose, not dangling-pinned to a board that no longer exists.
+        // Restored pinned but ungrouped: not dangling on a board that no longer exists.
         #expect(restored?.pinboardID == nil)
-        #expect(restored?.isPinned == false)
+        #expect(restored?.isPinned == true)
+    }
+}
+
+@MainActor
+struct ClipStoreDeletePinboardTests {
+    @Test func itsClipsStayPinnedButUngrouped() {
+        let (store, _) = makeTempStore()
+        store.add(text: "kept", sourceApp: "X")
+        let board = store.pinboards[0]
+        store.move(store.items[0], to: board)
+
+        store.deletePinboard(board)
+        #expect(!store.pinboards.contains { $0.id == board.id })
+        let clip = store.items.first { $0.text == "kept" }
+        #expect(clip?.isPinned == true)
+        #expect(clip?.pinboardID == nil)
+    }
+
+    @Test func otherPinboardsKeepTheirClips() {
+        let (store, _) = makeTempStore()
+        store.add(text: "a", sourceApp: "X")
+        store.add(text: "b", sourceApp: "X")
+        let deleted = store.pinboards[0]
+        let other = store.pinboards[1]
+        store.move(store.items.first { $0.text == "a" }!, to: deleted)
+        store.move(store.items.first { $0.text == "b" }!, to: other)
+
+        store.deletePinboard(deleted)
+        #expect(store.items.first { $0.text == "b" }?.pinboardID == other.id)
+    }
+
+    @Test func itsClipsNeverAgeOut() {
+        let store = ClipStore(files: ClipFiles(root: makeTempDirectory()), maxItems: 3)
+        store.add(text: "keep me", sourceApp: "X")
+        store.move(store.items[0], to: store.pinboards[0])
+        store.deletePinboard(store.pinboards[0])
+
+        for index in 0..<10 { store.add(text: "filler \(index)", sourceApp: "X") }
+        #expect(store.items.contains { $0.text == "keep me" })
+    }
+
+    @Test func pinnedBlockStillLeads() {
+        let (store, _) = makeTempStore()
+        store.add(text: "oldest", sourceApp: "X")
+        store.add(text: "middle", sourceApp: "X")
+        store.add(text: "newest", sourceApp: "X")
+        let board = store.pinboards[0]
+        store.move(store.items.first { $0.text == "oldest" }!, to: board)
+
+        store.deletePinboard(board)
+        // Still pinned, so still first: `ClipSearch` relies on pinned-then-newest order.
+        #expect(store.items.map(\.text) == ["oldest", "newest", "middle"])
+    }
+
+    @Test func clipCountCountsOnlyThatPinboard() {
+        let (store, _) = makeTempStore()
+        store.add(text: "a", sourceApp: "X")
+        store.add(text: "b", sourceApp: "X")
+        store.add(text: "c", sourceApp: "X")
+        let board = store.pinboards[0]
+        store.move(store.items.first { $0.text == "a" }!, to: board)
+        store.move(store.items.first { $0.text == "b" }!, to: board)
+        store.togglePin(store.items.first { $0.text == "c" }!) // pinned, but in no pinboard
+
+        #expect(store.clipCount(in: board) == 2)
+        #expect(store.clipCount(in: store.pinboards[1]) == 0)
     }
 }
 
@@ -334,21 +400,6 @@ struct ClipStoreFileLifecycleTests {
 
 @MainActor
 struct ClipStoreOrderInvariantTests {
-    @Test func deletePinboardRestoresDisplayOrder() {
-        let (store, _) = makeTempStore()
-        store.add(text: "oldest", sourceApp: "X")
-        store.add(text: "middle", sourceApp: "X")
-        store.add(text: "newest", sourceApp: "X")
-        let board = store.pinboards[0]
-        let oldest = store.items.first { $0.text == "oldest" }!
-        store.move(oldest, to: board)
-        #expect(store.items.first?.text == "oldest")   // pinned block leads
-
-        store.deletePinboard(board)
-        // Un-pinned → back into the time-ordered block, newest first. `ClipSearch` relies on this.
-        #expect(store.items.map(\.text) == ["newest", "middle", "oldest"])
-    }
-
     @Test func addPublishesItemsExactlyOnce() {
         let (store, _) = makeTempStore()
         var emissions = 0

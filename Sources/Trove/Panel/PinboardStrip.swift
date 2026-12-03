@@ -69,6 +69,9 @@ struct PinboardStrip: View {
         .frame(height: itemHeight)
         .contextMenu {
             Button("Delete Pinboard", role: .destructive) {
+                // Its clips stay pinned; an empty pinboard goes without asking.
+                let count = store.clipCount(in: pinboard)
+                guard count == 0 || ConfirmAlert.deletePinboard(named: pinboard.name, clipCount: count) else { return }
                 store.deletePinboard(pinboard)
                 if model.filter.pinboardID == pinboard.id {
                     model.filter.pinboardID = nil

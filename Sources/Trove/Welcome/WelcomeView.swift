@@ -38,12 +38,14 @@ struct WelcomeView: View {
             permissions
             HStack {
                 Spacer()
+                // Return goes to whichever button looks primary: "Allow" while Accessibility is missing,
+                // then "Done". "Later" answers Esc.
                 Button(action: onDone) {
                     Text(status.accessibilityGranted ? String(localized: "Done") : String(localized: "Later"))
                         .modifier(ButtonFace(prominent: status.accessibilityGranted))
                 }
                 .buttonStyle(.pressable)
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(status.accessibilityGranted ? .defaultAction : .cancelAction)
             }
         }
         .padding(.horizontal, Layout.inset)
@@ -168,6 +170,7 @@ struct WelcomeView: View {
                     action.modifier(ButtonFace(prominent: prominent))
                 }
                 .buttonStyle(.pressable)
+                .keyboardShortcut(prominent ? .defaultAction : nil)
             }
         }
         .padding(Layout.cardPadding)

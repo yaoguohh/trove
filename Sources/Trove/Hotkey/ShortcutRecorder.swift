@@ -28,6 +28,9 @@ struct ShortcutRecorder: View {
     @State private var liveModifiers: NSEvent.ModifierFlags = []
     @State private var monitor: Any?
 
+    /// The cancel / reset button's square.
+    private static let trailingSlot: CGFloat = 18
+
     var body: some View {
         HStack(spacing: 6) {
             // The shortcut shown as a compact pill of key caps; click to (re)record. While recording it
@@ -65,20 +68,26 @@ struct ShortcutRecorder: View {
             }
             .buttonStyle(.pressable)
 
-            // One trailing affordance: cancel while recording, otherwise reset to the default shortcut.
-            Button {
-                isRecording ? stopRecording() : (settings.shortcut = .defaultShowPanel)
-            } label: {
-                // The glyph sits on the frame's trailing edge, so its visible edge lines up with the
-                // other controls at the end of a row; the frame keeps the click target.
-                Image(systemName: isRecording ? "xmark.circle.fill" : "arrow.counterclockwise")
-                    .font(.system(size: isRecording ? 12 : 11, weight: .medium))
-                    .foregroundStyle(Theme.Text.t3)
-                    .frame(width: 18, height: 18, alignment: .trailing)
-                    .contentShape(Rectangle())
+            // One trailing affordance: cancel while recording, otherwise reset, offered only when the
+            // shortcut isn't the default already. An empty slot of the same size stands in for it, so
+            // the recorder doesn't shift when it comes and goes.
+            if isRecording || settings.shortcut != .defaultShowPanel {
+                Button {
+                    isRecording ? stopRecording() : (settings.shortcut = .defaultShowPanel)
+                } label: {
+                    // The glyph sits on the frame's trailing edge, so its visible edge lines up with the
+                    // other controls at the end of a row; the frame keeps the click target.
+                    Image(systemName: isRecording ? "xmark.circle.fill" : "arrow.counterclockwise")
+                        .font(.system(size: isRecording ? 12 : 11, weight: .medium))
+                        .foregroundStyle(Theme.Text.t3)
+                        .frame(width: Self.trailingSlot, height: Self.trailingSlot, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .help(isRecording ? String(localized: "Cancel") : String(localized: "Reset to default"))
+            } else {
+                Color.clear.frame(width: Self.trailingSlot, height: Self.trailingSlot)
             }
-            .buttonStyle(.pressable)
-            .help(isRecording ? String(localized: "Cancel") : String(localized: "Reset to default"))
         }
         .onDisappear {
             stopRecording()

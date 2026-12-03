@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import SwiftUI
 import Testing
 @testable import Trove
@@ -313,6 +314,12 @@ struct LayoutAuditTests {
     @Test func statusMenu() async throws {
         guard let output = try Self.prepare() else { return }
         let settings = AppSettings(defaults: UserDefaults(suiteName: "TroveAudit-\(UUID().uuidString)")!)
+        // Every optional part shows, so every row end is measured: both permission warnings, and a
+        // shortcut other than the default (⌥⌘V), so the shortcut row ends in its reset button.
+        settings.shortcut = HotKeyShortcut(
+            keyCode: HotKeyShortcut.defaultShowPanel.keyCode,
+            carbonModifiers: UInt32(cmdKey | optionKey)
+        )
         let view = StatusMenuView(
             settings: settings, clipCount: 3, version: "1.3.0", accessibilityTrusted: false,
             clipboardAccessNeedsAction: true, shortcutRegistered: true, canCheckForUpdates: true,

@@ -44,6 +44,9 @@
 "Keep on Top" = "置顶显示";
 "Delete" = "删除";
 "Delete Pinboard" = "删除收藏板";
+"Delete Pinboard “%@”?" = "删除收藏板「%@」？";
+"1 clip in it stays in your history, still pinned." = "其中 1 条内容会留在历史里，仍然置顶。";
+"%lld clips in it stay in your history, still pinned." = "其中 %lld 条内容会留在历史里，仍然置顶。";
 "Image unavailable" = "图片不可用";
 
 /* Large content */

@@ -44,3 +44,26 @@ struct BubbleTailShapeGeometryTests {
         #expect(!path.contains(CGPoint(x: 100, y: 141)))  // below the tip → outside
     }
 }
+
+/// The text bubble's height in whole lines of `PeekController.textFont`.
+@MainActor
+struct PeekBubbleSizeTests {
+    private let files = ClipFiles(root: makeTempDirectory())
+    private let chrome = PeekController.contentInset * 2 + PeekController.tailHeight
+
+    private func contentHeight(lines: Int, maxContentH: CGFloat) -> CGFloat {
+        let text = (1...lines).map { "Line \($0)" }.joined(separator: "\n")
+        let item = Clip(text: text, sourceApp: "X")
+        return PeekController.bubbleSize(for: item, files: files, maxContentW: 600, maxContentH: maxContentH).height - chrome
+    }
+
+    @Test func aShortClipIsAsTallAsItsLines() {
+        #expect(contentHeight(lines: 3, maxContentH: 400) == 3 * PeekController.lineHeight)
+    }
+
+    @Test func aCappedClipEndsOnAWholeLine() {
+        let line = PeekController.lineHeight
+        // Room for 10.5 lines: the bubble shows 10, not 10 and a half.
+        #expect(contentHeight(lines: 40, maxContentH: line * 10.5) == 10 * line)
+    }
+}

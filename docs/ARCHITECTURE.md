@@ -139,6 +139,8 @@ Welcome ──────────▶ Design
 - **先落盘再引用**：sidecar 写成功之后，Clip 才进入历史；崩溃最多留下孤儿文件，不会留下指向不存在
   文件的引用。
 - **删除可撤销**：删除时不删文件，直到它被挤出撤销栈；清空历史和淘汰超出上限的 Clip 时才真正删文件。
+- **置顶的不会被淘汰**：只有用户取消置顶才会让 Clip 回到按时间淘汰的历史里；删除收藏板只解散分组，
+  其中的 Clip 仍然置顶（ADR 0021）。
 - **自己写回的不再入库**：`ClipPasteboard` 每次写剪贴板后都调用 `ClipboardMonitor.acknowledgeOwnWrite()`。
 - **大内容不拖慢界面**：展示和搜索只处理有上限的前缀（`Clip.excerptCap`、`ClipSearch.scanCap`），
   检查窗口最多排版 256 KB（`InspectorController.textBudget`）。

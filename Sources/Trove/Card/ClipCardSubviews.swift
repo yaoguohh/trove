@@ -87,19 +87,15 @@ struct LinkCardBody: View {
 
             Spacer(minLength: 0)
 
-            VStack(alignment: .leading, spacing: 4) {
+            // The host on its own line only for a root URL under a page title: anywhere else the route
+            // line or the hero already shows it.
+            if text.route == nil, text.primaryIsTitle {
                 HighlightedText(text: text.host, query: searchQuery)
                     .font(.system(size: metrics.captionSize))
                     .foregroundStyle(Theme.Text.t3)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
-            .padding(.top, 12)
-            .overlay(alignment: .top) {
-                Rectangle()
-                    .fill(accent)
-                    .frame(height: 5)
-                }
         }
         .task(id: item.text) {
             metadata = await LinkMetadataProvider.shared.metadata(for: item.text)

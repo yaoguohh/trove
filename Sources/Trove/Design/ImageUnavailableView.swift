@@ -9,10 +9,12 @@ struct ImageUnavailableView: View {
         VStack(spacing: 8) {
             Image(systemName: "photo")
                 .font(.system(size: symbolSize, weight: .medium))
+                .foregroundStyle(Theme.Text.t3)
+            // The words are t2: a glass card over a light desktop takes t3 down to 1.5:1 (ADR 0019).
             Text("Image unavailable")
                 .font(.system(size: textSize, weight: .semibold))
+                .foregroundStyle(Theme.Text.t2)
         }
-        .foregroundStyle(Theme.Text.t3)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

@@ -14,7 +14,7 @@ final class PermissionGuide {
     private lazy var flow = PermissionFlow.makeController(configuration: .init(
         requiredAppURLs: [Bundle.main.bundleURL],
         promptForAccessibilityTrust: false,
-        localeIdentifier: Self.localeIdentifier
+        localeIdentifier: AppInfo.language
     ))
     private var watch: Timer?
     /// A guide the user walked away from stops watching after this long.
@@ -45,11 +45,7 @@ final class PermissionGuide {
     static var accessibilityName: String {
         PermissionFlowResources.localizedString(
             for: PermissionFlowResources.accessibilityName(),
-            localeIdentifier: localeIdentifier
+            localeIdentifier: AppInfo.language
         )
-    }
-
-    private static var localeIdentifier: String {
-        Bundle.main.preferredLocalizations.first ?? "en"
     }
 }

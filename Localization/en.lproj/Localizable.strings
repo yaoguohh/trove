@@ -44,6 +44,9 @@
 "Keep on Top" = "Keep on Top";
 "Delete" = "Delete";
 "Delete Pinboard" = "Delete Pinboard";
+"Delete Pinboard “%@”?" = "Delete Pinboard “%@”?";
+"1 clip in it stays in your history, still pinned." = "1 clip in it stays in your history, still pinned.";
+"%lld clips in it stay in your history, still pinned." = "%lld clips in it stay in your history, still pinned.";
 "Image unavailable" = "Image unavailable";
 
 /* Large content */

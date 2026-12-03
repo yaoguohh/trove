@@ -34,8 +34,9 @@ final class PeekController {
     static let hintGap: CGFloat = 8
     /// The bubble's text font; `bubbleSize` measures with the same one `PeekView` draws with.
     static let textFont = NSFont.systemFont(ofSize: 13)
-    /// One line of `textFont`: the hint centers on the first line.
-    static var lineHeight: CGFloat { ceil(textFont.ascender - textFont.descender + textFont.leading) }
+    /// One line of `textFont` as text lays it out (16pt at 13pt, Chinese and emoji lines included): the
+    /// hint centers on the first line, and a capped bubble ends on a whole line.
+    static let lineHeight = NSLayoutManager().defaultLineHeight(for: textFont)
 
     init(files: ClipFiles) {
         self.files = files
@@ -179,8 +180,9 @@ final class PeekController {
             attributes: [.font: textFont]
         ).height
         // As tall as the text: a minimum taller than one line left the single-line bubble with an
-        // empty band under the text.
-        let ch = max(lineHeight, min(ceil(measured), maxContentH))
-        return wrap(cw, ch)
+        // empty band under the text. Capped by the space above the panel, it ends on a whole line rather
+        // than an empty part-line band under the last line that fits.
+        let lines = min(ceil(measured / lineHeight), floor(maxContentH / lineHeight))
+        return wrap(cw, max(1, lines) * lineHeight)
     }
 }

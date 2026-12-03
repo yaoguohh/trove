@@ -79,9 +79,8 @@ struct StatusMenuView: View {
                 separator
 
                 actionRow(icon: "trash", title: String(localized: "Clear History..."), action: onClearHistory)
-                actionRow(icon: "arrow.down.circle", title: String(localized: "Check for Updates..."), action: onCheckUpdates)
-                    .disabled(!canCheckForUpdates)
-                    .opacity(canCheckForUpdates ? 1 : 0.45)
+                actionRow(icon: "arrow.down.circle", title: String(localized: "Check for Updates..."),
+                          isEnabled: canCheckForUpdates, action: onCheckUpdates)
             }
             .padding(Layout.rowInset)
 
@@ -215,13 +214,15 @@ struct StatusMenuView: View {
 
     // MARK: Rows
 
-    private func actionRow(icon: String, title: String, action: @escaping () -> Void) -> some View {
+    /// A disabled row dims its title to t3, the color its icon already has.
+    private func actionRow(icon: String, title: String, isEnabled: Bool = true, action: @escaping () -> Void) -> some View {
         HoverRow {
             HStack(spacing: Layout.iconGap) {
-                rowLabel(icon: icon, title: title)
+                rowLabel(icon: icon, title: title, isEnabled: isEnabled)
                 Spacer()
             }
         } action: { action() }
+        .disabled(!isEnabled)
     }
 
     private func toggleRow(icon: String, title: String, isOn: Binding<Bool>) -> some View {
@@ -241,9 +242,9 @@ struct StatusMenuView: View {
     }
 
     @ViewBuilder
-    private func rowLabel(icon: String, title: String) -> some View {
+    private func rowLabel(icon: String, title: String, isEnabled: Bool = true) -> some View {
         rowIcon(icon)
-        Text(title).font(.system(size: 12)).foregroundStyle(Theme.Text.t1)
+        Text(title).font(.system(size: 12)).foregroundStyle(isEnabled ? Theme.Text.t1 : Theme.Text.t3)
     }
 
     // MARK: Footer
@@ -272,6 +273,7 @@ private struct HoverRow<Content: View>: View {
     @ViewBuilder var content: Content
     var action: () -> Void
     @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
@@ -281,7 +283,7 @@ private struct HoverRow<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)
-                        .fill(hovering ? Theme.Line.l1 : Color.clear)
+                        .fill(hovering && isEnabled ? Theme.Line.l1 : Color.clear)
                 )
                 .contentShape(Rectangle())
         }

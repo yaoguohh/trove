@@ -90,52 +90,46 @@ struct PeekView: View {
 
 }
 
-/// A rounded-rectangle bubble with a Dock-tooltip-style tail at its bottom-center, traced as ONE
-/// continuous outline. The macOS Dock label tail is drawn privately (no public API; NSPopover is the
-/// only system "bubble with arrow" but it steals key focus, which would break the panel's keyboard
-/// model) — so we replicate the look: the bottom edge flows into the tail through a smooth ogee
-/// (the base junctions are tangent to the bottom edge → a soft concave fillet, not a hard triangle),
-/// narrowing to a soft point. One path means fill and stroke share a seamless silhouette (no seam).
+/// A rounded-rectangle bubble with a Dock-tooltip-style tail at its bottom-center, as ONE outline. The
+/// macOS Dock label tail is drawn privately (no public API; NSPopover is the only system "bubble with
+/// arrow" but it steals key focus, which would break the panel's keyboard model) — so we replicate the
+/// look: the bottom edge flows into the tail through a smooth ogee (the base junctions are tangent to the
+/// bottom edge → a soft concave fillet, not a hard triangle), narrowing to a soft point. The body has
+/// continuous corners like every other rounded surface (`style: .continuous`), and the tail is unioned
+/// onto it, so fill and stroke share one seamless silhouette.
 struct BubbleTailShape: Shape {
     var cornerRadius: CGFloat = Theme.Radius.panel
     var tailWidth: CGFloat = 26
     var tailHeight: CGFloat
 
     func path(in rect: CGRect) -> Path {
-        let r = min(cornerRadius, min(rect.width, rect.height - tailHeight) / 2)
         let bottom = rect.maxY - tailHeight   // the body's bottom edge = the tail's base
+        let body = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: bottom - rect.minY)
+        let radius = min(cornerRadius, min(body.width, body.height) / 2)
         let tip = rect.maxY
         let midX = rect.midX
         let half = tailWidth / 2
 
-        var path = Path()
-        // Top edge + rounded top corners.
-        path.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + r), control: CGPoint(x: rect.maxX, y: rect.minY))
-        // Right edge down to the bottom-right corner.
-        path.addLine(to: CGPoint(x: rect.maxX, y: bottom - r))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX - r, y: bottom), control: CGPoint(x: rect.maxX, y: bottom))
-        // Bottom edge → ogee tail → soft point → back out. control1 sits ON the bottom edge so the
-        // curve leaves the base horizontally (a tangent fillet that merges into the body); control2
-        // partway down the side gives a soft, non-blunt tip.
-        path.addLine(to: CGPoint(x: midX + half, y: bottom))
-        path.addCurve(
+        // From the base on the bottom edge to the soft point and back. control1 sits ON the bottom edge
+        // so the curve leaves the base horizontally (a tangent fillet that merges into the body);
+        // control2 partway down the side gives a soft, non-blunt tip. The tail closes 1pt inside the
+        // body, so the union leaves no sliver along the shared edge.
+        var tail = Path()
+        tail.move(to: CGPoint(x: midX + half, y: bottom))
+        tail.addCurve(
             to: CGPoint(x: midX, y: tip),
             control1: CGPoint(x: midX + half * 0.45, y: bottom),
             control2: CGPoint(x: midX + half * 0.22, y: bottom + tailHeight * 0.55)
         )
-        path.addCurve(
+        tail.addCurve(
             to: CGPoint(x: midX - half, y: bottom),
             control1: CGPoint(x: midX - half * 0.22, y: bottom + tailHeight * 0.55),
             control2: CGPoint(x: midX - half * 0.45, y: bottom)
         )
-        path.addLine(to: CGPoint(x: rect.minX + r, y: bottom))
-        path.addQuadCurve(to: CGPoint(x: rect.minX, y: bottom - r), control: CGPoint(x: rect.minX, y: bottom))
-        // Left edge up + rounded top-left corner.
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + r, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.minY))
-        path.closeSubpath()
-        return path
+        tail.addLine(to: CGPoint(x: midX - half, y: bottom - 1))
+        tail.addLine(to: CGPoint(x: midX + half, y: bottom - 1))
+        tail.closeSubpath()
+
+        return Path(roundedRect: body, cornerRadius: radius, style: .continuous).union(tail)
     }
 }

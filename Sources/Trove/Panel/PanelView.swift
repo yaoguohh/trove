@@ -130,16 +130,6 @@ struct PanelView: View {
             } label: {
                 Text("Type")
             }
-
-            Divider()
-
-            Button {
-                if ClearHistoryAlert.confirm() {
-                    store.clearUnpinned()
-                }
-            } label: {
-                Label("Clear History...", systemImage: "trash")
-            }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .bold))

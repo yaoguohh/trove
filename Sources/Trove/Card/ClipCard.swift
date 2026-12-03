@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// A clip as a card: one meta row along the top (source icon and name at the left; pin, pinboard,
-/// truncation and the time at the right), then the content. The card is a light pane of the panel's glass, and the
-/// source app's color glows from its top-left corner instead of filling a header band. See
-/// docs/adr/0019-card-meta-row.md.
+/// A clip as a card: one meta row along the top (source icon and name at the left; the pinboard dot or
+/// the pin, truncation and the time at the right), then the content. The card is a light pane of the
+/// panel's glass, and the source app's color glows from its top-left corner instead of filling a header
+/// band. See docs/adr/0019-card-meta-row.md.
 struct ClipCard: View {
     let item: Clip
     let pinboard: Pinboard?
@@ -126,9 +126,12 @@ private struct ClipCardMetaRow: View {
     let onCommit: () -> Void
     let onCancel: () -> Void
 
-    /// "5 min ago" / "5分钟前" in the user's locale.
+    /// "5 min ago" / "5分钟前" in the language of Trove's own text. The system locale differs from it
+    /// when Trove has no strings for the user's first language: a Japanese Mac showed English names
+    /// beside "5 分前".
     @MainActor private static let relativeTime: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
+        formatter.locale = Locale(identifier: AppInfo.language)
         formatter.dateTimeStyle = .named
         formatter.unitsStyle = .short
         return formatter
@@ -168,18 +171,18 @@ private struct ClipCardMetaRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 6)
-            if item.isPinned {
-                Image(systemName: "pin.fill")
-                    .font(.system(size: metrics.detailSize - 1, weight: .semibold))
-                    .foregroundStyle(Theme.Text.t2)
-                    .rotationEffect(.degrees(45))
-                    .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
-            }
+            // A pinboard's dot already says the clip is pinned; the pin marks a pinned clip in no pinboard.
             if let pinboard {
                 Circle()
                     .fill(PinboardColor.color(named: pinboard.colorName))
                     .frame(width: 7, height: 7)
                     .help(pinboard.name)
+                    .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
+            } else if item.isPinned {
+                Image(systemName: "pin.fill")
+                    .font(.system(size: metrics.detailSize - 1, weight: .semibold))
+                    .foregroundStyle(Theme.Text.t2)
+                    .rotationEffect(.degrees(45))
                     .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
             }
             if item.isTruncated {

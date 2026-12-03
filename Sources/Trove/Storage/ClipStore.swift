@@ -326,12 +326,11 @@ final class ClipStore: ObservableObject {
         guard var item = deletedUndoStack.popLast() else { return nil }
 
         // The clip carried its pin state onto the stack; if its pinboard was deleted while it sat there,
-        // restore it loose rather than dangling-pinned (a card referencing a gone board is invisible to
-        // every live pinboard filter). Validating on restore covers ANY structural mutation, not just
-        // deletePinboard.
+        // it comes back pinned but ungrouped, as `deletePinboard` left the board's live clips (a card
+        // referencing a gone board is invisible to every pinboard filter). Validating on restore covers
+        // any structural mutation, not just deletePinboard.
         if let boardID = item.pinboardID, !pinboards.contains(where: { $0.id == boardID }) {
             item.pinboardID = nil
-            item.isPinned = false
         }
 
         // If the content is already live (the user re-copied it after deleting), don't create a
@@ -371,15 +370,21 @@ final class ClipStore: ObservableObject {
         scheduleSave()
     }
 
+    /// How many clips the pinboard holds: deleting a non-empty one asks first.
+    func clipCount(in pinboard: Pinboard) -> Int {
+        items.count { $0.pinboardID == pinboard.id }
+    }
+
+    /// Deleting a pinboard only dissolves the group: its clips stay pinned, so none of them can age out
+    /// of the history (docs/adr/0021-delete-pinboard-keeps-pins.md). They stay in the pinned block, so
+    /// the display order needs no re-sort.
     func deletePinboard(_ pinboard: Pinboard) {
         pinboards.removeAll { $0.id == pinboard.id }
         var next = items
         for index in next.indices where next[index].pinboardID == pinboard.id {
             next[index].pinboardID = nil
-            next[index].isPinned = false
         }
-        // Un-pinning moves cards out of the pinned block, so re-establish the order invariant.
-        items = Self.sorted(next)
+        items = next
         scheduleSave()
     }
 
