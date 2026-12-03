@@ -8,10 +8,11 @@
 # (one per .lproj), each into its own subdirectory (en/, zh-Hans/, …) of the output directory: report.md
 # plus the renders (plain, `-marked` with the measured boxes, and enlarged close-ups). Prints the rows
 # that are off, and exits non-zero if there are any. The windows appear on screen for a moment, so
-# the screen must be unlocked. Everything is measured on 2x displays only, since a 1x display rounds text
-# and shapes to whole points: the panel on each of them (each may get its own card size), the rest on the
-# built-in one. The glass check photographs the real screen with `screencapture`, which needs Screen
-# Recording permission for the terminal running this.
+# the screen must be unlocked; switching apps or clicking meanwhile doesn't disturb the measurement.
+# Everything is measured on 2x displays only, since a 1x display rounds text and shapes to whole points:
+# the panel on each of them (each may get its own card size), the rest on the built-in one. The glass
+# check photographs the real screen with `screencapture`, which needs Screen Recording permission for
+# the terminal running this; a photograph that Mission Control or the like covers is retaken.
 #
 # Usage: scripts/audit-layout.sh [output-directory]   (defaults to .build/layout-audit)
 set -euo pipefail

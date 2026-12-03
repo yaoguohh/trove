@@ -48,6 +48,49 @@ struct PanelControllerTests {
         #expect(hosting.window?.alphaValue == 1)
     }
 
+    // Another app becoming active hides the panel (the Spotlight-style auto-dismiss). The notification is
+    // posted in this process, as NSWorkspace would deliver it, so the real desktop is left alone.
+    @Test func anotherAppBecomingActiveHidesThePanel() async throws {
+        let (controller, directory) = makePanel(dismissesOnOutsideActivity: true)
+        defer {
+            controller.hide()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        controller.show()
+        #expect(controller.isVisible)
+        postActivation(ofAnotherApp: true)
+        #expect(await eventually { !controller.isVisible })
+    }
+
+    // Trove itself becoming active (opening the inspector) keeps the panel up, and so does any
+    // activation when the auto-dismiss is off, as in the layout audit.
+    @Test(arguments: [(true, false), (false, true)])
+    func activationThatKeepsThePanelUp(dismissesOnOutsideActivity: Bool, anotherApp: Bool) async throws {
+        let (controller, directory) = makePanel(dismissesOnOutsideActivity: dismissesOnOutsideActivity)
+        defer {
+            controller.hide()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        controller.show()
+        postActivation(ofAnotherApp: anotherApp)
+        // Past the observer's turn on the main queue and the hide fade.
+        try await Task.sleep(for: .milliseconds(350))
+        #expect(controller.isVisible)
+    }
+
+    /// Posts `didActivateApplicationNotification` for another running app, or for this process.
+    private func postActivation(ofAnotherApp anotherApp: Bool) {
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let app = anotherApp
+            ? NSWorkspace.shared.runningApplications.first { $0.processIdentifier != ownPID }
+            : NSRunningApplication.current
+        NSWorkspace.shared.notificationCenter.post(
+            name: NSWorkspace.didActivateApplicationNotification,
+            object: NSWorkspace.shared,
+            userInfo: app.map { [NSWorkspace.applicationUserInfoKey: $0] }
+        )
+    }
+
     /// Polls `condition` every 50ms until it holds or `timeout` passes; returns its final value.
     private func eventually(timeout: Duration = .seconds(3), _ condition: @MainActor () -> Bool) async -> Bool {
         let deadline = ContinuousClock.now + timeout
@@ -64,7 +107,9 @@ struct PanelControllerTests {
             .compactMap { $0 as? NSHostingView<PanelView> }.first
     }
 
-    private func makePanel() -> (PanelController, URL) {
+    /// The panel shows on the real desktop. Unless a test is about the auto-dismiss, it is off, so
+    /// switching apps or clicking there doesn't hide the panel mid-test.
+    private func makePanel(dismissesOnOutsideActivity: Bool = false) -> (PanelController, URL) {
         let directory = makeTempDirectory()
         let store = ClipStore(files: ClipFiles(root: directory))
         store.add(text: "Panel lifecycle fixture", sourceApp: "Test")
@@ -74,6 +119,6 @@ struct PanelControllerTests {
             monitor: ClipboardMonitor(store: store, pasteboard: pasteboard),
             pasteboard: pasteboard
         )
-        return (PanelController(store: store, pasteboard: clipPasteboard), directory)
+        return (PanelController(store: store, pasteboard: clipPasteboard, dismissesOnOutsideActivity: dismissesOnOutsideActivity), directory)
     }
 }

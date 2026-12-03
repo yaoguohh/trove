@@ -30,9 +30,10 @@ bash scripts/audit-layout.sh                # 布局测量，改了界面就跑�
 
 - `PanelControllerTests` 会真实显示面板窗口，跑的时候屏幕上会闪一下。
 - `LayoutAuditTests` 平时跳过，只在 `scripts/audit-layout.sh` 设了 `TROVE_LAYOUT_AUDIT` 时运行；它要
-  在屏幕上显示窗口，所以屏幕要解锁。玻璃对比度那项用 `screencapture` 拍真实屏幕，运行它的终端需要
-  "录屏与系统录音"权限。每种语言跑一遍，报告和渲染图默认写到 `.build/layout-audit/en/`、
-  `.build/layout-audit/zh-Hans/`。
+  在屏幕上显示窗口，所以屏幕要解锁。测量里的面板关掉了自动收起，跑的时候照常切应用、点别处不影响
+  结果。玻璃对比度那项用 `screencapture` 拍真实屏幕，运行它的终端需要"录屏与系统录音"权限；照片被
+  调度中心之类挡住时会重拍，拍三次都挡住就报出来，那张照片不保留。每种语言跑一遍，报告和渲染图默认
+  写到 `.build/layout-audit/en/`、`.build/layout-audit/zh-Hans/`。
 - 存储相关测试用 `Tests/TroveTests/TestSupport.swift` 里的 `makeTempStore()`、`makeTempDirectory()`。
   每个 store 有自己的临时根目录，测试不会读写 `~/Library/Application Support/Trove/`。
 - 有判断逻辑的地方先抽成纯函数再测（参考 `PanelKeyboard.intent`、`PasteboardIngest.decide`），

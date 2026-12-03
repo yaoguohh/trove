@@ -24,6 +24,11 @@ final class PanelController {
     /// completion and order out a panel the user just re-summoned.
     private var isHiding = false
     private var visibilityGeneration = 0
+    /// Whether the panel hides itself when another app becomes active or the mouse goes down outside
+    /// Trove's windows (the Spotlight-style auto-dismiss). Always on in the app. The layout audit turns
+    /// it off: it shows the panel on the real desktop, where the person at it may be switching apps or
+    /// clicking, and that must not take the panel away mid-measurement.
+    private let dismissesOnOutsideActivity: Bool
 
     /// The smallest the panel ever gets; `position` never lays it out narrower or shorter.
     static let minimumSize = NSSize(width: 720, height: panelHeight(for: .small))
@@ -41,9 +46,10 @@ final class PanelController {
         panel?.isVisible == true
     }
 
-    init(store: ClipStore, pasteboard: ClipPasteboard) {
+    init(store: ClipStore, pasteboard: ClipPasteboard, dismissesOnOutsideActivity: Bool = true) {
         self.store = store
         self.pasteboard = pasteboard
+        self.dismissesOnOutsideActivity = dismissesOnOutsideActivity
         self.model = PanelViewModel(store: store)
         // The Space peek is one-shot: it shows the card selected at the moment Space was pressed.
         // ANY later selection change (←/→ navigation or hover) dismisses it instead of letting the
@@ -200,30 +206,7 @@ final class PanelController {
         panel.contentView = containerView
         self.panel = panel
 
-        // Spotlight-style auto-dismiss. The panel is a `.nonactivatingPanel`, so summoning it does NOT
-        // make Trove the active app — so a `didResignActive` observer would never fire (Trove was never
-        // active) and the panel would linger when the user Cmd-Tabs / Spotlights / opens another app. Instead, watch for ANOTHER app becoming active: didActivateApplication covers
-        // Cmd-Tab, Spotlight, app launches, and clicking another app. We IGNORE activations of Trove
-        // itself, so opening our own inspector (which calls NSApp.activate) keeps the panel open
-        // beneath it for side-by-side comparison. `hidesOnDeactivate` stays false on purpose so this
-        // animated, monitor-cleaning hide() runs instead of AppKit's abrupt orderOut.
-        appActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] note in
-            // Extract the Sendable pid here (the closure runs on the main queue); only it crosses into
-            // the MainActor-isolated block, so `note` never risks a cross-actor data race. Using the pid
-            // (always present) rather than the bundle id avoids dismissing on a process with a nil
-            // bundleIdentifier, and the guard-let means an activation we can't identify leaves the panel
-            // up (the click-away monitor / hotkey are still available) rather than spuriously closing it.
-            let activatedPID = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
-            MainActor.assumeIsolated {
-                guard let self, self.isVisible, let activatedPID,
-                      activatedPID != ProcessInfo.processInfo.processIdentifier else { return }
-                self.hide(animated: true)
-            }
-        }
+        installActivationObserver()
 
         // Route all panel keys here. Churning the timeline (e.g. deleting several cards) can silently
         // drop the search field's SwiftUI focus; catching keyDown at the window level keeps navigation,
@@ -241,13 +224,42 @@ final class PanelController {
         }
     }
 
+    /// Spotlight-style auto-dismiss. The panel is a `.nonactivatingPanel`, so summoning it does NOT make
+    /// Trove the active app — so a `didResignActive` observer would never fire (Trove was never active)
+    /// and the panel would linger when the user Cmd-Tabs / Spotlights / opens another app. Instead, watch
+    /// for ANOTHER app becoming active: didActivateApplication covers Cmd-Tab, Spotlight, app launches,
+    /// and clicking another app. We IGNORE activations of Trove itself, so opening our own inspector
+    /// (which calls NSApp.activate) keeps the panel open beneath it for side-by-side comparison.
+    /// `hidesOnDeactivate` stays false on purpose so this animated, monitor-cleaning hide() runs instead
+    /// of AppKit's abrupt orderOut.
+    private func installActivationObserver() {
+        guard dismissesOnOutsideActivity, appActivationObserver == nil else { return }
+        appActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            // Extract the Sendable pid here (the closure runs on the main queue); only it crosses into
+            // the MainActor-isolated block, so `note` never risks a cross-actor data race. Using the pid
+            // (always present) rather than the bundle id avoids dismissing on a process with a nil
+            // bundleIdentifier, and the guard-let means an activation we can't identify leaves the panel
+            // up (the click-away monitor / hotkey are still available) rather than spuriously closing it.
+            let activatedPID = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+            MainActor.assumeIsolated {
+                guard let self, self.isVisible, let activatedPID,
+                      activatedPID != ProcessInfo.processInfo.processIdentifier else { return }
+                self.hide(animated: true)
+            }
+        }
+    }
+
     /// Mouse-down escape hatch for the one case the activation observer misses: clicking back into the
     /// app that is ALREADY active (no re-activation, so no didActivate) or the desktop. Mouse events
     /// aren't suppressed by secure event input, so this also dismisses the panel when it was summoned
     /// over a password field and never became key. Clicks inside Trove's own windows are local events
     /// and don't reach this global monitor, so clicking a card still selects/pastes.
     private func installClickAwayMonitor() {
-        guard clickAwayMonitor == nil else { return }
+        guard dismissesOnOutsideActivity, clickAwayMonitor == nil else { return }
         clickAwayMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.isVisible else { return }

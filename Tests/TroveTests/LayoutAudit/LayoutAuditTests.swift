@@ -100,6 +100,14 @@ struct LayoutAuditTests {
         return screens.filter { $0.localizedName.contains("Built-in") } + screens.filter { !$0.localizedName.contains("Built-in") }
     }
 
+    /// The panel as Trove shows it, except that it stays up when another app becomes active or the mouse
+    /// goes down elsewhere: the audit shows it on the real desktop, where the person at it may be working.
+    private static func panelController(store: ClipStore) -> PanelController {
+        let pasteboard = NSPasteboard.withUniqueName()
+        let clipPasteboard = ClipPasteboard(store: store, monitor: ClipboardMonitor(store: store, pasteboard: pasteboard), pasteboard: pasteboard)
+        return PanelController(store: store, pasteboard: clipPasteboard, dismissesOnOutsideActivity: false)
+    }
+
     @Test func panel() async throws {
         guard let output = try Self.prepare() else { return }
         for (index, screen) in Self.retinaScreens.enumerated() {
@@ -111,9 +119,7 @@ struct LayoutAuditTests {
         let root = makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = Self.sampleStore(root: root)
-        let pasteboard = NSPasteboard.withUniqueName()
-        let clipPasteboard = ClipPasteboard(store: store, monitor: ClipboardMonitor(store: store, pasteboard: pasteboard), pasteboard: pasteboard)
-        let controller = PanelController(store: store, pasteboard: clipPasteboard)
+        let controller = Self.panelController(store: store)
         controller.show(on: screen)
         try await Task.sleep(for: .milliseconds(900))
         let window = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
@@ -357,6 +363,8 @@ struct LayoutAuditTests {
         window.isOpaque = false
         window.backgroundColor = .clear
         window.level = .popUpMenu
+        // On every Space, as the panel is, so switching Spaces doesn't leave it behind.
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         // A panel hides while its app is inactive, and the test process never is active.
         window.hidesOnDeactivate = false
         window.orderFront(nil)
@@ -592,8 +600,14 @@ struct LayoutAuditTests {
         let controller = WelcomeController(guide: PermissionGuide(), settings: settings)
         let before = Set(NSApp.windows.map(ObjectIdentifier.init))
         controller.show(reason)
-        try await Task.sleep(for: .milliseconds(700))
         let window = try #require(NSApp.windows.first { !before.contains(ObjectIdentifier($0)) && $0.isVisible })
+        // `show` centers the window on the screen the person is working on, which may be a 1x one;
+        // measure it on the built-in 2x display, as the rest. Placed by its top: it grows downward
+        // once SwiftUI has sized it.
+        let screen = try #require(Self.retinaScreen).visibleFrame
+        window.setFrameTopLeftPoint(NSPoint(x: (screen.midX - window.frame.width / 2).rounded(),
+                                            y: (screen.maxY - screen.height / 4).rounded()))
+        try await Task.sleep(for: .milliseconds(700))
         let content = try #require(window.contentView)
         let name = reason == .firstLaunch ? "welcome-first" : "welcome-paste"
         let canvas = AuditCanvas(name: name, view: content, backdrop: NSColor(Theme.Surface.coal))
@@ -714,8 +728,7 @@ struct LayoutAuditTests {
             let root = makeTempDirectory()
             defer { try? FileManager.default.removeItem(at: root) }
             let store = ClipStore(files: ClipFiles(root: root))
-            let pasteboard = NSPasteboard.withUniqueName()
-            let controller = PanelController(store: store, pasteboard: ClipPasteboard(store: store, monitor: ClipboardMonitor(store: store, pasteboard: pasteboard), pasteboard: pasteboard))
+            let controller = Self.panelController(store: store)
             controller.show(on: Self.retinaScreen)
             try await Task.sleep(for: .milliseconds(900))
             let window = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
@@ -741,8 +754,7 @@ struct LayoutAuditTests {
             defer { try? FileManager.default.removeItem(at: root) }
             let store = Self.sampleStore(root: root)
             store.add(text: String(repeating: "A long first line that runs the full width of the bubble ", count: 6), sourceApp: "Finder")
-            let pasteboard = NSPasteboard.withUniqueName()
-            let controller = PanelController(store: store, pasteboard: ClipPasteboard(store: store, monitor: ClipboardMonitor(store: store, pasteboard: pasteboard), pasteboard: pasteboard))
+            let controller = Self.panelController(store: store)
             controller.show(on: Self.retinaScreen)
             try await Task.sleep(for: .milliseconds(600))
             let panel = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
@@ -821,25 +833,55 @@ struct LayoutAuditTests {
 
         /// Shows each backdrop under `window`, photographs `area` (window points, top-left origin) and
         /// returns the colors read in `probes` (same coordinates), one list per backdrop.
+        ///
+        /// The photograph also takes in a strip of the backdrop above the window. The backdrop is above
+        /// other apps' windows and on every Space, but Mission Control, say, still shows something else
+        /// there; then the strip isn't one plain gray, and the photograph is retaken a few times. One
+        /// that never shows the backdrop is reported and not kept, since it shows whatever else was on
+        /// the screen.
         func photograph(_ window: NSWindow, _ name: String, area: CGRect, probes: [CGRect]) async throws -> [(String, [RGB])] {
+            let strip: CGFloat = 24
+            let shot = CGRect(x: area.minX, y: -strip, width: area.width, height: area.maxY + strip)
+            // Away from the window's corners, where its shadow falls off.
+            let stripProbes = [0.25, 0.5, 0.75].map {
+                CGRect(x: area.minX + area.width * $0 - 4, y: -strip + 4, width: 8, height: 8)
+            }
             var colors: [(String, [RGB])] = []
             for (backdropName, color) in backdrops {
                 let backdrop = NSWindow(contentRect: window.frame.insetBy(dx: -60, dy: -60), styleMask: .borderless, backing: .buffered, defer: false)
                 backdrop.backgroundColor = color
                 backdrop.level = NSWindow.Level(rawValue: window.level.rawValue - 1)
+                backdrop.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
                 backdrop.orderFront(nil)
-                try await Task.sleep(for: .milliseconds(600))
-                let screenArea = CGRect(x: window.frame.minX + area.minX, y: screenHeight - window.frame.maxY + area.minY, width: area.width, height: area.height)
+                defer { backdrop.orderOut(nil) }
                 let file = output.appendingPathComponent("glass-\(name)-\(backdropName).png")
-                let capture = Process()
-                capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-                capture.arguments = ["-x", "-R\(Int(screenArea.minX)),\(Int(screenArea.minY)),\(Int(screenArea.width)),\(Int(screenArea.height))", file.path]
-                try capture.run()
-                capture.waitUntilExit()
-                backdrop.orderOut(nil)
-                let image = try #require(NSImage(contentsOf: file))
-                let canvas = AuditCanvas(name: "glass-read", image: image, size: area.size, backdrop: .black)
-                colors.append((backdropName, probes.map { canvas.background(of: $0.offsetBy(dx: -area.minX, dy: -area.minY)) }))
+                var read: [RGB]?
+                for attempt in 1...3 where read == nil {
+                    try await Task.sleep(for: .milliseconds(attempt == 1 ? 600 : 1500))
+                    let screenArea = CGRect(x: window.frame.minX + shot.minX, y: screenHeight - window.frame.maxY + shot.minY, width: shot.width, height: shot.height)
+                    let capture = Process()
+                    capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                    capture.arguments = ["-x", "-R\(Int(screenArea.minX)),\(Int(screenArea.minY)),\(Int(screenArea.width)),\(Int(screenArea.height))", file.path]
+                    try capture.run()
+                    capture.waitUntilExit()
+                    let image = try #require(NSImage(contentsOf: file))
+                    let canvas = AuditCanvas(name: "glass-read", image: image, size: shot.size, backdrop: .black)
+                    let inShot = { (rect: CGRect) in rect.offsetBy(dx: -shot.minX, dy: -shot.minY) }
+                    let backdropRead = stripProbes.map { canvas.background(of: inShot($0)) }
+                    let plainGray = backdropRead.allSatisfy { c in
+                        c.distance(to: backdropRead[0]) <= 4 && max(c.r, c.g, c.b) - min(c.r, c.g, c.b) <= 4
+                    }
+                    if plainGray {
+                        read = probes.map { canvas.background(of: inShot($0)) }
+                    } else {
+                        try? FileManager.default.removeItem(at: file)
+                    }
+                }
+                if let read {
+                    colors.append((backdropName, read))
+                } else {
+                    report.check("\(name) \(backdropName)色桌面前的实拍（拍了 3 次，纯色窗口都被挡住）", nil, 0)
+                }
             }
             return colors
         }
@@ -857,8 +899,7 @@ struct LayoutAuditTests {
             let root = makeTempDirectory()
             defer { try? FileManager.default.removeItem(at: root) }
             let store = Self.sampleStore(root: root)
-            let pasteboard = NSPasteboard.withUniqueName()
-            let controller = PanelController(store: store, pasteboard: ClipPasteboard(store: store, monitor: ClipboardMonitor(store: store, pasteboard: pasteboard), pasteboard: pasteboard))
+            let controller = Self.panelController(store: store)
             controller.show(on: Self.retinaScreen)
             try await Task.sleep(for: .milliseconds(900))
             let panel = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
@@ -975,6 +1016,7 @@ struct LayoutAuditTests {
             window.isOpaque = false
             window.backgroundColor = .clear
             window.level = .popUpMenu
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             window.hidesOnDeactivate = false
             window.orderFront(nil)
             try await Task.sleep(for: .milliseconds(700))
@@ -1036,8 +1078,6 @@ struct LayoutAuditTests {
     /// The status menu's switch rows read as switches to assistive technologies, with the setting as
     /// their value. SwiftUI builds its accessibility tree only once an assistive client asks for it, so
     /// this asks first, as one; that needs the Accessibility permission for whatever runs the audit.
-    /// Last in the suite: asking makes the test process a launched, active app, and when another app
-    /// becomes active after it a panel shown by a later test would hide.
     @Test func statusMenuSwitches() async throws {
         guard let output = try Self.prepare() else { return }
         let report = Self.report
@@ -1051,7 +1091,10 @@ struct LayoutAuditTests {
         defer { window.orderOut(nil) }
         let content = try #require(window.contentView)
         // The query is answered on the main thread, so it is made from another one; and only by an app
-        // that has finished launching and may have windows.
+        // that has finished launching and may have windows. The policy goes back afterwards, so the
+        // tests that run after this one see the process as the others do.
+        let policy = NSApp.activationPolicy()
+        defer { NSApp.setActivationPolicy(policy) }
         NSApp.setActivationPolicy(.accessory)
         NSApp.finishLaunching()
         let pid = getpid()
