@@ -45,7 +45,7 @@ Summon with `⇧⌘V`, then it's all keyboard:
 | `⌘Z` | Restore the clip you just deleted (with an empty search) |
 | `Esc` | Dismiss the peek → clear the search → close the panel |
 
-Mouse: left-click the menu-bar icon to open or close the panel, right-click it for the menu. Hover a card for the **✎ rename** button; right-click a card for **Copy / Preview / Rename / Pin / Move to Pinboard / Delete**. Drag a card out to drop its content into another app.
+Mouse: left-click the menu-bar icon to open or close the panel, right-click it for the menu. Roll the mouse wheel down to move toward older clips, whatever the scroll direction setting; on a trackpad, swipe either way. Hover a card for the **✎ rename** button; right-click a card for **Copy / Preview / Rename / Pin / Move to Pinboard / Delete**. Drag a card out to drop its content into another app.
 
 ## Install
 

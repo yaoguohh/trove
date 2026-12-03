@@ -6,7 +6,7 @@ import SwiftUI
 final class PanelController {
     private let store: ClipStore
     private let pasteboard: ClipPasteboard
-    private var panel: NSPanel?
+    private var panel: PanelWindow?
     private var hostingController: NSHostingController<PanelView>?
     // App-lifetime observer (the controller is held by AppDelegate for the whole run), so it never
     // needs explicit removal; the [weak self] closure keeps it from retaining the controller.
@@ -286,7 +286,7 @@ final class PanelController {
         return NSScreen.preferring(NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) })
     }
 
-    private func position(_ panel: NSPanel, on screen: NSScreen?) {
+    private func position(_ panel: PanelWindow, on screen: NSScreen?) {
         // No display (headless / all displays asleep / screen-sharing teardown) → leave the panel
         // as is rather than crash; it isn't visible in that state anyway. (NSScreen.screens can be
         // empty, so don't force-index it.)
@@ -302,6 +302,7 @@ final class PanelController {
         // Exactly the toolbar and one row of cards, in the card size for this display (ADR 0020).
         let cardSize = CardMetrics.Size(screenHeight: screen?.frame.height ?? vis.height)
         model.cardSize = cardSize
+        panel.wheelScroller.cardPitch = cardPitch
         let height = Self.panelHeight(for: cardSize)
 
         // Center horizontally, but never let the left edge fall off-screen: on a display narrower than
@@ -384,7 +385,12 @@ final class PanelController {
     /// Roughly how many cards are visible across the panel — the page size for ⌘←/⌘→.
     private func visibleCardCount() -> Int {
         guard let panel else { return 3 }
-        return max(1, Int((panel.frame.width - Self.chromeWidth) / (CardMetrics(size: model.cardSize).width + PanelLayout.inset)))
+        return max(1, Int((panel.frame.width - Self.chromeWidth) / cardPitch))
+    }
+
+    /// A card's width plus the gap after it, in the current card size.
+    private var cardPitch: CGFloat {
+        CardMetrics(size: model.cardSize).width + PanelLayout.inset
     }
 
     /// Expand the item. A single bare URL opens in the default browser (a native card just duplicates

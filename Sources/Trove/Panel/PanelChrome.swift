@@ -64,7 +64,31 @@ class KeyablePanel: NSPanel {
 /// A borderless panel that can still become key so the hosted SwiftUI search field receives text;
 /// navigation/action keys are intercepted by the controller's window-level event monitor.
 final class PanelWindow: KeyablePanel {
+    let wheelScroller = PanelWheelScroller()
+    private var scrollAxis = PanelScrollAxis()
+
     override var canBecomeMain: Bool { true }
+
+    // The card row scrolls only sideways. A mouse wheel over it scrolls it here (`PanelWheelScroller`);
+    // a vertical trackpad swipe is turned sideways before the window hands it to the view under the
+    // pointer (`PanelScrollAxis`).
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .scrollWheel, wheelScroller.scroll(event, in: self) {
+            return
+        }
+        if event.type == .scrollWheel,
+           scrollAxis.turnsSideways(
+               deltaX: event.scrollingDeltaX,
+               deltaY: event.scrollingDeltaY,
+               phase: event.phase,
+               momentumPhase: event.momentumPhase
+           ),
+           let sideways = event.turnedSideways() {
+            super.sendEvent(sideways)
+            return
+        }
+        super.sendEvent(event)
+    }
 
     // No main-menu Edit menu (menu-bar app), so route ⌘C/⌘X/⌘V/⌘A into the search field here. Only a
     // bare ⌘+letter is taken, so ⌘←/⌘→/⌘⌫/⌘Z still reach `handleKey`'s keyboard model. See
