@@ -4,7 +4,10 @@ import Carbon  // ProcessSerialNumber (Process Manager) for front-window-only ac
 enum PasteStrategy: String {
     case accessibilitySelectedText
     case accessibilityValueRange
+    /// Accessibility isn't granted: only copied, and the app offers the permission guide.
     case pasteboardOnly
+    /// No app to paste into: only copied.
+    case noTarget
     case pasteboardKeystroke
 }
 
@@ -20,25 +23,29 @@ final class PasteExecutor {
 
     /// Delivers what is already on the pasteboard into `target`. `text` is the clip's full text, or nil
     /// for an image (which can only arrive by ⌘V).
-    func paste(text: String?, target: PasteTargetSnapshot?) async -> PasteExecutionResult {
-        guard AccessibilityPermission.isTrusted else {
+    func paste(text: String?, target snapshot: PasteTargetSnapshot?) async -> PasteExecutionResult {
+        let target: PasteTargetSnapshot
+        switch PasteDestination.resolve(trusted: AccessibilityPermission.isTrusted, target: snapshot) {
+        case .clipboardOnly:
             return PasteExecutionResult(
                 strategy: .pasteboardOnly,
                 success: false,
                 detail: "Accessibility permission is not granted; copied item to pasteboard only."
             )
+        case .clipboard:
+            return PasteExecutionResult(
+                strategy: .noTarget,
+                success: false,
+                detail: "No app to paste into; copied item to pasteboard only."
+            )
+        case .app(let app):
+            target = app
         }
 
-        guard let target, target.isFresh else {
-            // Fallback (no fresh target). The panel was ordered out before paste, but
-            // Trove can still be the active app, so a blind Cmd+V would land on nothing.
-            // Hand focus off first.
-            if let target {
-                await bringTargetToFront(target)
-            } else {
-                NSApp.deactivate()
-            }
-            return keystrokeResult(target: "the frontmost app (no fresh target snapshot)")
+        guard target.isFresh else {
+            // Its focused element may be out of date by now: the app still gets the clip, by ⌘V.
+            await bringTargetToFront(target)
+            return keystrokeResult(target: "\(target.localizedName) (snapshot older than 90s)")
         }
 
         let targetIsFrontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier

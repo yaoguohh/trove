@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var updaterController: UpdaterController?
     private let permissionGuide = PermissionGuide()
     private var welcome: WelcomeController?
-    private var settingsObservers: Set<AnyCancellable> = []
+    private var subscriptions: Set<AnyCancellable> = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Dark-only by design: the panel is a Dock/HUD-class floating surface, and every color in the
@@ -33,7 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.welcome = welcome
         pasteboard.onAccessibilityMissing = { [weak welcome] in welcome?.showForPaste() }
 
-        panelController = PanelController(store: store, pasteboard: pasteboard)
+        let panel = PanelController(store: store, pasteboard: pasteboard)
+        panel.onGrantAccessibility = { [weak self] in self?.permissionGuide.guideAccessibility() }
+        panelController = panel
         let hotKeys = HotKeyManager { [weak self] in
             self?.togglePanel()
         }
@@ -44,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updaterController = updater
         statusMenu = StatusMenuController(
             store: store,
+            monitor: clipboardMonitor,
             settings: settings,
             updater: updater,
             hotKeys: hotKeys,
@@ -55,12 +58,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // `@Published` emits the current value on subscribe, so these also apply the launch state.
         settings.$shortcut
             .sink { [weak hotKeys] in hotKeys?.register(shortcut: $0) }
-            .store(in: &settingsObservers)
-        settings.$runInBackground
-            .sink { NSApp.setActivationPolicy($0 ? .accessory : .regular) }
-            .store(in: &settingsObservers)
+            .store(in: &subscriptions)
+        settings.$showsDockIcon
+            .sink { NSApp.setActivationPolicy($0 ? .regular : .accessory) }
+            .store(in: &subscriptions)
 
         configureMenuBar()
+        updater.onReminderChange = { [weak self] in self?.updateMenuBarIcon() }
+        // Paused, the icon is dimmed the system's way and says so under the pointer.
+        clipboardMonitor.$isPaused
+            .sink { [weak self] paused in
+                self?.statusItem?.button?.appearsDisabled = paused
+                self?.statusItem?.button?.toolTip = paused ? String(localized: "Trove is paused", bundle: .module) : nil
+            }
+            .store(in: &subscriptions)
+
         welcome.showAtLaunchIfNeeded(historyIsEmpty: store.items.isEmpty)
         // After the launch path settles, so it doesn't delay the menu-bar icon.
         DispatchQueue.main.async { [weak self] in
@@ -89,13 +101,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func configureMenuBar() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: "Trove")
+        item.button?.image = MenuBarIcon.image(updateWaiting: false)
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked)
-        // Left click toggles the panel; right/control click opens the status menu. Assigning
-        // `item.menu` directly would suppress the action entirely, so the menu is presented on demand.
+        // Left click toggles the panel; right/control click opens the status menu; option click pauses or
+        // resumes recording. Assigning `item.menu` directly would suppress the action entirely, so the
+        // menu is presented on demand.
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         statusItem = item
+    }
+
+    /// A dot on the icon while a new version waits for the user (`UpdateReminder`): it goes once they have
+    /// seen Sparkle's window for it, or the update is over.
+    private func updateMenuBarIcon() {
+        statusItem?.button?.image = MenuBarIcon.image(updateWaiting: updaterController?.reminder.version != nil)
     }
 
     private func togglePanel() {
@@ -116,6 +135,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
            event.type == .rightMouseUp || event.modifierFlags.contains(.control),
            let button = statusItem?.button {
             statusMenu?.toggle(under: button)
+        } else if let event = NSApp.currentEvent, event.modifierFlags.contains(.option), let monitor {
+            monitor.setPaused(!monitor.isPaused)
         } else {
             togglePanel()
         }

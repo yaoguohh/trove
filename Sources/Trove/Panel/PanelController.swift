@@ -17,6 +17,13 @@ final class PanelController {
     // Local keyDown monitor (app-lifetime) — the window-level key router, so navigation/action keys
     // (and dismissal) never depend on the search field still holding SwiftUI focus.
     private var keyMonitor: Any?
+    // Local flagsChanged monitor (app-lifetime): ⌘ held alone shows the cards' numbers for ⌘1–⌘9.
+    private var modifierMonitor: Any?
+    /// Waits out `numbersDelay` after ⌘ goes down alone; cancelled when it comes up first.
+    private var numbersTask: Task<Void, Never>?
+    /// How long ⌘ is held alone before the cards show their numbers: a ⌘ shortcut typed straight through
+    /// doesn't flash them.
+    static let numbersDelay: Duration = .milliseconds(200)
     /// The panel's search, filters and selection. Internal so tests and the layout audit can set up a
     /// state (a type token, a pinboard) the way a click would.
     let model: PanelViewModel
@@ -51,6 +58,9 @@ final class PanelController {
     var isPeekVisible: Bool {
         peek.isVisible
     }
+
+    /// Starts the Accessibility guide: the toolbar's "Copy Only" leads there. Set by `AppDelegate`.
+    var onGrantAccessibility: (() -> Void)?
 
     init(store: ClipStore, pasteboard: ClipPasteboard, dismissesOnOutsideActivity: Bool = true) {
         self.store = store
@@ -108,6 +118,7 @@ final class PanelController {
         hostingController?.view.popIn(nudge: 4)
         // Fresh state on every (re)show. The SwiftUI view focuses the search field (on showToken) so
         // typing filters immediately; navigation/action keys route through the window-level monitor.
+        model.pasteDestination = pasteboard.destination
         model.prepareForShow()
     }
 
@@ -116,8 +127,9 @@ final class PanelController {
     /// `animated: true` plays a quick opacity fade for plain dismissals (Esc / hotkey).
     func hide(animated: Bool = false) {
         // Any panel dismissal (paste, Esc, hotkey, focus loss, drag) also dismisses the peek bubble
-        // — a single chokepoint so the bubble can never outlive the panel.
+        // — a single chokepoint so the bubble can never outlive the panel — and the cards' numbers.
         peek.hide()
+        hideCardNumbers()
         removeClickAwayMonitor()
         // The content stays mounted while hidden, so the next show doesn't rebuild it (ADR 0015); the
         // model stops following history until then.
@@ -170,7 +182,12 @@ final class PanelController {
                 copy: { [weak self] item in self?.copy(item) },
                 inspect: { [weak self] item in self?.showInspector(item) },
                 close: { [weak self] in self?.hide() },
-                reopen: { [weak self] in self?.show() }
+                reopen: { [weak self] in self?.show() },
+                grantAccessibility: { [weak self] in
+                    // Out of the way of System Settings and the guide's panel beside it.
+                    self?.hide()
+                    self?.onGrantAccessibility?()
+                }
             )
         )
     }
@@ -228,6 +245,33 @@ final class PanelController {
             }
             return handled ? nil : event
         }
+        modifierMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            let modifierRaw = event.modifierFlags.rawValue
+            MainActor.assumeIsolated { self?.modifiersChanged(modifierRaw) }
+            return event
+        }
+    }
+
+    /// ⌘ held alone, with the panel key and nothing being named, shows the numbers of the cards in view
+    /// after `numbersDelay`; any other change of the modifiers takes them away.
+    private func modifiersChanged(_ modifierRaw: UInt) {
+        guard PanelKeyEvent.modifiers(modifierRaw) == .command,
+              let panel, panel.isVisible, panel.isKeyWindow, !model.isRenaming else {
+            hideCardNumbers()
+            return
+        }
+        guard numbersTask == nil else { return }
+        numbersTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.numbersDelay)
+            guard !Task.isCancelled else { return }
+            self?.model.showCardNumbers(true)
+        }
+    }
+
+    private func hideCardNumbers() {
+        numbersTask?.cancel()
+        numbersTask = nil
+        model.showCardNumbers(false)
     }
 
     /// Spotlight-style auto-dismiss. The panel is a `.nonactivatingPanel`, so summoning it does NOT make
@@ -281,12 +325,13 @@ final class PanelController {
     }
 
     /// Window-level keyboard router. Intercepts navigation/action keys (←/→, ⌘←/⌘→, ⌦, ⌘⌫, Return,
-    /// Space, Esc, ⌘Z) via the pure `PanelKeyboard.intent` model and returns true to consume them, so
-    /// they keep working even if SwiftUI has dropped the search field's focus. Steps aside (returns
-    /// false → event falls through to the focused field) while a card or a pinboard is being renamed —
-    /// that editor owns its keys — or when the main panel isn't key. Printable keys / plain ⌫ decode to
-    /// `passThrough`, so they fall through to the field's native text editing; IME composition is
-    /// handled inside `handleKey` (false while marked text exists, so candidates aren't hijacked).
+    /// Space, Esc, ⌘Z, ⌘P, ⌘C, ⌘R, ⌘1–⌘9) via the pure `PanelKeyboard.intent` model and returns true to
+    /// consume them, so they keep working even if SwiftUI has dropped the search field's focus. Steps
+    /// aside (returns false → event falls through to the focused field) while a card or a pinboard is
+    /// being renamed — that editor owns its keys — or when the main panel isn't key. Printable keys /
+    /// plain ⌫ decode to `passThrough`, so they fall through to the field's native text editing; IME
+    /// composition is handled inside `handleKey` (false while marked text exists, so candidates aren't
+    /// hijacked).
     @MainActor
     private func routeKeyDown(keyCode: UInt16, modifierRaw: UInt, characters: String?) -> Bool {
         guard let panel, panel.isKeyWindow, !model.isRenaming else { return false }
@@ -354,7 +399,8 @@ final class PanelController {
                 hasSelection: model.selectedItem != nil,
                 peekVisible: peek.isVisible,
                 canUndoDelete: store.canUndoDelete,
-                offersUndo: model.offersUndo
+                offersUndo: model.offersUndo,
+                searchHasSelection: searchHasSelection()
             )
         ) {
         case .passThrough:
@@ -379,6 +425,14 @@ final class PanelController {
             if let item = model.selectedItem { model.delete(item) }
         case .undoDelete:
             model.undoDelete()
+        case .togglePin:
+            if let item = model.selectedItem { store.togglePin(item) }
+        case .copySelectedCard:
+            if let item = model.selectedItem { copy(item) }
+        case .renameSelectedCard:
+            if let item = model.selectedItem { model.startRenaming(item) }
+        case .pasteNumbered(let number):
+            if let item = model.numberedItem(number) { paste(item) }
         case .togglePeek:
             // Clicking the bubble hands off to the inspector.
             peek.onExpand = { [weak self] item in self?.showInspector(item) }
@@ -394,6 +448,12 @@ final class PanelController {
         if let textView = panel?.firstResponder as? NSTextView, textView.hasMarkedText() { return true }
         if let editor = panel?.fieldEditor(false, for: nil) as? NSTextView, editor.hasMarkedText() { return true }
         return false
+    }
+
+    /// Whether part of the search text is selected, in the field editor the search field edits through.
+    private func searchHasSelection() -> Bool {
+        guard let editor = panel?.firstResponder as? NSTextView else { return false }
+        return editor.selectedRange().length > 0
     }
 
     /// Hide first (instantly), then paste into the remembered target.

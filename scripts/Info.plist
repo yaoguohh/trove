@@ -23,7 +23,7 @@
   <string>APPL</string>
   <!-- Launch Services must classify Trove as a menu-bar agent before the executable starts;
        setting .accessory only after launch can briefly flash a Dock icon. The app can still
-       switch to .regular at runtime when the user turns off “Run in Background”. -->
+       switch to .regular at runtime when the user turns on “Show in Dock”. -->
   <key>LSUIElement</key>
   <true/>
   <key>LSMinimumSystemVersion</key>

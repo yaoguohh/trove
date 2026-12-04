@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// A clip as a card: one meta row along the top (source icon and name at the left; the pin, the pinboard
-/// dot, truncation and the time at the right), then the content. The card is a light pane of the
-/// panel's glass; the source app shows as its icon, not as a color on the card. See
-/// docs/adr/0019-card-meta-row.md and docs/adr/0024-card-names-source-app.md.
+/// dot, truncation and the time at the right, or the card's number while ⌘ is held), then the content.
+/// The card is a light pane of the panel's glass; the source app shows as its icon, not as a color on
+/// the card. See docs/adr/0019-card-meta-row.md and docs/adr/0024-card-names-source-app.md.
 struct ClipCard: View {
     let item: Clip
     let pinboard: Pinboard?
@@ -22,6 +22,8 @@ struct ClipCard: View {
     var renameFocus: FocusState<PanelFocus?>.Binding
     /// What the meta row's "5 min ago" is measured against: the moment the panel was shown.
     var now: Date = .now
+    /// While ⌘ is held, the card's number for ⌘1–⌘9 (`CardNumbering`), shown in place of the time.
+    var number: Int?
 
     private var sourceStyle: SourceAppStyle {
         SourceAppStyle.resolve(for: item.sourceApp)
@@ -44,6 +46,7 @@ struct ClipCard: View {
                 sourceStyle: sourceStyle,
                 metrics: metrics,
                 now: now,
+                number: number,
                 isRenaming: isRenaming,
                 renameText: renameText,
                 renameFocus: renameFocus,
@@ -76,6 +79,8 @@ struct ClipCard: View {
         }
         .animation(Theme.Motion.out(), value: isHovered)
         .animation(Theme.Motion.out(), value: isSelected)
+        // The number and the time fade into each other, in place.
+        .animation(Theme.Motion.ease, value: number)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityDescription)
         .accessibilityAddTraits(.isButton)
@@ -113,6 +118,7 @@ private struct ClipCardMetaRow: View {
     let sourceStyle: SourceAppStyle
     let metrics: CardMetrics
     let now: Date
+    let number: Int?
     let isRenaming: Bool
     let renameText: Binding<String>
     let renameFocus: FocusState<PanelFocus?>.Binding
@@ -195,13 +201,22 @@ private struct ClipCardMetaRow: View {
                     .help(String(localized: "This clip was too large and was shortened; pasting will not include the full content.", bundle: .module))
                     .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
             }
-            // Fixed at the time the panel was shown. A live `Text(_, style: .relative)` ticks every
-            // second, and each tick re-lays out the whole panel.
-            Text(verbatim: Self.relativeTime.localizedString(for: item.createdAt, relativeTo: now))
-                .font(Font(detailFont))
-                .foregroundStyle(Theme.Text.t2)
-                .lineLimit(1)
-                .fixedSize()
+            if let number {
+                // A key cap, as the status menu shows a shortcut; a shape, so centered on the name's
+                // capitals like the marks.
+                KeyCapView(symbol: "⌘\(number)")
+                    .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
+                    .transition(.opacity)
+            } else {
+                // Fixed at the time the panel was shown. A live `Text(_, style: .relative)` ticks every
+                // second, and each tick re-lays out the whole panel.
+                Text(verbatim: Self.relativeTime.localizedString(for: item.createdAt, relativeTo: now))
+                    .font(Font(detailFont))
+                    .foregroundStyle(Theme.Text.t2)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .transition(.opacity)
+            }
         }
     }
 }

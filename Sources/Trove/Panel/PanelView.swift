@@ -9,6 +9,7 @@ struct PanelActions {
     let inspect: (Clip) -> Void
     let close: () -> Void
     let reopen: () -> Void
+    let grantAccessibility: () -> Void
 }
 
 struct PanelView: View {
@@ -98,7 +99,8 @@ struct PanelView: View {
 
     /// Three columns: the search field and the pinboards in the middle, between two ends that share
     /// what is left equally, so the middle stays centered in the panel. The left end is an empty slot as
-    /// wide as ⋯; the right end holds ⋯, and the toast left of it while there is one.
+    /// wide as ⋯; the right end holds ⋯, where Return sends the card left of it, and the toast left of
+    /// that while there is one.
     private var pasteToolbar: some View {
         HStack(alignment: .center, spacing: PanelLayout.toolbarSpacing) {
             Color.clear
@@ -122,17 +124,17 @@ struct PanelView: View {
                 PinboardStrip(store: store, model: model, focus: $focus, spacing: PanelLayout.toolbarSpacing, itemHeight: PanelLayout.toolbarHeight)
             }
 
-            // Without room for the toast (a narrow panel, many pinboards), only ⋯: the toast never
-            // pushes the middle off center or covers a pinboard.
+            // Short of room (a narrow panel, many pinboards), where Return goes gives way first, then the
+            // toast, which is up only for a moment and is the one way back to a deleted card: the right end
+            // never pushes the middle off center or covers a pinboard.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: PanelLayout.toolbarSpacing) {
-                    if model.offersUndo {
-                        undoToast
-                            .transition(.asymmetric(
-                                insertion: .opacity.combined(with: .scale(scale: Theme.Motion.scale)),
-                                removal: .opacity
-                            ))
-                    }
+                    toastIfOffered
+                    PasteHint(destination: model.pasteDestination, grantAccessibility: actions.grantAccessibility)
+                    moreActionsMenu
+                }
+                HStack(spacing: PanelLayout.toolbarSpacing) {
+                    toastIfOffered
                     moreActionsMenu
                 }
                 moreActionsMenu
@@ -142,6 +144,16 @@ struct PanelView: View {
         }
         .padding(.horizontal, PanelLayout.inset)
         .padding(.top, PanelLayout.inset)
+    }
+
+    @ViewBuilder private var toastIfOffered: some View {
+        if model.offersUndo {
+            undoToast
+                .transition(.asymmetric(
+                    insertion: .opacity.combined(with: .scale(scale: Theme.Motion.scale)),
+                    removal: .opacity
+                ))
+        }
     }
 
     /// After a delete: "Deleted · Undo ⌘Z". Clicking it is ⌘Z.
@@ -213,7 +225,8 @@ struct PanelView: View {
                                     onCommitRename: { model.commitRename() },
                                     onCancelRename: { model.cancelRename() },
                                     renameFocus: $focus,
-                                    now: model.shownAt
+                                    now: model.shownAt,
+                                    number: model.cardNumbers[item.id]
                                 )
                                 .id(item.id)
                                 .contentShape(Rectangle())
@@ -250,8 +263,9 @@ struct PanelView: View {
                                 }
                                 // Hover "rename" pencil, layered ABOVE the drag surface so it
                                 // stays clickable (the editor itself lives inside the header).
+                                // Not while ⌘ is held: the card's number is where it would be.
                                 .overlay(alignment: .topTrailing) {
-                                    if hoveredID == item.id, !model.isRenaming {
+                                    if hoveredID == item.id, !model.isRenaming, model.cardNumbers.isEmpty {
                                         renamePencil(for: item, metrics: metrics)
                                     }
                                 }
@@ -299,6 +313,18 @@ struct PanelView: View {
                         // Animate the row whenever its membership changes (a new clip, a delete, a
                         // filter): neighbors slide to close the gap and the card transitions play.
                         .animation(Theme.Motion.out(Theme.Motion.Duration.reflow), value: filteredItems.map(\.id))
+                        // Where the row is scrolled, for numbering the cards in view (⌘1–⌘9).
+                        .onGeometryChange(for: CGFloat.self) { proxy in
+                            proxy.frame(in: .named(Self.cardRowSpace)).minX
+                        } action: { minX in
+                            model.cardRowMoved(minX: minX)
+                        }
+                    }
+                    .coordinateSpace(.named(Self.cardRowSpace))
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.width
+                    } action: { width in
+                        model.cardRowResized(viewport: width)
                     }
                     .scrollClipDisabled()
                     .scrollIndicators(.hidden)
@@ -333,15 +359,21 @@ struct PanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// The card row's viewport, which its scrolled frame is read in.
+    private static let cardRowSpace = "cardRow"
+
     @ViewBuilder
     private func clipMenu(for item: Clip) -> some View {
         // Clicking the card / Return pastes; the menu offers copy + organize. Text clips are stored as
         // plain text only, so there is no separate "paste as plain text".
+        // The shortcuts shown here are handled by the panel's key router (`PanelKeyboard`), for the
+        // selected card; the menu lists them so it teaches them.
         Button {
             actions.copy(item)
         } label: {
             Label(String(localized: "Copy", bundle: .module), systemImage: "doc.on.doc")
         }
+        .keyboardShortcut("c", modifiers: .command)
 
         // Open the inspector, a full-size content-adaptive window (panel stays open for comparison).
         Button {
@@ -356,6 +388,7 @@ struct PanelView: View {
         } label: {
             Label(String(localized: "Rename", bundle: .module), systemImage: "square.and.pencil")
         }
+        .keyboardShortcut("r", modifiers: .command)
 
         Divider()
 
@@ -366,6 +399,7 @@ struct PanelView: View {
             Label(item.isPinned ? String(localized: "Unpin", bundle: .module) : String(localized: "Pin", bundle: .module),
                   systemImage: item.isPinned ? "pin.slash" : "pin")
         }
+        .keyboardShortcut("p", modifiers: .command)
         Menu {
             Button(String(localized: "None", bundle: .module)) {
                 store.move(item, to: nil)
@@ -392,6 +426,7 @@ struct PanelView: View {
         } label: {
             Label(String(localized: "Delete", bundle: .module), systemImage: "trash")
         }
+        .keyboardShortcut(.delete, modifiers: .command)
     }
 
     /// Hover affordance: a square.and.pencil button at the end of the card's meta row, over the time,

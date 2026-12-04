@@ -18,10 +18,12 @@ enum RenameTarget: Hashable {
 
 /// What a keystroke should DO in the panel, decided purely from the key + modifiers + a snapshot of
 /// panel state. The controller's window-level monitor routes navigation/action keys here regardless
-/// of focus, while printable keys and plain ⌫ return `.passThrough` and edit the focused field
-/// natively. Keeping the decision pure makes this regression-prone surface exhaustively unit-testable.
+/// of focus, while printable keys and ⌫ return `.passThrough` and edit the focused field natively (⌫
+/// in an empty search takes the type token out instead). Keeping the decision pure makes this
+/// regression-prone surface exhaustively unit-testable.
 enum PanelKeyIntent: Equatable {
-    /// Don't intercept — let the focused search field handle it (printable keys, ⌫, ↑/↓, a space mid-search).
+    /// Don't intercept — let the focused search field handle it (printable keys, ⌫ with text, ↑/↓, a space
+    /// mid-search).
     case passThrough
 
     case moveSelection(Int)    // ←/→ : move the card selection
@@ -29,11 +31,15 @@ enum PanelKeyIntent: Equatable {
     case paste                 // Return / keypad Enter : paste the selected card
     case deleteSelectedCard    // ⌦ or ⌘⌫
     case undoDelete            // ⌘Z : restore the most recently deleted card
+    case togglePin             // ⌘P : pin or unpin the selected card
+    case copySelectedCard      // ⌘C : copy the selected card without pasting it
+    case renameSelectedCard    // ⌘R : name the selected card in place
+    case pasteNumbered(Int)    // ⌘1–⌘9 : paste the card showing that number (`CardNumbering`)
     case togglePeek       // Space over a selected card with an empty search
     // Esc steps back one layer at a time, in this order:
     case dismissPeek      // the peek bubble is open
     case clearQuery            // the search has text
-    case clearKind             // a type token is in the search field
+    case clearKind             // a type token is in the search field (also ⌫ in an empty search)
     case leavePinboard         // a pinboard is selected
     case closePanel            // nothing left to clear
 }
@@ -55,6 +61,8 @@ struct PanelInputState: Equatable {
     /// The panel's toast offers to undo the delete just made ("Undo ⌘Z"): then ⌘Z undoes it even with
     /// search text, as the toast says. The next edit to the search takes the offer back.
     var offersUndo = false
+    /// Part of the search text is selected: ⌘C copies that, as in any text field, not the card.
+    var searchHasSelection = false
 }
 
 enum PanelKeyboard {
@@ -72,6 +80,11 @@ enum PanelKeyboard {
             return .closePanel
         }
 
+        // ⌫ in an empty search takes the type token out, as it would a character before the caret.
+        if key == .delete, mods.isEmpty, state.queryIsEmpty, state.hasKindFilter {
+            return .clearKind
+        }
+
         // Return / numeric-keypad Enter (the keypad/Enter key arrives as the ETX character) pastes
         // the selection.
         if key == .return || key == KeyEquivalent("\u{0003}") {
@@ -83,14 +96,23 @@ enum PanelKeyboard {
         // pair covers a caps-lock-on keystroke (caps lock isn't tracked in `mods`). Card-undo requires
         // an EMPTY query: while the user is editing search text, ⌘Z must reach the field's native
         // text-undo, so it only resurrects a card in the browse (empty-search) state — or right after a
-        // delete, while the toast offers "Undo ⌘Z".
+        // delete, while the toast offers "Undo ⌘Z". ⌘P, ⌘C and ⌘R act on the selected card, the ones its
+        // context menu lists them for; ⌘C leaves selected search text to the field. ⌘1–⌘9 paste a
+        // numbered card without moving the selection.
         if mods == .command {
             switch key {
             case .leftArrow: return .pageSelection(-1)
             case .rightArrow: return .pageSelection(1)
             case .delete: return .deleteSelectedCard
             case "z", "Z": return state.canUndoDelete && (state.queryIsEmpty || state.offersUndo) ? .undoDelete : .passThrough
-            default: return .passThrough
+            case "p", "P": return state.hasSelection ? .togglePin : .passThrough
+            case "c", "C": return state.hasSelection && !state.searchHasSelection ? .copySelectedCard : .passThrough
+            case "r", "R": return state.hasSelection ? .renameSelectedCard : .passThrough
+            default:
+                if let number = key.character.wholeNumberValue, (1...CardNumbering.limit).contains(number) {
+                    return .pasteNumbered(number)
+                }
+                return .passThrough
             }
         }
 
@@ -108,7 +130,7 @@ enum PanelKeyboard {
             // selected (empty results) the space just types.
             return state.hasSelection ? .togglePeek : .passThrough
         default:
-            return .passThrough                               // printable keys, ⌫, etc. edit the search
+            return .passThrough                               // printable keys, ⌫ with text, etc. edit the search
         }
     }
 }

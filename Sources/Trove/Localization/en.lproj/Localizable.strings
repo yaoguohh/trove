@@ -22,7 +22,10 @@
 "Show Trove" = "Show Trove";
 "Show Trove (%@)" = "Show Trove (%@)";
 "Link Previews" = "Link Previews";
-"Run in Background" = "Run in Background";
+"Show in Dock" = "Show in Dock";
+"Pause Recording" = "Pause Recording";
+/* The menu-bar icon's tooltip while recording is paused */
+"Trove is paused" = "Trove is paused";
 "Open at Login" = "Open at Login";
 "Needs approval in Login Items" = "Needs approval in Login Items";
 "Couldn't change it. Try Login Items." = "Couldn't change it. Try Login Items.";
@@ -67,6 +70,10 @@
 "%lld clips in it stay in your history, and can now be cleared like any other." = "%lld clips in it stay in your history, and can now be cleared like any other.";
 "%lld clips in it stay in your history. Pinned ones stay pinned; the others can now be cleared like any other." = "%lld clips in it stay in your history. Pinned ones stay pinned; the others can now be cleared like any other.";
 "Image unavailable" = "Image unavailable";
+
+/* The toolbar: where Return sends the selected card ("Paste to [icon] Safari ↩") */
+"Paste to" = "Paste to";
+"Copy Only" = "Copy Only";
 
 /* Empty panel, by why it is empty */
 "Nothing copied yet" = "Nothing copied yet";

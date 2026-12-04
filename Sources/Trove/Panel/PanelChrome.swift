@@ -100,7 +100,8 @@ final class PanelWindow: KeyablePanel {
     }
 
     // No main-menu Edit menu (menu-bar app), so route ⌘C/⌘X/⌘V/⌘A into the search field here. Only a
-    // bare ⌘+letter is taken, so ⌘←/⌘→/⌘⌫/⌘Z still reach `handleKey`'s keyboard model. See
+    // bare ⌘+letter is taken, so ⌘←/⌘→/⌘⌫/⌘Z still reach `handleKey`'s keyboard model. ⌘C gets here only
+    // with part of the search text selected; otherwise the key router copies the selected card. See
     // `EditingShortcuts`.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         EditingShortcuts.route(event) || super.performKeyEquivalent(with: event)

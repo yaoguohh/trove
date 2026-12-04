@@ -10,7 +10,7 @@ final class AppSettings: ObservableObject {
     enum Key {
         static let shortcut = "Trove.showPanelShortcut"
         static let linkPreviews = "Trove.linkMetadataAutoFetch"
-        static let runInBackground = "Trove.runInBackground"
+        static let showsDockIcon = "Trove.showsDockIcon"
         /// No UI: `defaults write io.github.yaoguohh.trove Trove.maxItems 1000`.
         static let maxItems = "Trove.maxItems"
         static let welcomeSeen = "Trove.welcomeSeen"
@@ -34,9 +34,10 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(linkPreviews, forKey: Key.linkPreviews) }
     }
 
-    /// Menu-bar only (no Dock icon). On by default, like other menu-bar utilities.
-    @Published var runInBackground: Bool {
-        didSet { defaults.set(runInBackground, forKey: Key.runInBackground) }
+    /// Whether Trove shows an icon in the Dock as well. Off by default: it lives in the menu bar, like other
+    /// menu-bar utilities (ADR 0008).
+    @Published var showsDockIcon: Bool {
+        didSet { defaults.set(showsDockIcon, forKey: Key.showsDockIcon) }
     }
 
     /// History cap, read once at launch.
@@ -57,13 +58,26 @@ final class AppSettings: ObservableObject {
 
     private let defaults: UserDefaults
 
+    /// Versions up to 1.3 kept the same choice the other way round, as "Run in Background" (on: no Dock
+    /// icon). Its value moves to `showsDockIcon`, inverted, once; then the old key goes. A value already
+    /// under the new key wins. TODO(v1.5): remove, with the old key's name.
+    private static func migrateRunInBackground(in defaults: UserDefaults) {
+        let runInBackground = "Trove.runInBackground"
+        guard let value = defaults.object(forKey: runInBackground) as? Bool else { return }
+        if defaults.object(forKey: Key.showsDockIcon) == nil {
+            defaults.set(!value, forKey: Key.showsDockIcon)
+        }
+        defaults.removeObject(forKey: runInBackground)
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         shortcut = defaults.data(forKey: Key.shortcut)
             .flatMap { try? JSONDecoder().decode(HotKeyShortcut.self, from: $0) }
             ?? .defaultShowPanel
         linkPreviews = defaults.bool(forKey: Key.linkPreviews)
-        runInBackground = defaults.object(forKey: Key.runInBackground) as? Bool ?? true
+        Self.migrateRunInBackground(in: defaults)
+        showsDockIcon = defaults.bool(forKey: Key.showsDockIcon)
         let configured = defaults.integer(forKey: Key.maxItems)
         maxItems = configured == 0
             ? Self.defaultMaxItems

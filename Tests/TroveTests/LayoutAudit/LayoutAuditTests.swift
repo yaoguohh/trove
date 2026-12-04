@@ -101,6 +101,13 @@ struct LayoutAuditTests {
 
     // MARK: Panel
 
+    /// Finder as the app Return pastes into, as the toolbar names it: it always runs, and the sample cards
+    /// come from it. Its name is given, so the toolbar reads "Finder" in either language.
+    private static func pastesIntoFinder() throws -> PasteDestination {
+        let finder = try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        return .app(PasteTargetSnapshot(application: finder, processIdentifier: finder.processIdentifier, localizedName: "Finder", focusedElement: nil, capturedAt: Date()))
+    }
+
     /// Every 2x display, the built-in one first: each may get a different card size.
     private static var retinaScreens: [NSScreen] {
         let screens = NSScreen.screens.filter { $0.backingScaleFactor >= 2 }
@@ -130,6 +137,7 @@ struct LayoutAuditTests {
         let store = Self.sampleStore(root: root)
         let controller = Self.panelController(store: store)
         controller.show(on: Self.retinaScreen)
+        controller.model.pasteDestination = try Self.pastesIntoFinder()
         try await Task.sleep(for: .milliseconds(600))
         // As ⌦ does it: the selected card.
         let selected = try #require(controller.model.selectedItem)
@@ -139,8 +147,8 @@ struct LayoutAuditTests {
         let content = try #require(window.contentView)
         Self.hideGlass(in: content)
         let canvas = AuditCanvas(name: "panel-undo", view: content, backdrop: NSColor(Theme.Surface.coal))
-        Self.report.section("面板 · 删除后的撤销提示", "删掉选中的卡片，⋯ 左边出现轻提示。")
-        Self.measureToolbar(canvas, toast: true)
+        Self.report.section("面板 · 删除后的撤销提示", "删掉选中的卡片，回车去向「粘贴到 Finder」的左边出现轻提示。")
+        Self.measureToolbar(canvas, toast: true, hint: .app)
         try canvas.write(to: output)
         try Self.report.write(to: output.appendingPathComponent("report.md"))
         controller.hide()
@@ -158,26 +166,29 @@ struct LayoutAuditTests {
         store.move(image, to: board)
         let controller = Self.panelController(store: store)
         controller.show(on: Self.retinaScreen)
-        // After the show, which starts every presentation from the whole history.
+        // After the show, which starts every presentation from the whole history; and without
+        // Accessibility, which the toolbar says.
         controller.model.filter = ClipFilter(kind: .image, pinboardID: board.id)
+        controller.model.pasteDestination = .clipboardOnly
         try await Task.sleep(for: .milliseconds(900))
         let window = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
         let content = try #require(window.contentView)
         Self.hideGlass(in: content)
         let canvas = AuditCanvas(name: "panel-filtered", view: content, backdrop: NSColor(Theme.Surface.coal))
         let report = Self.report
-        report.section("面板 · 选了类型和收藏板", "类型「\(ClipKind.image.title)」是搜索框里的词元；收藏板「\(board.name)」选中，搜索只在它里面找，占位文字写它的名字。")
-        Self.measureToolbar(canvas, hasToken: true, selectedChip: 0)
+        report.section("面板 · 选了类型和收藏板", "类型「\(ClipKind.image.title)」是搜索框里的词元；收藏板「\(board.name)」选中，搜索只在它里面找，占位文字写它的名字。没有辅助功能权限，回车去向是「只复制」。")
+        Self.measureToolbar(canvas, hasToken: true, selectedChip: 0, hint: .clipboardOnly)
         try canvas.write(to: output)
 
         // A new pinboard being named in its chip: the chip is the editor, on the active search field's
         // look, its default name selected.
         controller.model.filter = ClipFilter()
+        controller.model.pasteDestination = .clipboard
         let made = try #require(controller.model.createPinboard())
         try await Task.sleep(for: .milliseconds(600))
         let naming = AuditCanvas(name: "panel-naming", view: content, backdrop: NSColor(Theme.Surface.coal))
-        report.section("面板 · 新收藏板命名中", "「\(made.name)」刚建好，标签变成输入框，名字全选。")
-        Self.measureToolbar(naming, selectedChip: store.pinboards.count - 1, naming: true)
+        report.section("面板 · 新收藏板命名中", "「\(made.name)」刚建好，标签变成输入框，名字全选。没有可粘贴的应用，回车去向是「复制」。")
+        Self.measureToolbar(naming, selectedChip: store.pinboards.count - 1, naming: true, hint: .clipboard)
         try naming.write(to: output)
         try report.write(to: output.appendingPathComponent("report.md"))
         controller.hide()
@@ -187,8 +198,9 @@ struct LayoutAuditTests {
     /// chips, centered between an empty slot at the left as wide as ⋯ at the right. `hasToken`: a type
     /// is chosen. `selectedChip`: the chip with a fill, whose ends are then visible; `naming`: that chip
     /// is the name editor, its name selected (the selection's fill hides where the letters are). `toast`:
-    /// the toast is up, left of ⋯.
-    private static func measureToolbar(_ canvas: AuditCanvas, hasToken: Bool = false, selectedChip: Int? = nil, naming: Bool = false, toast: Bool = false) {
+    /// the toast is up, left of where Return goes. `hint`: where Return goes, left of ⋯ (`PasteHint`).
+    /// `xHeight`: also list the Latin x-height rows (ℹ︎) for the chips' names and where Return goes.
+    private static func measureToolbar(_ canvas: AuditCanvas, hasToken: Bool = false, selectedChip: Int? = nil, naming: Bool = false, toast: Bool = false, hint: HintState? = nil, xHeight: Bool = false) {
         let report = Self.report
         let W = canvas.size.width
         let inset = PanelLayout.inset
@@ -198,8 +210,10 @@ struct LayoutAuditTests {
         toolbar.forEach { canvas.mark($0) }
         let search = toolbar.first
         let more = toolbar.count > 1 ? toolbar.last : nil
-        let ends = toast ? 2 : 1
-        let toastBox = toast && toolbar.count > 2 ? toolbar[toolbar.count - 2] : nil
+        // Right to left: ⋯, where Return goes, the toast.
+        let ends = 1 + (hint == nil ? 0 : 1) + (toast ? 1 : 0)
+        let hintBox = hint != nil && toolbar.count > 2 ? toolbar[toolbar.count - 2] : nil
+        let toastBox = toast && toolbar.count > ends ? toolbar[toolbar.count - ends] : nil
         let chips = toolbar.count > ends + 1 ? Array(toolbar[1..<(toolbar.count - ends)]) : []
         canvas.mark(CGRect(x: inset, y: inset, width: bar, height: bar), .systemTeal)
         canvas.mark(CGRect(x: W - inset - bar, y: inset, width: bar, height: bar), .systemTeal)
@@ -276,17 +290,82 @@ struct LayoutAuditTests {
             guard parts.count >= 2 else { continue }
             report.check("收藏板 \(i + 1) 圆点 中心 y", parts[0].midY, barMid)
             report.check("收藏板 \(i + 1) 文字 字身中线 y", canvas.textLine(parts[1], bg: bg, han: AuditReport.hanCopy).center, barMid)
+            if xHeight, !AuditReport.hanCopy {
+                // The name, all its words: "Pinboard 2" is two runs.
+                let name = parts.dropFirst().reduce(parts[1]) { $0.union($1) }
+                Self.measureXHeight(canvas, "收藏板 \(i + 1) 名称", text: name, bg: bg, font: TopPinboardButton.nameFont, reference: barMid, against: "工具栏中线")
+            }
+        }
+        if let hint {
+            Self.measurePasteHint(canvas, hintBox, hint, after: toastBox ?? chips.last ?? search, xHeight: xHeight)
         }
         if toast {
-            Self.measureToast(canvas, toastBox, after: chips.last ?? search)
+            Self.measureToast(canvas, toastBox, after: chips.last ?? search, before: hintBox)
         }
         canvas.crop(CGRect(x: 0, y: 0, width: 120, height: 120), "left")
         canvas.crop(CGRect(x: W - 120, y: 0, width: 120, height: 80), "right")
     }
 
-    /// The toast left of ⋯ (docs/DESIGN.md "轻提示"): a capsule as tall as the toolbar, one spacing left of
-    /// ⋯'s square, its text a button's padding inside it and centered on the bar; clear of the pinboards.
-    private static func measureToast(_ canvas: AuditCanvas, _ box: Box?, after middle: Box?) {
+    /// What `PasteHint` shows, for its measurement.
+    enum HintState {
+        case app, clipboardOnly, clipboard
+
+        var name: String {
+            switch self {
+            case .app: "回车去向「粘贴到 Finder」"
+            case .clipboardOnly: "回车去向「只复制」"
+            case .clipboard: "回车去向「复制」"
+            }
+        }
+    }
+
+    /// Where Return goes, left of ⋯ (docs/DESIGN.md "间距"): its last glyph (↩) one spacing left of ⋯'s
+    /// square, its text and its icon centered on the bar; Finder's icon 16pt where it pastes into Finder.
+    private static func measurePasteHint(_ canvas: AuditCanvas, _ box: Box?, _ state: HintState, after left: Box?, xHeight: Bool = false) {
+        let report = Self.report
+        let W = canvas.size.width
+        let inset = PanelLayout.inset
+        let bar = PanelLayout.toolbarHeight
+        let barMid = inset + bar / 2
+        let name = state.name
+        guard let box else {
+            report.check(name, nil, 0)
+            return
+        }
+        let bg = canvas.background(of: CGRect(x: box.minX - 6, y: inset, width: 4, height: bar))
+        let parts = canvas.segments(in: box.rect.insetBy(dx: -1, dy: -1), bg: bg, gap: 2.5)
+        parts.forEach { canvas.mark($0, .systemYellow) }
+        report.check("\(name) 右缘（⋯ 的方框左边一个间距）", box.maxX, W - inset - bar - PanelLayout.toolbarSpacing, tolerance: AuditReport.glyphTolerance)
+        // The icon is the tallest part: Finder's, or the warn lock; the words are the first text part.
+        let icon = state == .clipboard ? nil : parts.max { $0.height < $1.height }
+        let words = parts.first { $0.rect != icon?.rect }
+        if let icon {
+            report.check("\(name) 图标 中心 y（工具栏中线）", icon.midY, barMid, tolerance: AuditReport.glyphCenterTolerance)
+            if state == .app {
+                report.check("\(name) 应用图标 可见边长", icon.width, PasteHint.iconSize, tolerance: 1)
+            }
+        }
+        if let words {
+            let fill = canvas.background(of: words.rect.insetBy(dx: -2, dy: -2))
+            report.check("\(name) 文字 字身中线 y（工具栏中线）", canvas.textLine(words, bg: fill, han: AuditReport.hanCopy).center, barMid, tolerance: AuditReport.glyphCenterTolerance)
+            if xHeight, !AuditReport.hanCopy, state == .app {
+                // "Paste to", up to Finder's icon.
+                let phrase = parts.filter { $0.maxX <= (icon?.minX ?? box.maxX) }.reduce(words) { $0.union($1) }
+                Self.measureXHeight(canvas, "回车去向「Paste to」", text: phrase, bg: fill, font: .systemFont(ofSize: Theme.FontSize.callout), reference: barMid, against: "工具栏中线")
+            }
+        } else {
+            report.check("\(name) 文字", nil, 0)
+        }
+        if let left {
+            report.atLeast("\(name) 左缘到左边一样东西（不挤、不压）", box.minX - left.maxX, PanelLayout.toolbarSpacing)
+        }
+        canvas.crop(CGRect(x: box.minX - 16, y: 0, width: W - box.minX + 16, height: bar + 2 * inset), "hint")
+    }
+
+    /// The toast left of where Return goes (docs/DESIGN.md "轻提示"), or of ⋯ without it: a capsule as tall
+    /// as the toolbar, one spacing left of its neighbor, its text a button's padding inside it and centered
+    /// on the bar; clear of the pinboards.
+    private static func measureToast(_ canvas: AuditCanvas, _ box: Box?, after middle: Box?, before hint: Box?) {
         let report = Self.report
         let W = canvas.size.width
         let inset = PanelLayout.inset
@@ -302,7 +381,12 @@ struct LayoutAuditTests {
         canvas.mark(capsule, .systemTeal)
         report.check("轻提示 顶", capsule.minY, inset)
         report.check("轻提示 底", capsule.maxY, inset + bar)
-        report.check("轻提示 右缘（⋯ 的方框左边一个间距）", capsule.maxX, W - inset - bar - PanelLayout.toolbarSpacing)
+        if let hint {
+            // Against the hint's first glyph, which keeps its own side bearing.
+            report.check("轻提示 右缘（回车去向左边一个间距）", capsule.maxX, hint.minX - PanelLayout.toolbarSpacing, tolerance: AuditReport.glyphTolerance)
+        } else {
+            report.check("轻提示 右缘（⋯ 的方框左边一个间距）", capsule.maxX, W - inset - bar - PanelLayout.toolbarSpacing)
+        }
         let fill = canvas.color(at: CGPoint(x: capsule.minX + 6, y: barMid))
         // Inside the rounded ends, so the capsule's own hairline isn't read as text.
         if let text = canvas.ink(in: CGRect(x: capsule.minX + 5, y: capsule.minY + 3, width: capsule.width - 10, height: capsule.height - 6), bg: fill, minDiff: 20) {
@@ -310,6 +394,9 @@ struct LayoutAuditTests {
             report.line("轻提示 文字左右边距（按钮内边距）", [("左", text.minX - capsule.minX), ("右", capsule.maxX - text.maxX)],
                         at: ControlButtonStyle.padding, tolerance: AuditReport.glyphTolerance)
             report.check("轻提示 文字 字身中线 y（工具栏中线）", canvas.textLine(text, bg: fill, han: AuditReport.hanCopy).center, barMid, tolerance: AuditReport.glyphCenterTolerance)
+            if !AuditReport.hanCopy, let deleted = canvas.segments(in: text.rect.insetBy(dx: -0.5, dy: -0.5), bg: fill, minDiff: 20, gap: 2.5).first {
+                Self.measureXHeight(canvas, "轻提示「Deleted」", text: deleted, bg: fill, font: .systemFont(ofSize: Theme.FontSize.callout), reference: capsule.midY, against: "胶囊中线")
+            }
         } else {
             report.check("轻提示 文字", nil, 0)
         }
@@ -364,6 +451,7 @@ struct LayoutAuditTests {
         store.move(store.items[0], to: store.pinboards[1])
         let controller = Self.panelController(store: store)
         controller.show(on: screen)
+        controller.model.pasteDestination = try Self.pastesIntoFinder()
         try await Task.sleep(for: .milliseconds(900))
         let window = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
         let content = try #require(window.contentView)
@@ -377,8 +465,8 @@ struct LayoutAuditTests {
         let barMid = inset + bar / 2
 
         // Toolbar: an empty slot, the search field, the pinboard chips, more.
-        report.section("面板 · 工具栏", "面板 \(Int(W))×\(Int(H))，在\(window.screen?.localizedName ?? "未知屏幕")（\(Int(window.screen?.backingScaleFactor ?? 0)) 倍）上。工具栏控件框高 \(Int(bar))，中线 y=\(Int(barMid))。")
-        Self.measureToolbar(canvas)
+        report.section("面板 · 工具栏", "面板 \(Int(W))×\(Int(H))，在\(window.screen?.localizedName ?? "未知屏幕")（\(Int(window.screen?.backingScaleFactor ?? 0)) 倍）上。工具栏控件框高 \(Int(bar))，中线 y=\(Int(barMid))。回车粘贴到 Finder。")
+        Self.measureToolbar(canvas, hint: .app, xHeight: true)
 
         // Cards. They are panes of the glass, only a few levels off it, so they are found as whatever isn't
         // glass: across the row at mid-height, then down each one.
@@ -431,6 +519,9 @@ struct LayoutAuditTests {
             // Small icon sizes come from the icon's own small bitmaps, drawn with less margin.
             report.check("\(name) 来源图标 可见边长", icon?.width, metrics.iconSize, tolerance: 1)
             report.check("\(name) 名称 字身中线 y（图标中心）", title.map { canvas.textLine($0, bg: rowBg, han: renamed && AuditReport.hanCopy).center }, icon?.midY ?? 0, tolerance: AuditReport.glyphCenterTolerance)
+            if index == 1, let title, let icon {
+                Self.measureXHeight(canvas, "卡片来源应用名「Finder」", text: title, bg: rowBg, font: .systemFont(ofSize: metrics.nameSize, weight: .medium), reference: icon.midY, against: "来源图标中心")
+            }
             // The name's color where its strokes cover whole pixels: t1 for a name the user gave, t2 for
             // the source app's.
             let nameColor = RGB(NSColor(renamed ? Theme.Text.t1 : Theme.Text.t2))
@@ -503,8 +594,46 @@ struct LayoutAuditTests {
         Self.measureBodyLines(canvas, card: cards[0], metrics: metrics, name: "卡片 1（中文，选中）", han: true)
         Self.measureBodyLines(canvas, card: cards[1], metrics: metrics, name: "卡片 2（英文）", han: false)
         try canvas.write(to: output)
+
+        // ⌘ held: each card in view shows its number in place of the time.
+        controller.model.showCardNumbers(true)
+        try await Task.sleep(for: .milliseconds(500))
+        let numbered = AuditCanvas(name: canvasName + "-numbers", view: content, backdrop: NSColor(Theme.Surface.coal))
+        report.section("面板 · 按住 ⌘ 的序号", "露出一半以上的卡从左数依次编号，键帽「⌘1」…换下时间，和时间一样贴着内边距，居中在名称的字高中线上（同来源图标）。")
+        Self.measureCardNumbers(numbered, cards: cards, metrics: metrics)
+        numbered.crop(CGRect(x: cards[0].minX - 8, y: cards[0].minY - 8, width: cards[0].width * 2 + gap + 16, height: metrics.iconSize + 2 * metrics.metaSpace + 16), "row")
+        try numbered.write(to: output)
         try report.write(to: output.appendingPathComponent("report.md"))
         controller.hide()
+    }
+
+    /// The key caps "⌘1"… at the end of each card's meta row while ⌘ is held: a filled shape with a faint
+    /// edge, measured by its flat edges against the card; its right edge on the card's inset, its middle
+    /// on the source icon's.
+    private static func measureCardNumbers(_ canvas: AuditCanvas, cards: [Box], metrics: CardMetrics) {
+        let report = Self.report
+        let space = metrics.metaSpace
+        let inset = metrics.contentInset
+        var found = 0
+        for (index, card) in cards.enumerated() {
+            let rowMid = card.minY + space + metrics.iconSize / 2
+            let iconBg = canvas.color(at: CGPoint(x: card.minX + 6, y: rowMid))
+            let icon = canvas.ink(in: CGRect(x: card.minX + inset - 4, y: card.minY + space - 3, width: metrics.iconSize + 8, height: metrics.iconSize + 6), bg: iconBg, minDiff: 20)
+            // From 42 in (the first card's pinboard dot ends 44 in) to 8 in, clear of the selected card's
+            // stroke at its corner.
+            let end = CGRect(x: card.maxX - 42, y: card.minY + space - 3, width: 34, height: metrics.iconSize + 6)
+            let bg = canvas.color(at: CGPoint(x: end.minX + 1, y: rowMid))
+            guard let cap = canvas.ink(in: end, bg: bg, minDiff: 4, relative: 0, flatEdges: true) else {
+                report.check("卡片 \(index + 1) 序号键帽", nil, 0)
+                continue
+            }
+            found += 1
+            canvas.mark(cap, .systemTeal)
+            report.check("卡片 \(index + 1) 序号键帽 右（内边距）", card.maxX - cap.maxX, inset)
+            report.check("卡片 \(index + 1) 序号键帽 中心 y（来源图标中心）", cap.midY, icon?.midY ?? 0, tolerance: AuditReport.glyphCenterTolerance)
+            report.info("卡片 \(index + 1) 序号键帽 宽×高", String(format: "%.1f×%.1f（高 19）", cap.width, cap.height))
+        }
+        report.check("有序号的卡片数（四张都在视野里）", Double(found), Double(cards.count), tolerance: 0)
     }
 
     /// A card that is pinned and in a pinboard (docs/DESIGN.md "卡片"): its meta row has the name, the
@@ -604,6 +733,23 @@ struct LayoutAuditTests {
         }
     }
 
+    // MARK: Latin x-height
+
+    /// ℹ︎ only, for a decision still open (`.local/ux-review/decisions.md`「新增 · 西文居中先量」): where a
+    /// mostly-lowercase Latin run sits against what it is centered on (`reference`: an icon's center, a
+    /// box's middle line). Trove centers on the middle of the capitals today; the other way is the middle
+    /// of the x-height band. The baseline is read from the render, the two heights from the run's font;
+    /// the band's top is read from the render too, as a check on the font's x-height. Below the reference
+    /// is positive.
+    private static func measureXHeight(_ canvas: AuditCanvas, _ name: String, text: Box, bg: RGB, font: NSFont, reference: Double, against: String) {
+        let baseline = canvas.textLine(text, bg: bg).baseline
+        let capMiddle = baseline - font.capHeight / 2
+        let xMiddle = baseline - font.xHeight / 2
+        let rendered = canvas.xHeightTop(text, bg: bg, baseline: baseline, xHeight: font.xHeight).map { String(format: "%.1f", baseline - $0) } ?? "—"
+        canvas.mark(CGRect(x: text.minX, y: xMiddle - 0.25, width: text.width, height: 0.5), .systemPurple)
+        report.info("西文 x 高 · \(name)", String(format: "对%@：大写中线 %+.2f，x 高中线 %+.2f；x 高 字体 %.2f / 像素 %@（%g pt）", against, capMiddle - reference, xMiddle - reference, font.xHeight, rendered, font.pointSize))
+    }
+
     // MARK: Status menu
 
     /// The status menu as Trove shows it, on screen. `missing`: both permissions missing, and a shortcut
@@ -619,8 +765,11 @@ struct LayoutAuditTests {
                 carbonModifiers: UInt32(cmdKey | optionKey)
             )
         }
+        // Recording, on a pasteboard of its own: the audit doesn't read the user's.
+        let pasteboard = NSPasteboard.withUniqueName()
+        let monitor = ClipboardMonitor(store: ClipStore(files: ClipFiles(root: makeTempDirectory())), pasteboard: pasteboard)
         let view = StatusMenuView(
-            settings: settings, openAtLogin: OpenAtLogin(item: FakeLoginItem(openAtLogin), openSystemSettings: {}), clipCount: 3, version: "1.3.0", accessibilityTrusted: !missing,
+            settings: settings, openAtLogin: OpenAtLogin(item: FakeLoginItem(openAtLogin), openSystemSettings: {}), monitor: monitor, clipCount: 3, version: "1.3.0", accessibilityTrusted: !missing,
             clipboardAccessNeedsAction: missing, shortcutRegistered: !missing, canCheckForUpdates: true,
             updateVersion: updateVersion, onShow: {}, onClearHistory: {}, onCheckUpdates: {}, onClose: {}, onGrantAccessibility: {},
             onAllowClipboardAccess: {}, onQuit: {}
@@ -744,11 +893,19 @@ struct LayoutAuditTests {
             if troveIcon, let logo = header.first {
                 report.check("页头 更新胶囊中心 y（应用图标中线）", pill?.midY, logo.midY)
             }
+            if !AuditReport.hanCopy, let pill {
+                // Inside the rounded ends: the arrow, then "Update".
+                let fill = canvas.color(at: CGPoint(x: pill.minX + 4, y: pill.midY))
+                // Clear of the rounded ends; the word is wider than the arrow.
+                if let word = canvas.segments(in: pill.rect.insetBy(dx: pill.height / 2, dy: 4), bg: fill, minDiff: 20, gap: 2).max(by: { $0.width < $1.width }) {
+                    Self.measureXHeight(canvas, "更新胶囊「Update」", text: word, bg: fill, font: .systemFont(ofSize: Theme.FontSize.callout, weight: .semibold), reference: pill.midY, against: "胶囊中线")
+                }
+            }
         }
 
         // Rows: split each card at its hairlines, inside the corner radius so the corners' curves don't
         // read as content.
-        let rowLabels = (missing ? ["开启自动粘贴", "允许访问剪贴板"] : []) + ["快捷键", "链接预览", "后台运行", "登录时打开", "清空历史"]
+        let rowLabels = (missing ? ["开启自动粘贴", "允许访问剪贴板"] : []) + ["快捷键", "链接预览", "在 Dock 显示图标", "登录时打开", "暂停记录", "清空历史"]
         var rowIndex = 0
         for card in groups {
             let fill = canvas.color(at: CGPoint(x: grid.groupInset + 7, y: card.midY))
@@ -791,6 +948,9 @@ struct LayoutAuditTests {
                     let line = canvas.textLine(text, bg: fill, han: AuditReport.hanCopy)
                     report.check("\(label) 图标中心 y（文字字身中线）", icon.midY, line.center, tolerance: AuditReport.glyphCenterTolerance)
                     report.check("\(label) 文字字身中线 y（行中线）", line.center, (top + bottom) / 2, tolerance: AuditReport.glyphCenterTolerance)
+                    if !missing, !update, !AuditReport.hanCopy {
+                        Self.measureXHeight(canvas, "状态菜单「\(label)」行标题", text: text, bg: fill, font: .systemFont(ofSize: Theme.FontSize.body), reference: icon.midY, against: "行图标中心")
+                    }
                 }
                 // The trailing control ends on the content edge: the chevron, the switch, the shortcut's
                 // key caps. The caps' edge is a shape's, not a glyph's, so it gets the plain tolerance;
@@ -823,6 +983,14 @@ struct LayoutAuditTests {
             if let text = footer.first {
                 let line = canvas.textLine(text, bg: outside, han: AuditReport.hanCopy)
                 report.check("页脚 文字字身中线 y（页脚中线）", line.center, hairline.minY + grid.footerHeight / 2, tolerance: AuditReport.glyphCenterTolerance)
+            }
+            if !missing, !update, !AuditReport.hanCopy, footer.count > 2, let quit = footer.last {
+                // "v1.3.0", "·", "Check for Updates", "Quit": the button's words are the widest run before Quit.
+                let middle = hairline.minY + grid.footerHeight / 2
+                if let check = footer.dropLast().max(by: { $0.width < $1.width }) {
+                    Self.measureXHeight(canvas, "页脚「Check for Updates」", text: check, bg: outside, font: .systemFont(ofSize: Theme.FontSize.callout), reference: middle, against: "页脚中线")
+                }
+                Self.measureXHeight(canvas, "页脚「Quit」", text: quit, bg: outside, font: .systemFont(ofSize: Theme.FontSize.callout), reference: middle, against: "页脚中线")
             }
         } else {
             report.check("页脚 发丝线", nil, 0)
@@ -988,6 +1156,10 @@ struct LayoutAuditTests {
             report.check("底部按钮 右", W - face.maxX, grid.inset)
             if let label = button.parts.first {
                 report.check("底部按钮文字 中心 x", label.midX, face.midX, tolerance: AuditReport.glyphCenterTolerance)
+                if reason == .firstLaunch, !AuditReport.hanCopy {
+                    let fill = canvas.color(at: CGPoint(x: face.minX + 4, y: face.midY))
+                    Self.measureXHeight(canvas, "欢迎窗口底部按钮「\(AccessibilityPermission.isTrusted ? "Done" : "Later")」", text: label, bg: fill, font: .systemFont(ofSize: Theme.FontSize.callout, weight: .semibold), reference: face.midY, against: "按钮框中线")
+                }
             }
         }
         canvas.crop(CGRect(x: 0, y: 0, width: W, height: min(canvas.size.height, 260)), "top")
@@ -1047,13 +1219,14 @@ struct LayoutAuditTests {
             let store = ClipStore(files: ClipFiles(root: root))
             let controller = Self.panelController(store: store)
             controller.show(on: Self.retinaScreen)
+            controller.model.pasteDestination = try Self.pastesIntoFinder()
             try await Task.sleep(for: .milliseconds(900))
             let window = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
             let content = try #require(window.contentView)
             Self.hideGlass(in: content)
             let canvas = AuditCanvas(name: "panel-empty", view: content, backdrop: NSColor(Theme.Surface.coal))
             Self.measureEmptyState(canvas, "面板 · 空状态 · 历史为空", "没有历史，也没有收藏板：搜索框独自居中。图标慢速上浮。", lastLineSize: Theme.FontSize.body)
-            Self.measureToolbar(canvas)
+            Self.measureToolbar(canvas, hint: .app)
             try canvas.write(to: output)
             controller.hide()
         }
@@ -1065,6 +1238,7 @@ struct LayoutAuditTests {
             let board = try #require(store.pinboards.first)
             let controller = Self.panelController(store: store)
             controller.show(on: Self.retinaScreen)
+            controller.model.pasteDestination = try Self.pastesIntoFinder()
             try await Task.sleep(for: .milliseconds(600))
             let window = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
             let content = try #require(window.contentView)
@@ -1093,6 +1267,7 @@ struct LayoutAuditTests {
             store.add(text: String(repeating: "A long first line that runs the full width of the bubble ", count: 6), sourceApp: "Finder")
             let controller = Self.panelController(store: store)
             controller.show(on: Self.retinaScreen)
+            controller.model.pasteDestination = try Self.pastesIntoFinder()
             try await Task.sleep(for: .milliseconds(600))
             let panel = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
             do {
@@ -1407,6 +1582,7 @@ struct LayoutAuditTests {
             let store = Self.sampleStore(root: root)
             let controller = Self.panelController(store: store)
             controller.show(on: Self.retinaScreen)
+            controller.model.pasteDestination = try Self.pastesIntoFinder()
             try await Task.sleep(for: .milliseconds(900))
             let panel = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
             let inset = PanelLayout.inset
@@ -1545,7 +1721,7 @@ struct LayoutAuditTests {
 
     // MARK: App icon
 
-    /// `TROVE_AUDIT_ICON` points at an `.icns` made by `scripts/generate-app-icon.swift`.
+    /// `TROVE_AUDIT_ICON` points at an `.icns` made by `scripts/generate-app-icon.sh`.
     @Test func appIcon() throws {
         guard let output = try Self.prepare(), let path = ProcessInfo.processInfo.environment["TROVE_AUDIT_ICON"] else { return }
         let image = try #require(NSImage(contentsOfFile: path))
@@ -1578,6 +1754,76 @@ struct LayoutAuditTests {
         try canvas.write(to: output)
         try report.write(to: output.appendingPathComponent("report.md"))
     }
+
+    // MARK: Menu-bar icon
+
+    /// The menu-bar icon as the menu bar inks a template image: black at 85% on a light bar, white on a
+    /// dark one; at rest and with a new version waiting. Drawn in memory, no window.
+    @Test func menuBarIcon() throws {
+        guard let output = try Self.prepare() else { return }
+        let report = Self.report
+        report.section("菜单栏图标", "模板图 \(Int(MenuBarIcon.size))pt 见方，墨迹高 \(Int(MenuBarIcon.inkHeight))，居中；有新版本时右上角加圆点，周围留一圈透明边。依次是浅色菜单栏、深色菜单栏、浅色带圆点、深色带圆点；每格 \(Int(Self.menuBarCell.width))×\(Int(Self.menuBarCell.height))，图标在格子正中。变淡（暂停记录）由系统画，这里画不出来。")
+        let bars: [(name: String, bar: NSColor, ink: NSColor)] = [
+            ("浅色", NSColor(white: 0.96, alpha: 1), NSColor(white: 0, alpha: 0.85)),
+            ("深色", NSColor(white: 0.16, alpha: 1), .white)
+        ]
+        let cells = [false, true].flatMap { dot in bars.map { (dot: dot, name: $0.name, bar: $0.bar, ink: $0.ink) } }
+        let cell = Self.menuBarCell
+        let strip = NSImage(size: NSSize(width: cell.width * CGFloat(cells.count), height: cell.height), flipped: true) { _ in
+            for (index, entry) in cells.enumerated() {
+                let frame = CGRect(x: cell.width * CGFloat(index), y: 0, width: cell.width, height: cell.height)
+                entry.bar.setFill()
+                frame.fill()
+                let icon = MenuBarIcon.image(updateWaiting: entry.dot)
+                let tinted = NSImage(size: icon.size, flipped: false) { rect in
+                    icon.draw(in: rect)
+                    entry.ink.set()
+                    rect.fill(using: .sourceAtop)
+                    return true
+                }
+                tinted.draw(in: CGRect(x: frame.midX - MenuBarIcon.size / 2, y: frame.midY - MenuBarIcon.size / 2, width: MenuBarIcon.size, height: MenuBarIcon.size))
+            }
+            return true
+        }
+        let canvas = AuditCanvas(name: "menu-bar-icon", image: strip, size: strip.size, backdrop: .white)
+        for (index, entry) in cells.enumerated() {
+            let frame = CGRect(x: cell.width * CGFloat(index), y: 0, width: cell.width, height: cell.height)
+            let slot = CGRect(x: frame.midX - MenuBarIcon.size / 2, y: frame.midY - MenuBarIcon.size / 2, width: MenuBarIcon.size, height: MenuBarIcon.size)
+            let bar = RGB(entry.bar)
+            let name = entry.name + (entry.dot ? "带圆点" : "")
+            // The mark: left of the dot's corner when there is one.
+            let markArea = entry.dot ? CGRect(x: slot.minX - 1, y: slot.minY + MenuBarIcon.dot.height + MenuBarIcon.dotRing, width: slot.width + 2, height: slot.height - MenuBarIcon.dot.height - MenuBarIcon.dotRing + 1) : slot.insetBy(dx: -1, dy: -1)
+            if !entry.dot, let mark = canvas.ink(in: markArea, bg: bar, minDiff: 20, relative: 0.3) {
+                canvas.mark(mark)
+                report.check("\(name) 墨迹高", mark.height, MenuBarIcon.inkHeight)
+                report.check("\(name) 墨迹中心 x（格子中线）", mark.midX, slot.midX)
+                report.check("\(name) 墨迹中心 y（格子中线）", mark.midY, slot.midY)
+                report.info("\(name) 墨迹宽", String(format: "%.1f", mark.width))
+            } else if !entry.dot {
+                report.check("\(name) 墨迹", nil, 0)
+            }
+            if entry.dot {
+                // Across and down the dot's middle, inside its clear ring: the card's outline passes the
+                // ring's corners. The image's y runs up, the render's down.
+                let dot = MenuBarIcon.dot
+                let center = CGPoint(x: slot.minX + dot.midX, y: slot.maxY - dot.midY)
+                let reach = dot.width / 2 + MenuBarIcon.dotRing - 0.25
+                let across = canvas.ink(in: CGRect(x: center.x - reach, y: center.y - 0.25, width: 2 * reach, height: 0.5), bg: bar, minDiff: 20, relative: 0.3)
+                let down = canvas.ink(in: CGRect(x: center.x - 0.25, y: center.y - reach, width: 0.5, height: 2 * reach), bg: bar, minDiff: 20, relative: 0.3)
+                canvas.mark(across.flatMap { a in down.map { Box(minX: a.minX, minY: $0.minY, maxX: a.maxX, maxY: $0.maxY) } }, .systemTeal)
+                report.check("\(name) 圆点 宽", across?.width, dot.width)
+                report.check("\(name) 圆点 高", down?.height, dot.height)
+                report.check("\(name) 圆点 右缘（距图标框右边）", across.map { slot.maxX - $0.maxX }, MenuBarIcon.size - dot.maxX)
+                report.check("\(name) 圆点 上缘（距图标框上边）", down.map { $0.minY - slot.minY }, MenuBarIcon.size - dot.maxY)
+            }
+            canvas.crop(frame, "\(index + 1)")
+        }
+        try canvas.write(to: output)
+        try report.write(to: output.appendingPathComponent("report.md"))
+    }
+
+    /// A status item's room on the menu bar, for the menu-bar icon's render.
+    private static let menuBarCell = CGSize(width: 32, height: 24)
 
     // MARK: Status menu switches
 
@@ -1619,8 +1865,9 @@ struct LayoutAuditTests {
         }
         let all = elements(under: content)
         for (title, isOn) in [(String(localized: "Link Previews", bundle: .module), settings.linkPreviews),
-                              (String(localized: "Run in Background", bundle: .module), settings.runInBackground),
-                              (String(localized: "Open at Login", bundle: .module), true)] {
+                              (String(localized: "Show in Dock", bundle: .module), settings.showsDockIcon),
+                              (String(localized: "Open at Login", bundle: .module), true),
+                              (String(localized: "Pause Recording", bundle: .module), false)] {
             let element = all.first { call($0, "accessibilityLabel") as? String == title }
             let role = element.flatMap { call($0, "accessibilityRole") as? String } ?? "—"
             let value = element.flatMap { call($0, "accessibilityValue") as? NSNumber }?.doubleValue

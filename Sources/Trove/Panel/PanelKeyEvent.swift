@@ -13,8 +13,10 @@ enum PanelKeyEvent {
         return (key, modifiers(modifierRaw))
     }
 
-    /// Special keys are matched by VIRTUAL keyCode (layout-independent); everything else falls back to
-    /// the typed character, which is all `intent` needs (it only treats "z"/"Z" specially, for ⌘Z).
+    /// Special keys and the digit row are matched by VIRTUAL keyCode (layout-independent); everything
+    /// else falls back to the typed character, which is all `intent` needs for its letters (⌘Z, ⌘P, ⌘C,
+    /// ⌘R). A digit key decodes to its digit whatever it types: without ⌘ it passes through to the field
+    /// as the original event, so the field still gets what the layout types.
     static func keyEquivalent(keyCode: UInt16, characters: String?) -> KeyEquivalent? {
         switch keyCode {
         case KeyCode.escape: return .escape
@@ -26,6 +28,7 @@ enum PanelKeyEvent {
         case KeyCode.delete: return .delete                        // ⌫ (only ⌘⌫ acts; plain ⌫ edits text)
         case KeyCode.space: return .space
         default:
+            if let digit = KeyCode.digits[keyCode] { return KeyEquivalent(Character(String(digit))) }
             guard let character = characters?.first else { return nil }
             return KeyEquivalent(character)
         }

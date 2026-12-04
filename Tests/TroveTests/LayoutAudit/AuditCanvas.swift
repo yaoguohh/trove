@@ -336,6 +336,24 @@ final class AuditCanvas {
         return (box.minY, baseline, (box.minY + baseline) / 2)
     }
 
+    /// The top of a Latin run's x-height band: up from the band's middle (half of `xHeight` above
+    /// `baseline`), the last row still inked at least half as much as the middle rows. Above it only
+    /// ascenders and capitals reach. For checking a font's x-height against what the render shows.
+    func xHeightTop(_ box: Box, bg: RGB, baseline: Double, xHeight: Double) -> Double? {
+        let (xs, ys) = pixelRange(box.rect)
+        guard !xs.isEmpty, !ys.isEmpty else { return nil }
+        var strongest = 0.0
+        for y in ys { for x in xs { strongest = max(strongest, pixel(x, y).distance(to: bg)) } }
+        func inked(_ y: Int) -> Int { xs.filter { pixel($0, y).distance(to: bg) >= strongest * 0.5 }.count }
+        let middle = Int(((baseline - xHeight / 2) * scale).rounded())
+        guard ys.contains(middle - 2), ys.contains(middle + 2) else { return nil }
+        let level = Double((middle - 2...middle + 2).map(inked).sorted()[2])
+        guard level > 0 else { return nil }
+        var top = middle
+        while top - 1 >= ys.lowerBound, Double(inked(top - 1)) >= level * 0.5 { top -= 1 }
+        return Double(top) / scale
+    }
+
     /// `box` without a focused field's insertion point at its left: a bar under 3pt wide and as tall as
     /// the line, taller than any letter beside it. Text with a space after its first word leaves the bar
     /// in a run of its own; Chinese has none, so the bar joins the text.

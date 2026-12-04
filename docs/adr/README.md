@@ -31,6 +31,8 @@
 | [0024](0024-card-names-source-app.md) | 卡片没改过名时显示来源应用名，去掉左上角的来源光晕 |
 | [0025](0025-pins-and-pinboards-apart.md) | 收藏和置顶分开：收藏板只管分组，置顶只管排序，两者都让内容不被淘汰 |
 | [0026](0026-open-at-login.md) | 登录时打开直接读写系统登录项，Trove 不另存一份 |
+| [0027](0027-pause-recording.md) | 暂停记录：手动开关，不跨重启 |
+| [0028](0028-paste-target-when-trove-is-in-front.md) | 粘贴目标：Trove 在前台时取之前所在的应用，没有目标只复制，工具栏写明回车去向 |
 
 ## 新增一篇
 

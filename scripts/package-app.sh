@@ -55,7 +55,7 @@ for bundle in "$TROVE_BUNDLE" "$PERMISSION_FLOW_BUNDLE"; do
   cp -R "$bundle" "$RESOURCES_DIR/"
 done
 
-swift "$ROOT_DIR/scripts/generate-app-icon.swift" "$ICON_FILE"
+bash "$ROOT_DIR/scripts/generate-app-icon.sh" "$ICON_FILE"
 
 cp "$ROOT_DIR/scripts/Info.plist" "$CONTENTS_DIR/Info.plist"
 PLB=/usr/libexec/PlistBuddy

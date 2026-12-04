@@ -13,7 +13,8 @@ private func decide(
     hasSelection: Bool = true,
     peek: Bool = false,
     canUndo: Bool = false,
-    offersUndo: Bool = false
+    offersUndo: Bool = false,
+    searchSelection: Bool = false
 ) -> PanelKeyIntent {
     PanelKeyboard.intent(
         key: key,
@@ -25,7 +26,8 @@ private func decide(
             hasSelection: hasSelection,
             peekVisible: peek,
             canUndoDelete: canUndo,
-            offersUndo: offersUndo
+            offersUndo: offersUndo,
+            searchHasSelection: searchSelection
         )
     )
 }
@@ -99,6 +101,7 @@ struct PanelKeyboardDeleteTests {
     }
     @Test func plainBackspacePassesThroughToEditTheQuery() {
         #expect(decide(.delete) == .passThrough)
+        #expect(decide(.delete, queryEmpty: false) == .passThrough)
     }
 }
 
@@ -145,5 +148,53 @@ struct PanelKeyboardPrintableTests {
     @Test func lettersFallThroughToTheSearchField() {
         #expect(decide("a") == .passThrough)
         #expect(decide("N", [.shift]) == .passThrough)
+    }
+}
+
+/// ⌘P, ⌘C and ⌘R act on the selected card, as its context menu says.
+struct PanelKeyboardCardShortcutTests {
+    @Test func commandPTogglesThePin() {
+        #expect(decide("p", [.command]) == .togglePin)
+        #expect(decide("P", [.command]) == .togglePin)
+    }
+    @Test func commandCCopiesTheCard() {
+        #expect(decide("c", [.command]) == .copySelectedCard)
+        #expect(decide("c", [.command], queryEmpty: false) == .copySelectedCard)
+    }
+    @Test func commandCLeavesSelectedSearchTextToTheField() {
+        #expect(decide("c", [.command], queryEmpty: false, searchSelection: true) == .passThrough)
+    }
+    @Test func commandRRenamesTheCard() {
+        #expect(decide("r", [.command]) == .renameSelectedCard)
+    }
+    @Test func withNothingSelectedTheyPassThrough() {
+        for key: KeyEquivalent in ["p", "c", "r"] {
+            #expect(decide(key, [.command], hasSelection: false) == .passThrough)
+        }
+    }
+    @Test func withAnotherModifierTheyPassThrough() {
+        #expect(decide("p", [.command, .shift]) == .passThrough)
+        #expect(decide("c", [.command, .option]) == .passThrough)
+    }
+    @Test func plainLettersStillType() {
+        #expect(decide("p") == .passThrough)
+        #expect(decide("c") == .passThrough)
+        #expect(decide("r") == .passThrough)
+    }
+}
+
+/// ⌫ in an empty search takes the type token out; with text it edits the text.
+struct PanelKeyboardBackspaceTokenTests {
+    @Test func backspaceClearsTheTokenInAnEmptySearch() {
+        #expect(decide(.delete, kind: true) == .clearKind)
+    }
+    @Test func backspaceEditsTheTextWhenThereIsSome() {
+        #expect(decide(.delete, queryEmpty: false, kind: true) == .passThrough)
+    }
+    @Test func backspaceWithNoTokenPassesThrough() {
+        #expect(decide(.delete, pinboard: true) == .passThrough)
+    }
+    @Test func commandBackspaceStillDeletesTheCard() {
+        #expect(decide(.delete, [.command], kind: true) == .deleteSelectedCard)
     }
 }

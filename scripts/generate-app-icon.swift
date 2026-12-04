@@ -1,53 +1,59 @@
-#!/usr/bin/env swift
+// Makes Trove.icns: the mark (`TroveMark`, shared with the menu-bar icon) on a white rounded square.
+// Run it through scripts/generate-app-icon.sh, which compiles it with Sources/Trove/Design/TroveMark.swift.
 
 import AppKit
 import Foundation
 import SwiftUI
 
-let outputURL = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "Trove.icns")
-let fileManager = FileManager.default
-let workURL = URL(fileURLWithPath: NSTemporaryDirectory())
-    .appendingPathComponent("Trove.iconset-\(UUID().uuidString)", isDirectory: true)
-let iconsetURL = workURL.appendingPathComponent("Trove.iconset", isDirectory: true)
+@main
+enum GenerateAppIcon {
+    static func main() throws {
+        let outputURL = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "Trove.icns")
+        let fileManager = FileManager.default
+        let workURL = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("Trove.iconset-\(UUID().uuidString)", isDirectory: true)
+        let iconsetURL = workURL.appendingPathComponent("Trove.iconset", isDirectory: true)
 
-try fileManager.createDirectory(at: iconsetURL, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: iconsetURL, withIntermediateDirectories: true)
 
-let specs: [(String, CGFloat)] = [
-    ("icon_16x16.png", 16),
-    ("icon_16x16@2x.png", 32),
-    ("icon_32x32.png", 32),
-    ("icon_32x32@2x.png", 64),
-    ("icon_128x128.png", 128),
-    ("icon_128x128@2x.png", 256),
-    ("icon_256x256.png", 256),
-    ("icon_256x256@2x.png", 512),
-    ("icon_512x512.png", 512),
-    ("icon_512x512@2x.png", 1024)
-]
+        let specs: [(String, CGFloat)] = [
+            ("icon_16x16.png", 16),
+            ("icon_16x16@2x.png", 32),
+            ("icon_32x32.png", 32),
+            ("icon_32x32@2x.png", 64),
+            ("icon_128x128.png", 128),
+            ("icon_128x128@2x.png", 256),
+            ("icon_256x256.png", 256),
+            ("icon_256x256@2x.png", 512),
+            ("icon_512x512.png", 512),
+            ("icon_512x512@2x.png", 1024)
+        ]
 
-for (name, size) in specs {
-    let image = renderIcon(size: size)
-    guard
-        let tiff = image.tiffRepresentation,
-        let bitmap = NSBitmapImageRep(data: tiff),
-        let png = bitmap.representation(using: .png, properties: [:])
-    else {
-        throw IconError.renderFailed
+        for (name, size) in specs {
+            let image = renderIcon(size: size)
+            guard
+                let tiff = image.tiffRepresentation,
+                let bitmap = NSBitmapImageRep(data: tiff),
+                let png = bitmap.representation(using: .png, properties: [:])
+            else {
+                throw IconError.renderFailed
+            }
+            try png.write(to: iconsetURL.appendingPathComponent(name))
+        }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
+        process.arguments = ["-c", "icns", iconsetURL.path, "-o", outputURL.path]
+        try process.run()
+        process.waitUntilExit()
+
+        if process.terminationStatus != 0 {
+            throw IconError.iconutilFailed(Int(process.terminationStatus))
+        }
+
+        try? fileManager.removeItem(at: workURL)
     }
-    try png.write(to: iconsetURL.appendingPathComponent(name))
 }
-
-let process = Process()
-process.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
-process.arguments = ["-c", "icns", iconsetURL.path, "-o", outputURL.path]
-try process.run()
-process.waitUntilExit()
-
-if process.terminationStatus != 0 {
-    throw IconError.iconutilFailed(Int(process.terminationStatus))
-}
-
-try? fileManager.removeItem(at: workURL)
 
 enum IconError: Error {
     case renderFailed
@@ -102,29 +108,27 @@ func renderIcon(size: CGFloat) -> NSImage {
     art.concat()
 
     drawCard(
-        in: NSRect(x: 218 * scale, y: 246 * scale, width: 510 * scale, height: 520 * scale),
-        rotation: -10,
+        TroveMark.back,
         scale: scale,
         header: NSColor(calibratedRed: 0.12, green: 0.72, blue: 0.55, alpha: 1),
         alpha: 0.70
     )
     drawCard(
-        in: NSRect(x: 298 * scale, y: 206 * scale, width: 510 * scale, height: 560 * scale),
-        rotation: 8,
+        TroveMark.front,
         scale: scale,
         header: NSColor(calibratedRed: 0.54, green: 0.34, blue: 0.88, alpha: 1),
         alpha: 0.94
     )
 
-    let clipRect = NSRect(x: 370 * scale, y: 626 * scale, width: 210 * scale, height: 96 * scale)
-    let clipPath = NSBezierPath(roundedRect: clipRect, xRadius: 44 * scale, yRadius: 44 * scale)
+    let clipRect = scaled(TroveMark.clip, scale)
+    let clipPath = NSBezierPath(roundedRect: clipRect, xRadius: TroveMark.clipRadius * scale, yRadius: TroveMark.clipRadius * scale)
     NSColor.white.withAlphaComponent(0.92).setFill()
     clipPath.fill()
     NSColor(calibratedRed: 0.18, green: 0.22, blue: 0.28, alpha: 1).setStroke()
     clipPath.lineWidth = 12 * scale
     clipPath.stroke()
 
-    let dotPath = NSBezierPath(ovalIn: NSRect(x: 420 * scale, y: 660 * scale, width: 28 * scale, height: 28 * scale))
+    let dotPath = NSBezierPath(ovalIn: scaled(TroveMark.clipDot, scale))
     NSColor(calibratedRed: 0.12, green: 0.72, blue: 0.55, alpha: 1).setFill()
     dotPath.fill()
 
@@ -133,17 +137,23 @@ func renderIcon(size: CGFloat) -> NSImage {
     return image
 }
 
-func drawCard(in rect: NSRect, rotation: CGFloat, scale: CGFloat, header: NSColor, alpha: CGFloat) {
+/// `rect` in the art space, `scale` times larger.
+func scaled(_ rect: CGRect, _ scale: CGFloat) -> NSRect {
+    NSRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
+}
+
+func drawCard(_ card: TroveMark.Card, scale: CGFloat, header: NSColor, alpha: CGFloat) {
+    let rect = scaled(card.rect, scale)
     let center = NSPoint(x: rect.midX, y: rect.midY)
     let transform = NSAffineTransform()
     transform.translateX(by: center.x, yBy: center.y)
-    transform.rotate(byDegrees: rotation)
+    transform.rotate(byDegrees: card.degrees)
     transform.translateX(by: -center.x, yBy: -center.y)
 
     NSGraphicsContext.saveGraphicsState()
     transform.concat()
 
-    let cardPath = NSBezierPath(roundedRect: rect, xRadius: 52 * scale, yRadius: 52 * scale)
+    let cardPath = NSBezierPath(roundedRect: rect, xRadius: TroveMark.cardRadius * scale, yRadius: TroveMark.cardRadius * scale)
     let cardShadow = NSShadow()
     cardShadow.shadowColor = NSColor.black.withAlphaComponent(0.18 * alpha)
     cardShadow.shadowBlurRadius = 28 * scale
@@ -158,15 +168,14 @@ func drawCard(in rect: NSRect, rotation: CGFloat, scale: CGFloat, header: NSColo
     cardPath.lineWidth = 6 * scale
     cardPath.stroke()
 
-    let headerPath = NSBezierPath(roundedRect: NSRect(x: rect.minX, y: rect.maxY - 128 * scale, width: rect.width, height: 128 * scale), xRadius: 52 * scale, yRadius: 52 * scale)
+    let headerHeight = TroveMark.headerHeight * scale
+    let headerPath = NSBezierPath(roundedRect: NSRect(x: rect.minX, y: rect.maxY - headerHeight, width: rect.width, height: headerHeight), xRadius: TroveMark.cardRadius * scale, yRadius: TroveMark.cardRadius * scale)
     header.withAlphaComponent(alpha).setFill()
     headerPath.fill()
 
     NSColor(calibratedWhite: 0.12, alpha: 0.22 * alpha).setFill()
-    for index in 0..<3 {
-        let y = rect.maxY - (210 + CGFloat(index) * 92) * scale
-        let lineRect = NSRect(x: rect.minX + 72 * scale, y: y, width: (310 - CGFloat(index) * 42) * scale, height: 28 * scale)
-        NSBezierPath(roundedRect: lineRect, xRadius: 14 * scale, yRadius: 14 * scale).fill()
+    for line in TroveMark.lines(in: card.rect) {
+        NSBezierPath(roundedRect: scaled(line, scale), xRadius: TroveMark.lineRadius * scale, yRadius: TroveMark.lineRadius * scale).fill()
     }
 
     NSGraphicsContext.restoreGraphicsState()

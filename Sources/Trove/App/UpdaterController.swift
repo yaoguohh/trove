@@ -8,8 +8,8 @@ import Sparkle
 /// and the constraints existing installs depend on.
 ///
 /// A new version found by a scheduled check doesn't put Sparkle's window up: it becomes a `reminder`,
-/// which the status menu offers in its header, and Sparkle shows the update when the user asks for it
-/// (gentle reminders, ADR 0023).
+/// which the status menu offers in its header and the menu-bar icon marks with a dot, and Sparkle shows
+/// the update when the user asks for it (gentle reminders, ADR 0023).
 ///
 /// Note: the update runtime (Sparkle.framework's embedded Autoupdate.app / XPC services) only
 /// exists in the packaged `.app`. In a raw `swift run` dev build there's no SUFeedURL/SUPublicEDKey
@@ -45,6 +45,12 @@ final class UpdaterController {
         userDriverDelegate.reminder
     }
 
+    /// Called when `reminder` changes: the menu-bar icon shows a dot while there is one.
+    var onReminderChange: (() -> Void)? {
+        get { userDriverDelegate.onChange }
+        set { userDriverDelegate.onChange = newValue }
+    }
+
     /// Checks for updates, showing Sparkle's progress and result. With an update already waiting (a
     /// `reminder`), Sparkle brings its window for that update to the front instead.
     func checkForUpdates() {
@@ -56,7 +62,10 @@ final class UpdaterController {
 /// `reminder`. Sparkle calls it on the main thread.
 @MainActor
 private final class ReminderDelegate: NSObject, @preconcurrency SPUStandardUserDriverDelegate {
-    private(set) var reminder = UpdateReminder()
+    private(set) var reminder = UpdateReminder() {
+        didSet { if reminder != oldValue { onChange?() } }
+    }
+    var onChange: (() -> Void)?
 
     var supportsGentleScheduledUpdateReminders: Bool { true }
 

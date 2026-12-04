@@ -52,7 +52,13 @@ final class PanelViewModel: ObservableObject {
     @Published var nameDraft = ""
     /// The card size for the display the panel is on; the controller sets it each time it places the
     /// panel, before showing it.
-    @Published var cardSize: CardMetrics.Size = .medium
+    @Published var cardSize: CardMetrics.Size = .medium {
+        didSet { renumber() }
+    }
+    /// Where Return sends the selected card, as the toolbar says; the controller reads it at each show.
+    @Published var pasteDestination: PasteDestination = .clipboard
+    /// While ⌘ is held: the number each card in view shows, for ⌘1–⌘9 (`CardNumbering`). Empty otherwise.
+    @Published private(set) var cardNumbers: [Clip.ID: Int] = [:]
 
     let store: ClipStore
     private var itemsSubscription: AnyCancellable?
@@ -62,6 +68,10 @@ final class PanelViewModel: ObservableObject {
     private var resultIsStale = false
     /// Set when a show moves the selection, so the view jumps to it instead of scrolling there.
     private var jumpsToSelection = false
+    /// Where the card row is scrolled: where it starts in its viewport, and the viewport's width. Kept for
+    /// numbering the cards in view, and not published, so scrolling doesn't redraw the panel.
+    private var cardRow = (minX: CGFloat(0), viewport: CGFloat(0))
+    private var showsCardNumbers = false
 
     init(store: ClipStore) {
         self.store = store
@@ -82,6 +92,52 @@ final class PanelViewModel: ObservableObject {
         let items = items ?? store.items
         filteredItems = ClipSearch.filter(items, query: query, filter: filter)
         emptyReason = filteredItems.isEmpty ? PanelEmptyReason(items: items, filter: filter) : nil
+        renumber()
+    }
+
+    // MARK: ⌘1–⌘9
+
+    /// The cards that show a number while ⌘ is held, numbered 1, 2, … from the left.
+    var numberedItems: [Clip] {
+        let metrics = CardMetrics(size: cardSize)
+        return CardNumbering.positions(
+            count: filteredItems.count, rowMinX: cardRow.minX, viewport: cardRow.viewport,
+            leading: PanelLayout.inset, cardWidth: metrics.width, spacing: PanelLayout.inset
+        ).map { filteredItems[$0] }
+    }
+
+    /// The card ⌘ and `number` pastes, if one shows it.
+    func numberedItem(_ number: Int) -> Clip? {
+        let items = numberedItems
+        return items.indices.contains(number - 1) ? items[number - 1] : nil
+    }
+
+    /// ⌘ held alone (true) or let go (false): the cards in view show their numbers while it is held.
+    func showCardNumbers(_ show: Bool) {
+        showsCardNumbers = show
+        renumber()
+    }
+
+    /// The card row scrolled or was laid out again: `minX` is where it starts in its viewport.
+    func cardRowMoved(minX: CGFloat) {
+        cardRow.minX = minX
+        renumber()
+    }
+
+    /// The card row's viewport changed width.
+    func cardRowResized(viewport: CGFloat) {
+        cardRow.viewport = viewport
+        renumber()
+    }
+
+    /// Follows the scroll, a filter or a delete while the numbers show; publishes only a real change.
+    private func renumber() {
+        guard showsCardNumbers || !cardNumbers.isEmpty else { return }
+        var numbers: [Clip.ID: Int] = [:]
+        if showsCardNumbers {
+            for (offset, item) in numberedItems.enumerated() { numbers[item.id] = offset + 1 }
+        }
+        if numbers != cardNumbers { cardNumbers = numbers }
     }
 
     /// The card a paste/Return acts on: the explicit selection, else the top result.

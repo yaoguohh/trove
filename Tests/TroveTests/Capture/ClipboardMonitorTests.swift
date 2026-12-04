@@ -59,3 +59,56 @@ struct ClipboardMonitorTests {
         #expect(store.items.isEmpty)
     }
 }
+
+/// A paused monitor records nothing, and resuming doesn't record what was copied meanwhile (ADR 0027).
+@MainActor
+struct ClipboardMonitorPauseTests {
+    private func write(_ text: String, to pasteboard: NSPasteboard) {
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+    }
+
+    @Test func pausedCopiesAreNotRecorded() {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let store = makeTempStore().0
+        let monitor = ClipboardMonitor(store: store, pasteboard: pasteboard)
+
+        monitor.setPaused(true)
+        write("private", to: pasteboard)
+        monitor.poll()
+
+        #expect(monitor.isPaused)
+        #expect(store.items.isEmpty)
+    }
+
+    @Test func resumingDoesNotRecordWhatWasCopiedMeanwhile() {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let store = makeTempStore().0
+        let monitor = ClipboardMonitor(store: store, pasteboard: pasteboard)
+
+        monitor.setPaused(true)
+        write("private", to: pasteboard)
+        monitor.setPaused(false)
+        monitor.poll()
+
+        #expect(!monitor.isPaused)
+        #expect(store.items.isEmpty)
+    }
+
+    @Test func afterResumingNewCopiesAreRecorded() {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let store = makeTempStore().0
+        let monitor = ClipboardMonitor(store: store, pasteboard: pasteboard)
+
+        monitor.setPaused(true)
+        write("private", to: pasteboard)
+        monitor.setPaused(false)
+        write("public", to: pasteboard)
+        monitor.poll()
+
+        #expect(store.items.map(\.text) == ["public"])
+    }
+}

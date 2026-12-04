@@ -2,9 +2,9 @@
 # Render Trove's surfaces and measure their alignment and the contrast on the glass (docs/DESIGN.md,
 # "对齐" and "玻璃").
 #
-# Runs the opt-in LayoutAuditTests: the panel, status menu, welcome window, empty panel, peek bubble and
-# app icon are rendered at 2x and measured by their visible pixels, and the text on the panel's glass is
-# checked for contrast over a white, a gray and a black desktop. Runs once per language Trove ships
+# Runs the opt-in LayoutAuditTests: the panel, status menu, welcome window, empty panel, peek bubble, app
+# icon and menu-bar icon are rendered at 2x and measured by their visible pixels, and the text on the
+# panel's glass is checked for contrast over a white, a gray and a black desktop. Runs once per language Trove ships
 # (one per .lproj), each into its own subdirectory (en/, zh-Hans/, …) of the output directory: report.md
 # plus the renders (plain, `-marked` with the measured boxes, and enlarged close-ups). Prints the rows
 # that are off, and exits non-zero if there are any. The windows appear on screen for a moment, so
@@ -23,7 +23,7 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 
 # The icon as scripts/package-app.sh makes it: measured on its own, and shown in the welcome window.
-swift "$ROOT_DIR/scripts/generate-app-icon.swift" "$OUT/Trove.icns"
+bash "$ROOT_DIR/scripts/generate-app-icon.sh" "$OUT/Trove.icns"
 
 cd "$ROOT_DIR"
 swift build --build-tests

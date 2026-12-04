@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor
 final class StatusMenuController {
     private let store: ClipStore
+    private let monitor: ClipboardMonitor
     private let settings: AppSettings
     private let updater: UpdaterController
     private let hotKeys: HotKeyManager
@@ -24,6 +25,7 @@ final class StatusMenuController {
 
     init(
         store: ClipStore,
+        monitor: ClipboardMonitor,
         settings: AppSettings,
         updater: UpdaterController,
         hotKeys: HotKeyManager,
@@ -32,6 +34,7 @@ final class StatusMenuController {
         showPanel: @escaping () -> Void
     ) {
         self.store = store
+        self.monitor = monitor
         self.settings = settings
         self.updater = updater
         self.hotKeys = hotKeys
@@ -73,6 +76,7 @@ final class StatusMenuController {
                 self?.close()
                 self?.loginItem.openSystemSettings()
             },
+            monitor: monitor,
             clipCount: store.items.count,
             version: AppInfo.version,
             accessibilityTrusted: AccessibilityPermission.isTrusted,

@@ -12,6 +12,8 @@ struct StatusMenuView: View {
     @ObservedObject var settings: AppSettings
     /// Whether Trove opens at login: the system's, not a setting of Trove's (ADR 0026).
     @ObservedObject var openAtLogin: OpenAtLogin
+    /// Whether recording is paused: the monitor's, for this launch only (ADR 0027).
+    @ObservedObject var monitor: ClipboardMonitor
     let clipCount: Int
     let version: String
     let accessibilityTrusted: Bool
@@ -194,12 +196,22 @@ struct StatusMenuView: View {
             rowHairline
             toggleRow(icon: "link", title: String(localized: "Link Previews", bundle: .module), isOn: $settings.linkPreviews)
             rowHairline
-            toggleRow(icon: "menubar.rectangle", title: String(localized: "Run in Background", bundle: .module), isOn: $settings.runInBackground)
+            // Not `dock.rectangle`: the header's show button has it.
+            toggleRow(
+                icon: "dock.arrow.up.rectangle", title: String(localized: "Show in Dock", bundle: .module),
+                isOn: $settings.showsDockIcon
+            )
             rowHairline
             if openAtLogin.presentation != .hidden {
                 openAtLoginRow
                 rowHairline
             }
+            // Beside clearing the history: both are about what Trove keeps.
+            toggleRow(icon: "pause.circle", title: String(localized: "Pause Recording", bundle: .module), isOn: Binding(
+                get: { monitor.isPaused },
+                set: { monitor.setPaused($0) }
+            ))
+            rowHairline
             MenuRow(action: onClearHistory) {
                 RowLabel(icon: "trash", title: String(localized: "Clear History", bundle: .module))
                 Spacer(minLength: Layout.iconGap)

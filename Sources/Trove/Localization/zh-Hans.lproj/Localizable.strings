@@ -22,7 +22,10 @@
 "Show Trove" = "显示 Trove";
 "Show Trove (%@)" = "显示 Trove（%@）";
 "Link Previews" = "链接预览";
-"Run in Background" = "后台运行";
+"Show in Dock" = "在 Dock 显示图标";
+"Pause Recording" = "暂停记录";
+/* The menu-bar icon's tooltip while recording is paused */
+"Trove is paused" = "Trove 已暂停记录";
 "Open at Login" = "登录时打开";
 "Needs approval in Login Items" = "需要在「登录项」里允许";
 "Couldn't change it. Try Login Items." = "没能更改，请在「登录项」里设置";
@@ -67,6 +70,10 @@
 "%lld clips in it stay in your history, and can now be cleared like any other." = "其中 %lld 条内容会留在历史里，之后和其他内容一样可能被清理。";
 "%lld clips in it stay in your history. Pinned ones stay pinned; the others can now be cleared like any other." = "其中 %lld 条内容会留在历史里：置顶的仍然置顶，其余的之后和其他内容一样可能被清理。";
 "Image unavailable" = "图片不可用";
+
+/* The toolbar: where Return sends the selected card ("Paste to [icon] Safari ↩") */
+"Paste to" = "粘贴到";
+"Copy Only" = "只复制";
 
 /* Empty panel, by why it is empty */
 "Nothing copied yet" = "还没有剪贴记录";

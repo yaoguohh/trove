@@ -1,7 +1,8 @@
 import AppKit
 
 /// The app a paste will land in, captured when the panel is summoned (while that app is still
-/// frontmost), with its focused element for Accessibility insertion.
+/// frontmost), with its focused element for Accessibility insertion. When Trove itself is in front (its
+/// status menu or the inspector made it active), it is the app the user was in before.
 struct PasteTargetSnapshot {
     let application: NSRunningApplication
     let processIdentifier: pid_t
@@ -9,9 +10,11 @@ struct PasteTargetSnapshot {
     let focusedElement: AXUIElement?
     let capturedAt: Date
 
-    static func capture(excluding excludedBundleIdentifier: String?) -> PasteTargetSnapshot? {
-        guard let application = NSWorkspace.shared.frontmostApplication else { return nil }
-        guard application.bundleIdentifier != excludedBundleIdentifier else { return nil }
+    /// `previous`: the app that was last in front other than Trove, taken when Trove is.
+    static func capture(previous: NSRunningApplication?) -> PasteTargetSnapshot? {
+        var candidate = previous
+        if let frontmost = NSWorkspace.shared.frontmostApplication, !isTrove(frontmost) { candidate = frontmost }
+        guard let application = candidate, !isTrove(application), !application.isTerminated else { return nil }
         return PasteTargetSnapshot(
             application: application,
             processIdentifier: application.processIdentifier,
@@ -19,6 +22,12 @@ struct PasteTargetSnapshot {
             focusedElement: Self.focusedElement(in: application.processIdentifier),
             capturedAt: Date()
         )
+    }
+
+    /// This process, or another copy of Trove (a development build beside the installed one).
+    static func isTrove(_ application: NSRunningApplication) -> Bool {
+        application.processIdentifier == ProcessInfo.processInfo.processIdentifier
+            || application.bundleIdentifier == AppInfo.bundleIdentifier
     }
 
     var isFresh: Bool {

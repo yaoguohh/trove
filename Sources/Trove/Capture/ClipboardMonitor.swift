@@ -1,9 +1,10 @@
 import AppKit
 
 /// Watches the system pasteboard and adds every new copy to the history. Writing clips back (copy,
-/// paste) is `ClipPasteboard`'s job; it tells the monitor about its own writes.
+/// paste) is `ClipPasteboard`'s job; it tells the monitor about its own writes. The user can pause it
+/// (`isPaused`, ADR 0027): nothing copied meanwhile is recorded, not even once it resumes.
 @MainActor
-final class ClipboardMonitor {
+final class ClipboardMonitor: ObservableObject {
     /// `changeCount` is the only change signal NSPasteboard offers (no notification API), so every
     /// clipboard manager polls it. 0.5s matches Maccy / Clipy / CopyQ.
     static let pollInterval: TimeInterval = 0.5
@@ -12,6 +13,11 @@ final class ClipboardMonitor {
     private let store: ClipStore
     private var lastChangeCount: Int
     private var timer: Timer?
+    /// Recording is paused: from the status menu, or ⌥-click on the menu-bar icon. Not saved: every
+    /// launch records, so a pause forgotten doesn't outlast a restart.
+    @Published private(set) var isPaused = false
+    /// Whether the pause stopped the polling (`start` had run), so resuming starts it again.
+    private var pollsOnResume = false
 
     /// `pasteboard` is injectable so tests can drive a private named pasteboard.
     init(store: ClipStore, pasteboard: NSPasteboard = .general) {
@@ -34,6 +40,21 @@ final class ClipboardMonitor {
         self.timer = timer
     }
 
+    /// Pauses or resumes recording. Paused, the pasteboard isn't polled at all; resumed, what is on it then
+    /// counts as seen, so the copy made last during the pause isn't recorded late.
+    func setPaused(_ paused: Bool) {
+        guard paused != isPaused else { return }
+        isPaused = paused
+        if paused {
+            pollsOnResume = timer != nil
+            timer?.invalidate()
+            timer = nil
+        } else {
+            lastChangeCount = pasteboard.changeCount
+            if pollsOnResume { start() }
+        }
+    }
+
     /// Treat whatever is on the pasteboard now as already seen. `ClipPasteboard` calls this right
     /// after writing a clip back, so Trove's own write is never ingested as a new copy.
     func acknowledgeOwnWrite() {
@@ -44,6 +65,7 @@ final class ClipboardMonitor {
     /// decide. Text is read before any bitmap; bitmaps are read only when the decision says so, so a
     /// rich-text copy never pulls a multi-MB TIFF across the pasteboard server.
     func poll() {
+        guard !isPaused else { return }
         let changeCount = pasteboard.changeCount
         guard changeCount != lastChangeCount else { return }
         lastChangeCount = changeCount

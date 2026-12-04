@@ -20,7 +20,7 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | 置顶（Pin）、收藏板（Pinboard） | 两件互不影响的事：置顶的 Clip 排在最前，收藏板把 Clip 分组。置顶的和收藏板里的都是保留的（`Clip.isKept`），不会被淘汰。 |
 | Sidecar | 存在 `history.json` 之外的文件：图片、缩略图、超长文本。 |
 | 内容身份（content hash） | 判定"两条是不是同一内容"的唯一依据，见下文"不变量"。 |
-| 粘贴目标 | 唤出面板时位于最前面的应用及其焦点元素，粘贴要送回这里。 |
+| 粘贴目标 | 唤出面板时位于最前面的应用及其焦点元素，粘贴要送回这里；Trove 自己在最前面时，是之前所在的应用（ADR 0028）。 |
 
 ## 模块
 
@@ -34,7 +34,7 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | `Model/` | 数据模型与纯规则 | `Clip`、`ClipKind`、`Pinboard` |
 | `Storage/` | 历史的唯一来源与落盘 | `ClipStore`、`ClipFiles`、`HistoryPersistence`、`HistoryWriter`、`ImageFiles`、`ImageCache`、`ClipSearch` |
 | `Capture/` | 监听系统剪贴板，决定收不收、收成什么 | `ClipboardMonitor`、`PasteboardIngest`、`ImageIngest` |
-| `Paste/` | 把 Clip 写回剪贴板并送进粘贴目标 | `ClipPasteboard`、`PasteExecutor`、`PasteTargetSnapshot` |
+| `Paste/` | 把 Clip 写回剪贴板并送进粘贴目标 | `ClipPasteboard`、`PasteExecutor`、`PasteTargetSnapshot`、`PasteDestination` |
 | `Hotkey/` | 全局快捷键的注册与录制 | `HotKeyManager`、`ShortcutRecorder` |
 | `Panel/` | 面板窗口、键盘路由、滚动方向、搜索与筛选、收藏板条、空状态 | `PanelController`、`PanelView`、`PanelViewModel`、`PanelKeyboard`、`PanelKeyEvent`、`PanelScrollAxis`、`PanelWheelScroller`、`PinboardStrip`、`PanelEmptyState`、`PanelLayout` |
 | `Card/` | 卡片及其内容、拖拽 | `ClipCard`、`CardMetrics`、`CardDragSurface` |
@@ -42,9 +42,9 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | `Inspector/` | 独立的检查窗口及其内容判定 | `InspectorController`、`InspectorRenderer`、`InspectorViews`、`EditingShortcuts` |
 | `Links/` | 链接卡片的标题与图标 | `LinkMetadataProvider`、`LinkAddressGuard`、`HTMLHead`、`LinkCardText` |
 | `SourceApp/` | 来源应用的图标与配色 | `SourceAppIconProvider`、`SourceAppStyle` |
-| `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`Toast`、`TextLines`、`PinboardColor`、`ImageUnavailableView`、`AppIconImage` |
+| `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`Toast`、`TextLines`、`PinboardColor`、`ImageUnavailableView`、`AppIconImage`、`TroveMark`（应用图标和菜单栏图标共用的图形） |
 | `Welcome/` | 欢迎窗口与权限引导 | `WelcomeController`、`WelcomeView`、`PermissionStatus`、`PermissionGuide` |
-| `App/` | 组合根、状态菜单、自动更新 | `AppDelegate`、`StatusMenuController`、`StatusMenuView`、`OpenAtLogin`、`UpdaterController`、`UpdateReminder` |
+| `App/` | 组合根、菜单栏图标、状态菜单、自动更新 | `AppDelegate`、`MenuBarIcon`、`StatusMenuController`、`StatusMenuView`、`OpenAtLogin`、`UpdaterController`、`UpdateReminder` |
 
 ### 依赖方向
 
@@ -76,10 +76,11 @@ Welcome ──────────▶ Design
 | 搜索词、筛选（类型、收藏板）、选中、重命名中的卡片和收藏板、删除后的撤销提示 | `PanelViewModel` | 筛选结果和为什么为空（`emptyReason`）每次变化只算一次并缓存；面板隐藏期间不跟随历史，唤出时重算 |
 | 面板是否显示、Peek、Inspector 窗口 | `PanelController` | 面板上的窗口级动作（粘贴、复制、预览）也由它执行；面板内容隐藏时保留，不重建（ADR 0015） |
 | 粘贴目标 | `ClipPasteboard` | 唤出面板前记下，用一次即清 |
-| 用户设置 | `AppSettings.shared` | 视图直接绑定；`AppDelegate` 订阅快捷键与后台运行的变化 |
+| 用户设置 | `AppSettings.shared` | 视图直接绑定；`AppDelegate` 订阅快捷键与「在 Dock 显示图标」的变化 |
+| 是否暂停记录 | `ClipboardMonitor`（`isPaused`） | 不存盘，每次启动都在记录；状态菜单的开关和 ⌥ 点菜单栏图标都改它，`AppDelegate` 订阅它让菜单栏图标变淡（ADR 0027） |
 | 是否登录时打开 | 系统登录项（`LoginItem`，即 `SMAppService.mainApp`） | 不在 `AppSettings`；状态菜单打开时读一次（`OpenAtLogin`），点开关后再读一次（ADR 0026） |
 | 快捷键是否注册成功 | `HotKeyManager` | 状态菜单打开时读取 |
-| 有没有新版本等着用户（「↑ 更新」） | `UpdaterController`（`UpdateReminder`） | 只有 Sparkle 经用户驱动委托改它；状态菜单打开时读一次，没人订阅（ADR 0023） |
+| 有没有新版本等着用户（「↑ 更新」、菜单栏图标的圆点） | `UpdaterController`（`UpdateReminder`） | 只有 Sparkle 经用户驱动委托改它；状态菜单打开时读一次；变了就通知 `AppDelegate`，给菜单栏图标加上或去掉圆点（ADR 0023） |
 | 两项权限的实时状态 | `PermissionStatus`（由 `WelcomeController` 持有） | 欢迎窗口打开期间每秒读一次；状态菜单打开时自己读一次 |
 | 授权引导浮窗 | `PermissionGuide` | 引导期间每秒检查是否已授权，授权后收起浮窗 |
 
@@ -100,8 +101,10 @@ Welcome ──────────▶ Design
 ### 唤出 → 粘贴
 
 1. 快捷键（Carbon `RegisterEventHotKey`）或左键点菜单栏图标触发 `AppDelegate.togglePanel`。
-2. `ClipPasteboard.rememberTarget()` 记下当前最前面的应用和它的焦点元素（粘贴目标）。
+2. `ClipPasteboard.rememberTarget()` 记下当前最前面的应用和它的焦点元素（粘贴目标）。最前面的是 Trove 自己时
+   （状态菜单或检查器激活了它），取它记着的、之前最后一个被激活的别的应用（ADR 0028）。
 3. `PanelController.show()` 以不抢激活的方式显示面板（`.nonactivatingPanel`），粘贴目标仍是活动应用。
+   工具栏右端写明回车去向，由纯函数 `PasteDestination.resolve` 按权限和目标算出，粘贴时也按它走。
    面板内容一直挂着，`PanelViewModel.prepareForShow()` 在禁用动画的事务里重置搜索、选中和滚动位置；
    窗口淡入，内容由图层动画弹入。
 4. 键盘事件由面板窗口级的本地监听统一接收，经纯函数 `PanelKeyEvent.decode` 与
@@ -112,7 +115,7 @@ Welcome ──────────▶ Design
    这是自己写的），再由 `PasteExecutor` 送进粘贴目标：目标仍在前台时只抬它的前窗并合成 ⌘V；目标不在前台
    时先用辅助功能接口插入并读回核对，没写进去再走 ⌘V（ADR 0013）。
 6. 没有辅助功能权限时只复制，`ClipPasteboard.onAccessibilityMissing` 通知 `AppDelegate` 打开欢迎窗口
-   （每次启动最多一次），由那里进入授权引导（ADR 0014）。
+   （每次启动最多一次），由那里进入授权引导（ADR 0014）。没有目标或目标应用已经退出时也只复制，不盲发 ⌘V。
 
 ### 发现新版本 → 更新
 
@@ -170,6 +173,7 @@ Welcome ──────────▶ Design
 纯判断都抽成了纯函数并有单元测试：`PanelKeyboard.intent`、`PanelKeyEvent.decode`、`PanelScrollAxis`、
 `PanelWheel.forwardNotches`、`PasteboardIngest.decide`、`ClipSearch.filter`、`LinkCardText.make`、`InspectorRenderer`、
 `EditingShortcuts`、`ImageFit`、`LinkAddressGuard`、`HTMLHead`、`PasteExecutor.triesAccessibilityFirst`、
+`PasteDestination.resolve`、`CardNumbering`、
 `WelcomeController.showsAtLaunch`、`UpdateReminder`。Esc 的分层另由 `PanelControllerTests` 在真实面板上
 经 `handleKey` 一层一层按过去验证。存储相关测试用 `TestSupport` 里的
 `makeTempStore()`，每个 store 有自己的临时根目录，sidecar、启动清理、缩略图回填、淘汰删文件都真实

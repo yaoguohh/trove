@@ -11,6 +11,13 @@ enum KeyCode {
     static let delete = UInt16(kVK_Delete)               // Backspace
     static let forwardDelete = UInt16(kVK_ForwardDelete) // ⌦ / fn+Delete (delete a card)
     static let space = UInt16(kVK_Space)                 // peek bubble
+    /// The main row's digit keys 1–9, by the digit on them in the US layout. ⌘1–9 go by the key, so they
+    /// work where the layout types something else on it unshifted (AZERTY: & é " ' …).
+    static let digits: [UInt16: Int] = [
+        UInt16(kVK_ANSI_1): 1, UInt16(kVK_ANSI_2): 2, UInt16(kVK_ANSI_3): 3,
+        UInt16(kVK_ANSI_4): 4, UInt16(kVK_ANSI_5): 5, UInt16(kVK_ANSI_6): 6,
+        UInt16(kVK_ANSI_7): 7, UInt16(kVK_ANSI_8): 8, UInt16(kVK_ANSI_9): 9,
+    ]
 
     /// CGEvent uses CGKeyCode for synthesized keystrokes.
     static let v = CGKeyCode(kVK_ANSI_V)
@@ -21,6 +28,9 @@ enum KeyCode {
 /// on AZERTY or Dvorak reads the way the keyboard is labelled.
 @MainActor
 enum KeyCodeNames {
+    /// Return's key cap, wherever the panel names the key ("Paste to Safari ↩").
+    static var returnKey: String { symbol(for: UInt32(kVK_Return)) }
+
     static func symbol(for keyCode: UInt32) -> String {
         if let fixed = fixedSymbols[Int(keyCode)] { return fixed }
         return layoutCharacter(for: keyCode) ?? "Key \(keyCode)"

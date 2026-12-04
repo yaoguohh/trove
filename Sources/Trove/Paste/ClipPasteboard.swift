@@ -11,6 +11,10 @@ final class ClipPasteboard {
     /// Keeps the lazy TIFF provider alive while Trove's image owns the pasteboard.
     private var imageOwner: ImagePasteboardOwner?
     private var pasteTarget: PasteTargetSnapshot?
+    /// The app last in front other than Trove: the paste target when Trove is in front at a summon.
+    private var previousApplication: NSRunningApplication?
+    // App-lifetime observer (this object lives as long as the app), keeping `previousApplication`.
+    private var activationObserver: NSObjectProtocol?
     /// Called when a paste could only copy because Accessibility isn't granted — the app shows the
     /// permission guide.
     var onAccessibilityMissing: (() -> Void)?
@@ -20,12 +24,31 @@ final class ClipPasteboard {
         self.store = store
         self.monitor = monitor
         self.pasteboard = pasteboard
+        previousApplication = NSWorkspace.shared.frontmostApplication
+            .flatMap { PasteTargetSnapshot.isTrove($0) ? nil : $0 }
+        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            // Only the Sendable pid crosses into the main actor, not the notification.
+            let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+            MainActor.assumeIsolated {
+                guard let pid, let application = NSRunningApplication(processIdentifier: pid),
+                      !PasteTargetSnapshot.isTrove(application) else { return }
+                self?.previousApplication = application
+            }
+        }
     }
 
     /// Remember the app (and its focused element) that a later `paste` delivers into. Called right
-    /// before the panel is summoned, while that app is still frontmost.
+    /// before the panel is summoned, while that app is still frontmost; with Trove in front, the app the
+    /// user was in before.
     func rememberTarget() {
-        pasteTarget = PasteTargetSnapshot.capture(excluding: AppInfo.bundleIdentifier)
+        pasteTarget = PasteTargetSnapshot.capture(previous: previousApplication)
+    }
+
+    /// Where Return will send a clip now, for the panel's toolbar to say.
+    var destination: PasteDestination {
+        PasteDestination.resolve(trusted: AccessibilityPermission.isTrusted, target: pasteTarget)
     }
 
     func copy(_ item: Clip) {
