@@ -25,7 +25,7 @@ natively in Swift / AppKit + SwiftUI.
 - **Pin** a clip to keep it first; put it in a **pinboard** — each gets its own color — to group it. The two are independent, and either keeps the clip from being cleared
 - Pinboards reorder with home-screen-style dragging; make one from the **⋯** menu or a card's **Move to Pinboard** menu and name it right in its chip
 - Dock-style translucent glass panel in a single dark "anthracite" palette — one accent, three surface tiers, hairline edges
-- Right-click the menu-bar icon for a compact menu — shortcut, link previews, and background mode, all inline (no separate Preferences window)
+- Right-click the menu-bar icon for a compact menu — shortcut, link previews, background mode, and Open at Login, all inline (no separate Preferences window)
 - Link title + favicon previews with local metadata caching (off by default — turn on **Link Previews** in the menu-bar menu; fetching tells the link's site that you copied it)
 - In-app auto-updates via [Sparkle](https://sparkle-project.org)
 - A welcome window on first launch; granting Accessibility is a drag of Trove's icon into the list System Settings opens, guided by [PermissionFlow](https://github.com/jaywcjlove/PermissionFlow)

@@ -1,7 +1,8 @@
 import Foundation
 
 /// Every user preference, persisted in `UserDefaults` under the keys below. Views bind to the
-/// published properties directly, so a setting has exactly one in-memory value.
+/// published properties directly, so a setting has exactly one in-memory value. Not whether Trove opens
+/// at login: the system keeps that (`LoginItem`, ADR 0026).
 @MainActor
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()

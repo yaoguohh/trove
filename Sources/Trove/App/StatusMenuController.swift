@@ -11,6 +11,7 @@ final class StatusMenuController {
     private let settings: AppSettings
     private let updater: UpdaterController
     private let hotKeys: HotKeyManager
+    private let loginItem: any LoginItem
     private let showPanel: () -> Void
     private let guide: PermissionGuide
 
@@ -26,6 +27,7 @@ final class StatusMenuController {
         settings: AppSettings,
         updater: UpdaterController,
         hotKeys: HotKeyManager,
+        loginItem: any LoginItem,
         guide: PermissionGuide,
         showPanel: @escaping () -> Void
     ) {
@@ -33,6 +35,7 @@ final class StatusMenuController {
         self.settings = settings
         self.updater = updater
         self.hotKeys = hotKeys
+        self.loginItem = loginItem
         self.showPanel = showPanel
         self.guide = guide
     }
@@ -64,6 +67,12 @@ final class StatusMenuController {
         guard let iconWindow = button.window else { return }
         let view = StatusMenuView(
             settings: settings,
+            // Read now, and after each change from the menu: a change in System Settings shows the next
+            // time the menu opens, since the menu closes when the user goes there.
+            openAtLogin: OpenAtLogin(item: loginItem) { [weak self] in
+                self?.close()
+                self?.loginItem.openSystemSettings()
+            },
             clipCount: store.items.count,
             version: AppInfo.version,
             accessibilityTrusted: AccessibilityPermission.isTrusted,

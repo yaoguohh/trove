@@ -609,8 +609,9 @@ struct LayoutAuditTests {
     /// The status menu as Trove shows it, on screen. `missing`: both permissions missing, and a shortcut
     /// another app owns that isn't the default, so the shortcut row has its second line and its reset
     /// button. Otherwise everything is granted and the shortcut is the default: the menu at rest.
-    /// `updateVersion`: a scheduled check found that version, so the header offers it.
-    private static func showStatusMenu(missing: Bool, updateVersion: String? = nil) async throws -> (window: KeyablePanel, settings: AppSettings) {
+    /// `updateVersion`: a scheduled check found that version, so the header offers it. `openAtLogin`: what
+    /// the system says of Trove as a login item, from a fake one; this machine's login items aren't read.
+    private static func showStatusMenu(missing: Bool, updateVersion: String? = nil, openAtLogin: LoginItemStatus) async throws -> (window: KeyablePanel, settings: AppSettings) {
         let settings = AppSettings(defaults: UserDefaults(suiteName: "TroveAudit-\(UUID().uuidString)")!)
         if missing {
             settings.shortcut = HotKeyShortcut(
@@ -619,7 +620,7 @@ struct LayoutAuditTests {
             )
         }
         let view = StatusMenuView(
-            settings: settings, clipCount: 3, version: "1.3.0", accessibilityTrusted: !missing,
+            settings: settings, openAtLogin: OpenAtLogin(item: FakeLoginItem(openAtLogin), openSystemSettings: {}), clipCount: 3, version: "1.3.0", accessibilityTrusted: !missing,
             clipboardAccessNeedsAction: missing, shortcutRegistered: !missing, canCheckForUpdates: true,
             updateVersion: updateVersion, onShow: {}, onClearHistory: {}, onCheckUpdates: {}, onClose: {}, onGrantAccessibility: {},
             onAllowClipboardAccess: {}, onQuit: {}
@@ -643,15 +644,21 @@ struct LayoutAuditTests {
     /// The status menu's group cards, top to bottom. Found down a column 7pt inside their left edge,
     /// where the 8pt corner has curved to within 0.1pt of straight and the row icons haven't started;
     /// then each is widened to its full extent. The header's app icon crosses the column too, but it
-    /// is narrow.
+    /// is narrow. A line across a row stops short at anything the color of the backdrop, such as a
+    /// switch's `coal` knob, so the card's width is the widest of its lines, every 2pt below its
+    /// corners.
     private static func statusMenuGroups(_ canvas: AuditCanvas) -> [Box] {
         let x = StatusMenuView.Layout.groupInset + 7
+        let corner = Theme.Radius.control
         let outside = canvas.backdrop
         return canvas.segments(in: CGRect(x: x - 0.5, y: 0, width: 1, height: canvas.size.height), axis: .vertical, bg: outside, minDiff: 4, gap: 2)
             .compactMap { band in
-                let h = canvas.extent(seed: CGPoint(x: x, y: band.midY), outside: outside)
-                guard band.height > 20, h.width > canvas.size.width / 2 else { return nil }
-                return Box(minX: h.minX, minY: band.minY, maxX: h.maxX, maxY: band.maxY)
+                guard band.height > 2 * corner + 4 else { return nil }
+                let lines = stride(from: band.minY + corner, through: band.maxY - corner, by: 2)
+                    .map { canvas.extent(seed: CGPoint(x: x, y: $0), outside: outside) }
+                guard let minX = lines.map(\.minX).min(), let maxX = lines.map(\.maxX).max(),
+                      maxX - minX > canvas.size.width / 2 else { return nil }
+                return Box(minX: minX, minY: band.minY, maxX: maxX, maxY: band.maxY)
             }
     }
 
@@ -673,7 +680,10 @@ struct LayoutAuditTests {
     }
 
     private static func measureStatusMenu(missing: Bool, update: Bool, troveIcon: Bool, output: URL) async throws {
-        let (window, _) = try await Self.showStatusMenu(missing: missing, updateVersion: update ? Self.auditUpdateVersion : nil)
+        // Missing, the system also waits for the user's approval of Trove as a login item; at rest it
+        // doesn't open at login, and with an update it does.
+        let (window, _) = try await Self.showStatusMenu(missing: missing, updateVersion: update ? Self.auditUpdateVersion : nil,
+                                                        openAtLogin: missing ? .needsApproval : update ? .on : .off)
         let content = try #require(window.contentView)
         Self.hideGlass(in: content)
         let canvas = AuditCanvas(name: missing ? "status-menu" : update ? "status-menu-update" : "status-menu-ready", view: content, backdrop: NSColor(Theme.Surface.coal))
@@ -686,9 +696,9 @@ struct LayoutAuditTests {
         report.section(
             missing ? "状态菜单 · 缺权限" : update ? "状态菜单 · 有更新" : "状态菜单 · 权限齐全",
             String(format: "宽 %.0f，高 %.1f。", W, H)
-                + (missing ? "两项权限都缺，快捷键被占用且不是默认值。"
-                   : update ? "权限齐全，快捷键是默认值，定时检查发现了 \(Self.auditUpdateVersion)：页头出现「↑ 更新」。"
-                   : "权限齐全，快捷键是默认值：平时打开的样子。")
+                + (missing ? "两项权限都缺，快捷键被占用且不是默认值，「登录时打开」要在系统设置里允许。"
+                   : update ? "权限齐全，快捷键是默认值，登录时打开，定时检查发现了 \(Self.auditUpdateVersion)：页头出现「↑ 更新」。"
+                   : "权限齐全，快捷键是默认值，登录时不打开：平时打开的样子。")
                 + (troveIcon ? "" : "没有设 TROVE_AUDIT_ICON，页头是测试进程的文件夹图标，不量它。")
         )
 
@@ -738,7 +748,7 @@ struct LayoutAuditTests {
 
         // Rows: split each card at its hairlines, inside the corner radius so the corners' curves don't
         // read as content.
-        let rowLabels = (missing ? ["开启自动粘贴", "允许访问剪贴板"] : []) + ["快捷键", "链接预览", "后台运行", "清空历史"]
+        let rowLabels = (missing ? ["开启自动粘贴", "允许访问剪贴板"] : []) + ["快捷键", "链接预览", "后台运行", "登录时打开", "清空历史"]
         var rowIndex = 0
         for card in groups {
             let fill = canvas.color(at: CGPoint(x: grid.groupInset + 7, y: card.midY))
@@ -1431,7 +1441,7 @@ struct LayoutAuditTests {
         // button; and a group card on it, read in the card's left padding, left of the icons. Both
         // permissions are missing, so the card has warn icons.
         do {
-            let (menu, _) = try await Self.showStatusMenu(missing: true)
+            let (menu, _) = try await Self.showStatusMenu(missing: true, openAtLogin: .needsApproval)
             let content = try #require(menu.contentView)
             // Where the cards are, from a render without the glass; then the glass shows again.
             Self.hideGlass(in: content)
@@ -1467,7 +1477,7 @@ struct LayoutAuditTests {
         // hairline. Under the pointer the pane steps up to `Control.hoverFill`; the pointer can't be put
         // there, so that pane is the glass beside the pill with `hoverFill` laid on it.
         do {
-            let (menu, _) = try await Self.showStatusMenu(missing: false, updateVersion: Self.auditUpdateVersion)
+            let (menu, _) = try await Self.showStatusMenu(missing: false, updateVersion: Self.auditUpdateVersion, openAtLogin: .on)
             let content = try #require(menu.contentView)
             Self.hideGlass(in: content)
             let canvas = AuditCanvas(name: "status-menu-update-header", view: content, backdrop: NSColor(Theme.Surface.coal))
@@ -1577,13 +1587,13 @@ struct LayoutAuditTests {
     @Test func statusMenuSwitches() async throws {
         guard let output = try Self.prepare() else { return }
         let report = Self.report
-        report.section("状态菜单 · 开关的辅助功能", "开关所在的行对辅助功能是一个开关，值是设置的开或关。")
+        report.section("状态菜单 · 开关的辅助功能", "开关所在的行对辅助功能是一个开关，值是开或关。")
         guard AXIsProcessTrusted() else {
             report.info("开关的辅助功能状态", "运行测量的终端没有辅助功能权限，没量")
             try report.write(to: output.appendingPathComponent("report.md"))
             return
         }
-        let (window, settings) = try await Self.showStatusMenu(missing: false)
+        let (window, settings) = try await Self.showStatusMenu(missing: false, openAtLogin: .on)
         defer { window.orderOut(nil) }
         let content = try #require(window.contentView)
         // The query is answered on the main thread, so it is made from another one; and only by an app
@@ -1609,7 +1619,8 @@ struct LayoutAuditTests {
         }
         let all = elements(under: content)
         for (title, isOn) in [(String(localized: "Link Previews", bundle: .module), settings.linkPreviews),
-                              (String(localized: "Run in Background", bundle: .module), settings.runInBackground)] {
+                              (String(localized: "Run in Background", bundle: .module), settings.runInBackground),
+                              (String(localized: "Open at Login", bundle: .module), true)] {
             let element = all.first { call($0, "accessibilityLabel") as? String == title }
             let role = element.flatMap { call($0, "accessibilityRole") as? String } ?? "—"
             let value = element.flatMap { call($0, "accessibilityValue") as? NSNumber }?.doubleValue

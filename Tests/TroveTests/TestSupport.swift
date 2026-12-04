@@ -52,3 +52,42 @@ func makeBitmap(width: Int, height: Int) -> NSBitmapImageRep {
 func makePNG(width: Int, height: Int) -> Data {
     makeBitmap(width: width, height: height).representation(using: .png, properties: [:])!
 }
+
+/// A login item that only records what is asked of it, so no test touches this machine's login items.
+/// `status` is what the system would report; `afterChange`, what it reports once `register()` or
+/// `unregister()` has run (by default, on or off as asked); `error`, what those throw instead.
+@MainActor
+final class FakeLoginItem: LoginItem {
+    var status: LoginItemStatus
+    var afterChange: LoginItemStatus?
+    var error: Error?
+    private(set) var registerCalls = 0
+    private(set) var unregisterCalls = 0
+    private(set) var settingsOpened = 0
+
+    init(_ status: LoginItemStatus) {
+        self.status = status
+    }
+
+    func register() throws {
+        registerCalls += 1
+        try change(to: .on)
+    }
+
+    func unregister() throws {
+        unregisterCalls += 1
+        try change(to: .off)
+    }
+
+    func openSystemSettings() {
+        settingsOpened += 1
+    }
+
+    private func change(to asked: LoginItemStatus) throws {
+        if let error {
+            status = afterChange ?? status
+            throw error
+        }
+        status = afterChange ?? asked
+    }
+}

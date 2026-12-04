@@ -23,6 +23,9 @@
 "Show Trove (%@)" = "显示 Trove（%@）";
 "Link Previews" = "链接预览";
 "Run in Background" = "后台运行";
+"Open at Login" = "登录时打开";
+"Needs approval in Login Items" = "需要在「登录项」里允许";
+"Couldn't change it. Try Login Items." = "没能更改，请在「登录项」里设置";
 "Quit" = "退出";
 "Check for Updates" = "检查更新";
 "Update" = "更新";

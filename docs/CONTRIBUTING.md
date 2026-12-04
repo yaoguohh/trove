@@ -11,7 +11,7 @@
 
 | 方式 | 命令 | 有什么 | 缺什么 |
 |---|---|---|---|
-| 直接运行 | `swift run` | 剪贴、面板、粘贴 | 没有本地化（界面固定英文）；没有 Sparkle 运行时，"检查更新"是灰的；辅助功能权限算在终端头上 |
+| 直接运行 | `swift run` | 剪贴、面板、粘贴 | 没有本地化（界面固定英文）；没有 Sparkle 运行时，状态菜单页脚只显示版本号、没有"检查更新"；不在 `.app` 里，系统找不到登录项，状态菜单没有"登录时打开"；辅助功能权限算在终端头上 |
 | 打包安装 | `bash scripts/package-app.sh && bash scripts/install-local.sh` | 与发布版一致 | — |
 
 `install-local.sh` 会退出正在运行的 Trove，用 `ditto` 替换 `/Applications/Trove.app` 并启动。打包默认用

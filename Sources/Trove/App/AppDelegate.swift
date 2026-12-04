@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: settings,
             updater: updater,
             hotKeys: hotKeys,
+            loginItem: SystemLoginItem(),
             guide: permissionGuide,
             showPanel: { [weak self] in self?.showPanel() }
         )

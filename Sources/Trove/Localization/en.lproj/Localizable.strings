@@ -23,6 +23,9 @@
 "Show Trove (%@)" = "Show Trove (%@)";
 "Link Previews" = "Link Previews";
 "Run in Background" = "Run in Background";
+"Open at Login" = "Open at Login";
+"Needs approval in Login Items" = "Needs approval in Login Items";
+"Couldn't change it. Try Login Items." = "Couldn't change it. Try Login Items.";
 "Quit" = "Quit";
 "Check for Updates" = "Check for Updates";
 "Update" = "Update";

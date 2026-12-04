@@ -30,7 +30,7 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 
 | 目录 | 职责 | 主要类型 |
 |---|---|---|
-| `Support/` | 被各处引用的基础设施：设置、日志、版本信息、权限、路径、键码 | `AppSettings`、`Log`、`AppInfo`、`AccessibilityPermission`、`ClipboardAccessPermission`、`AppPaths`、`KeyCode`、`HotKeyShortcut` |
+| `Support/` | 被各处引用的基础设施：设置、登录项、日志、版本信息、权限、路径、键码 | `AppSettings`、`LoginItem`、`Log`、`AppInfo`、`AccessibilityPermission`、`ClipboardAccessPermission`、`AppPaths`、`KeyCode`、`HotKeyShortcut` |
 | `Model/` | 数据模型与纯规则 | `Clip`、`ClipKind`、`Pinboard` |
 | `Storage/` | 历史的唯一来源与落盘 | `ClipStore`、`ClipFiles`、`HistoryPersistence`、`HistoryWriter`、`ImageFiles`、`ImageCache`、`ClipSearch` |
 | `Capture/` | 监听系统剪贴板，决定收不收、收成什么 | `ClipboardMonitor`、`PasteboardIngest`、`ImageIngest` |
@@ -44,7 +44,7 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | `SourceApp/` | 来源应用的图标与配色 | `SourceAppIconProvider`、`SourceAppStyle` |
 | `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`Toast`、`TextLines`、`PinboardColor`、`ImageUnavailableView`、`AppIconImage` |
 | `Welcome/` | 欢迎窗口与权限引导 | `WelcomeController`、`WelcomeView`、`PermissionStatus`、`PermissionGuide` |
-| `App/` | 组合根、状态菜单、自动更新 | `AppDelegate`、`StatusMenuController`、`StatusMenuView`、`UpdaterController`、`UpdateReminder` |
+| `App/` | 组合根、状态菜单、自动更新 | `AppDelegate`、`StatusMenuController`、`StatusMenuView`、`OpenAtLogin`、`UpdaterController`、`UpdateReminder` |
 
 ### 依赖方向
 
@@ -77,6 +77,7 @@ Welcome ──────────▶ Design
 | 面板是否显示、Peek、Inspector 窗口 | `PanelController` | 面板上的窗口级动作（粘贴、复制、预览）也由它执行；面板内容隐藏时保留，不重建（ADR 0015） |
 | 粘贴目标 | `ClipPasteboard` | 唤出面板前记下，用一次即清 |
 | 用户设置 | `AppSettings.shared` | 视图直接绑定；`AppDelegate` 订阅快捷键与后台运行的变化 |
+| 是否登录时打开 | 系统登录项（`LoginItem`，即 `SMAppService.mainApp`） | 不在 `AppSettings`；状态菜单打开时读一次（`OpenAtLogin`），点开关后再读一次（ADR 0026） |
 | 快捷键是否注册成功 | `HotKeyManager` | 状态菜单打开时读取 |
 | 有没有新版本等着用户（「↑ 更新」） | `UpdaterController`（`UpdateReminder`） | 只有 Sparkle 经用户驱动委托改它；状态菜单打开时读一次，没人订阅（ADR 0023） |
 | 两项权限的实时状态 | `PermissionStatus`（由 `WelcomeController` 持有） | 欢迎窗口打开期间每秒读一次；状态菜单打开时自己读一次 |
@@ -142,6 +143,7 @@ Welcome ──────────▶ Design
 | `…/Trove/texts/` | 超过 2 万字符的全文（`<id>.txt`） |
 | `~/Library/Caches/Trove/link-metadata/` | 链接标题与图标的缓存，可随时删除 |
 | `UserDefaults`（`io.github.yaoguohh.trove`） | 设置，键名集中在 `AppSettings.Key` |
+| 系统登录项 | 是否登录时打开，由系统保管，Trove 不另存（ADR 0026） |
 
 `history.json` 的格式版本记录在 `StoreDocument.currentVersion`，旧版本在解码时迁移（见
 `Clip.init(from:)`），加载后写回一次。读不出（权限、I/O 错误）时本次运行不写盘，解不开时先备份成

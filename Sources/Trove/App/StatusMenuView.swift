@@ -10,6 +10,8 @@ import SwiftUI
 /// the snapshot values and actions.
 struct StatusMenuView: View {
     @ObservedObject var settings: AppSettings
+    /// Whether Trove opens at login: the system's, not a setting of Trove's (ADR 0026).
+    @ObservedObject var openAtLogin: OpenAtLogin
     let clipCount: Int
     let version: String
     let accessibilityTrusted: Bool
@@ -194,6 +196,10 @@ struct StatusMenuView: View {
             rowHairline
             toggleRow(icon: "menubar.rectangle", title: String(localized: "Run in Background", bundle: .module), isOn: $settings.runInBackground)
             rowHairline
+            if openAtLogin.presentation != .hidden {
+                openAtLoginRow
+                rowHairline
+            }
             MenuRow(action: onClearHistory) {
                 RowLabel(icon: "trash", title: String(localized: "Clear History", bundle: .module))
                 Spacer(minLength: Layout.iconGap)
@@ -213,6 +219,33 @@ struct StatusMenuView: View {
             ShortcutRecorder(settings: settings)
         }
         .menuRowFrame()
+    }
+
+    /// A switch while the menu can change the login item. When only System Settings can (the system
+    /// waits for the user's approval, or the change from the menu didn't take), the row has no switch:
+    /// like a missing permission's row, it says why and leads there.
+    @ViewBuilder private var openAtLoginRow: some View {
+        let title = String(localized: "Open at Login", bundle: .module)
+        switch openAtLogin.presentation {
+        case .hidden:
+            EmptyView()
+        case .toggle(let isOn):
+            toggleRow(icon: "power", title: title, isOn: Binding(
+                get: { isOn },
+                set: { if $0 != isOn { openAtLogin.click() } }
+            ))
+        case .needsApproval, .changeFailed:
+            MenuRow(action: openAtLogin.click) {
+                RowLabel(
+                    icon: "power", warn: true, title: title,
+                    detail: openAtLogin.presentation == .needsApproval
+                        ? String(localized: "Needs approval in Login Items", bundle: .module)
+                        : String(localized: "Couldn't change it. Try Login Items.", bundle: .module)
+                )
+                Spacer(minLength: Layout.iconGap)
+                RowChevron()
+            }
+        }
     }
 
     /// The whole row flips the setting. It reads as a switch to assistive technologies: its value is

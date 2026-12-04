@@ -12,4 +12,5 @@ enum Log {
     static let paste = Logger(subsystem: subsystem, category: "paste")
     static let links = Logger(subsystem: subsystem, category: "links")
     static let hotkey = Logger(subsystem: subsystem, category: "hotkey")
+    static let loginItem = Logger(subsystem: subsystem, category: "loginItem")
 }
