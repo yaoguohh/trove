@@ -101,7 +101,7 @@ struct PanelViewModelActionTests {
 
     @Test func undoResetsAFilterThatWouldHideTheRestoredCard() {
         let model = makeModel(itemCount: 2)
-        let board = model.store.pinboards[0]
+        let board = makePinboards(1, in: model.store)[0]
         model.store.move(model.filteredItems[0], to: board)
         let loose = model.filteredItems.first { $0.pinboardID == nil }!
         model.delete(loose)
@@ -154,5 +154,61 @@ struct PanelViewModelPresentationTests {
         try await Task.sleep(for: .milliseconds(5))
         model.prepareForShow()
         #expect(model.shownAt > first)
+    }
+}
+
+/// A new pinboard is named in place, as a rename is: it is made at once with a default name and the next
+/// free color, and its chip opens for naming.
+@MainActor
+struct PanelViewModelNewPinboardTests {
+    @Test func aNewPinboardOpensForNamingWithItsDefaultName() throws {
+        let model = makeModel(itemCount: 1)
+        makePinboards(1, in: model.store)            // its color is red
+        let board = try #require(model.createPinboard())
+        #expect(model.store.pinboards.last == board)
+        #expect(board.name == String(localized: "Pinboard \(2)", bundle: .module))
+        #expect(board.colorName == "yellow")
+        #expect(model.renamingPinboardID == board.id)
+        #expect(model.pinboardNameDraft == board.name)
+        #expect(model.isRenaming)
+    }
+
+    // From a card's "Move to Pinboard" menu: the card goes straight in.
+    @Test func aNewPinboardFromACardHoldsIt() throws {
+        let model = makeModel(itemCount: 2)
+        let card = model.filteredItems[1]
+        let board = try #require(model.createPinboard(holding: card))
+        let moved = try #require(model.store.items.first { $0.id == card.id })
+        #expect(moved.pinboardID == board.id)
+        #expect(moved.isPinned)
+    }
+
+    @Test func committingSavesTheTypedName() throws {
+        let model = makeModel(itemCount: 0)
+        let board = try #require(model.createPinboard())
+        model.pinboardNameDraft = " Work "
+        model.commitPinboardRename()
+        #expect(model.store.pinboards.first { $0.id == board.id }?.name == "Work")
+        #expect(model.renamingPinboardID == nil)
+    }
+
+    // Esc, or a blank name: the pinboard keeps the name it had.
+    @Test func cancellingOrABlankNameKeepsTheName() throws {
+        let model = makeModel(itemCount: 0)
+        let board = try #require(model.createPinboard())
+        model.pinboardNameDraft = "Draft"
+        model.cancelPinboardRename()
+        model.startRenaming(board)
+        model.pinboardNameDraft = "  "
+        model.commitPinboardRename()
+        #expect(model.store.pinboards.map(\.name) == [board.name])
+        #expect(!model.isRenaming)
+    }
+
+    @Test func aShowEndsNaming() throws {
+        let model = makeModel(itemCount: 0)
+        _ = try #require(model.createPinboard())
+        model.prepareForShow()
+        #expect(model.renamingPinboardID == nil)
     }
 }

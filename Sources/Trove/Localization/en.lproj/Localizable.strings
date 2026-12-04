@@ -5,10 +5,18 @@
 "Email" = "Email";
 "Image" = "Image";
 
-/* Default pinboards */
+/* Pinboards: the one a fresh install starts with, and a new one's name */
 "Favorites" = "Favorites";
-"Work" = "Work";
 "Pinboard %lld" = "Pinboard %lld";
+
+/* Pinboard colors */
+"Color" = "Color";
+"Red" = "Red";
+"Yellow" = "Yellow";
+"Green" = "Green";
+"Teal" = "Teal";
+"Blue" = "Blue";
+"Purple" = "Purple";
 
 /* Menu bar */
 "Show Trove" = "Show Trove";
@@ -29,10 +37,11 @@
 "Nothing here yet" = "Nothing here yet";
 "Copy something and it will appear here." = "Copy something and it will appear here.";
 "Clipboard history" = "Clipboard history";
-"Show All" = "Show All";
+"Search in “%@”" = "Search in “%@”";
 "New Pinboard" = "New Pinboard";
 "More" = "More";
 "Clear Search" = "Clear Search";
+"Clear Type Filter" = "Clear Type Filter";
 "Type" = "Type";
 "All" = "All";
 "Clear History" = "Clear History";

@@ -13,6 +13,7 @@ final class AppSettings: ObservableObject {
         /// No UI: `defaults write io.github.yaoguohh.trove Trove.maxItems 1000`.
         static let maxItems = "Trove.maxItems"
         static let welcomeSeen = "Trove.welcomeSeen"
+        static let defaultPinboardSeeded = "Trove.defaultPinboardSeeded"
     }
 
     static let defaultMaxItems = 500
@@ -44,6 +45,13 @@ final class AppSettings: ObservableObject {
     var welcomeSeen: Bool {
         get { defaults.bool(forKey: Key.welcomeSeen) }
         set { defaults.set(newValue, forKey: Key.welcomeSeen) }
+    }
+
+    /// Whether this install's one-time default pinboard has been dealt with: made on a fresh install, or
+    /// skipped for one that already had history or pinboards (`ClipStore.seedDefaultPinboard`).
+    var defaultPinboardSeeded: Bool {
+        get { defaults.bool(forKey: Key.defaultPinboardSeeded) }
+        set { defaults.set(newValue, forKey: Key.defaultPinboardSeeded) }
     }
 
     private let defaults: UserDefaults

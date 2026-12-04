@@ -21,6 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // app is a single anthracite token (see Theme). Pinning the appearance app-wide keeps the
         // inspector, menus and alerts on the same side.
         NSApp.appearance = NSAppearance(named: .darkAqua)
+        // Before the first copy can land, so a fresh install is still empty when it is looked at.
+        store.seedDefaultPinboard(settings)
         let clipboardMonitor = ClipboardMonitor(store: store)
         monitor = clipboardMonitor
         clipboardMonitor.start()

@@ -17,7 +17,9 @@ final class PanelController {
     // Local keyDown monitor (app-lifetime) — the window-level key router, so navigation/action keys
     // (and dismissal) never depend on the search field still holding SwiftUI focus.
     private var keyMonitor: Any?
-    private let model: PanelViewModel
+    /// The panel's search, filters and selection. Internal so tests and the layout audit can set up a
+    /// state (a type token, a pinboard) the way a click would.
+    let model: PanelViewModel
     private lazy var inspector = InspectorController(files: store.files)
     private lazy var peek = PeekController(files: store.files)
     /// True while the animated fade-out is in flight, so a second dismissal can't re-arm its
@@ -44,6 +46,10 @@ final class PanelController {
 
     var isVisible: Bool {
         panel?.isVisible == true
+    }
+
+    var isPeekVisible: Bool {
+        peek.isVisible
     }
 
     init(store: ClipStore, pasteboard: ClipPasteboard, dismissesOnOutsideActivity: Bool = true) {
@@ -277,13 +283,13 @@ final class PanelController {
     /// Window-level keyboard router. Intercepts navigation/action keys (←/→, ⌘←/⌘→, ⌦, ⌘⌫, Return,
     /// Space, Esc, ⌘Z) via the pure `PanelKeyboard.intent` model and returns true to consume them, so
     /// they keep working even if SwiftUI has dropped the search field's focus. Steps aside (returns
-    /// false → event falls through to the focused field) while a card is being renamed — that editor
-    /// owns its keys — or when the main panel isn't key. Printable keys / plain ⌫ decode to
+    /// false → event falls through to the focused field) while a card or a pinboard is being renamed —
+    /// that editor owns its keys — or when the main panel isn't key. Printable keys / plain ⌫ decode to
     /// `passThrough`, so they fall through to the field's native text editing; IME composition is
     /// handled inside `handleKey` (false while marked text exists, so candidates aren't hijacked).
     @MainActor
     private func routeKeyDown(keyCode: UInt16, modifierRaw: UInt, characters: String?) -> Bool {
-        guard let panel, panel.isKeyWindow, model.renamingItemID == nil else { return false }
+        guard let panel, panel.isKeyWindow, !model.isRenaming else { return false }
         guard let decoded = PanelKeyEvent.decode(keyCode: keyCode, modifierRaw: modifierRaw, characters: characters) else {
             return false
         }
@@ -343,6 +349,8 @@ final class PanelController {
             modifiers: modifiers,
             state: PanelInputState(
                 queryIsEmpty: model.query.isEmpty,
+                hasKindFilter: model.filter.kind != nil,
+                inPinboard: model.filter.pinboardID != nil,
                 hasSelection: model.selectedItem != nil,
                 peekVisible: peek.isVisible,
                 canUndoDelete: store.canUndoDelete
@@ -356,6 +364,10 @@ final class PanelController {
             hide(animated: true)
         case .clearQuery:
             model.query = ""
+        case .clearKind:
+            model.filter.kind = nil
+        case .leavePinboard:
+            model.filter.pinboardID = nil
         case .paste:
             if let item = model.selectedItem { paste(item) }
         case .moveSelection(let delta):

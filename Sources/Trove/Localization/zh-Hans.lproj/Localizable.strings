@@ -5,10 +5,18 @@
 "Email" = "邮箱";
 "Image" = "图片";
 
-/* Default pinboards */
+/* Pinboards: the one a fresh install starts with, and a new one's name */
 "Favorites" = "收藏";
-"Work" = "工作";
 "Pinboard %lld" = "收藏板 %lld";
+
+/* Pinboard colors */
+"Color" = "颜色";
+"Red" = "红色";
+"Yellow" = "黄色";
+"Green" = "绿色";
+"Teal" = "青色";
+"Blue" = "蓝色";
+"Purple" = "紫色";
 
 /* Menu bar */
 "Show Trove" = "显示 Trove";
@@ -29,10 +37,11 @@
 "Nothing here yet" = "还没有内容";
 "Copy something and it will appear here." = "复制点什么，它就会出现在这里。";
 "Clipboard history" = "剪贴板历史";
-"Show All" = "显示全部";
+"Search in “%@”" = "在「%@」中搜索";
 "New Pinboard" = "新建收藏板";
 "More" = "更多";
 "Clear Search" = "清除搜索";
+"Clear Type Filter" = "清除类型筛选";
 "Type" = "类型";
 "All" = "全部";
 "Clear History" = "清空历史";

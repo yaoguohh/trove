@@ -40,7 +40,6 @@ final class ClipStore: ObservableObject {
         if needsMigrationSave {
             scheduleSave()
         }
-        ensureDefaultPinboards()
         guard !savingDisabled else { return }
         // Launch-time orphan sweep: files no clip references (a crash between a sidecar write and the
         // history save, or deletes by older versions). Thumbnails count as referenced too.
@@ -363,10 +362,42 @@ final class ClipStore: ObservableObject {
         scheduleSave()
     }
 
-    func createPinboard(named name: String, colorName: String = "blue") {
+    /// Adds a pinboard at the end of the row; nil for a blank name.
+    @discardableResult
+    func createPinboard(named name: String, colorName: String) -> Pinboard? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        pinboards.append(Pinboard(name: trimmed, colorName: colorName))
+        guard !trimmed.isEmpty else { return nil }
+        let pinboard = Pinboard(name: trimmed, colorName: colorName)
+        pinboards.append(pinboard)
+        scheduleSave()
+        return pinboard
+    }
+
+    /// A pinboard's new name. A blank one changes nothing: a pinboard always has a name.
+    func renamePinboard(_ pinboard: Pinboard, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = pinboards.firstIndex(where: { $0.id == pinboard.id }),
+              pinboards[index].name != trimmed else { return }
+        pinboards[index].name = trimmed
+        scheduleSave()
+    }
+
+    /// A pinboard's new color, by `PinboardColor` name.
+    func recolorPinboard(_ pinboard: Pinboard, to colorName: String) {
+        guard let index = pinboards.firstIndex(where: { $0.id == pinboard.id }),
+              pinboards[index].colorName != colorName else { return }
+        pinboards[index].colorName = colorName
+        scheduleSave()
+    }
+
+    /// A fresh install starts with one pinboard, Favorites, in yellow. Whether an install is fresh is
+    /// decided once and remembered in `settings` (not in history.json): one that already has history or
+    /// pinboards gets none, and a Favorites the user deletes never comes back.
+    func seedDefaultPinboard(_ settings: AppSettings) {
+        guard !settings.defaultPinboardSeeded else { return }
+        settings.defaultPinboardSeeded = true
+        guard items.isEmpty, pinboards.isEmpty else { return }
+        pinboards = [Pinboard(name: String(localized: "Favorites", bundle: .module), colorName: "yellow")]
         scheduleSave()
     }
 
@@ -468,15 +499,5 @@ final class ClipStore: ObservableObject {
         case .unreadable:
             savingDisabled = true
         }
-    }
-
-    private func ensureDefaultPinboards() {
-        guard pinboards.isEmpty else { return }
-        pinboards = [
-            Pinboard(name: String(localized: "Favorites", bundle: .module), colorName: "yellow"),
-            Pinboard(name: String(localized: "Work", bundle: .module), colorName: "blue"),
-            Pinboard(name: String(localized: "Code", bundle: .module), colorName: "purple")
-        ]
-        scheduleSave()
     }
 }

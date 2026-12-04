@@ -2,11 +2,24 @@ import SwiftUI
 
 struct HistorySearchField: View {
     @Binding var query: String
+    /// The chosen type, shown as a token before the text (nil: every type). Its × clears it.
+    var kind: ClipKind?
+    /// The selected pinboard's name (nil: the whole history). The search runs inside it, and the
+    /// placeholder says so.
+    var pinboardName: String?
     /// Drives the active vs dim look.
     var isActive: Bool
     /// The shared single focus authority (see PanelFocus). This field is `.search`.
     var focus: FocusState<PanelFocus?>.Binding
-    let activate: () -> Void
+    let clearKind: () -> Void
+
+    private var prompt: Text {
+        if let pinboardName {
+            Text("Search in “\(pinboardName)”", bundle: .module)
+        } else {
+            Text("Clipboard history", bundle: .module)
+        }
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -17,25 +30,28 @@ struct HistorySearchField: View {
                     .font(.system(size: Theme.FontSize.body, weight: .semibold))
                     .foregroundStyle(Theme.Text.t3)
 
+                if let kind {
+                    KindToken(kind: kind, clear: clearKind)
+                }
+
                 // Placeholder always shows when empty; the field is always the text first
                 // responder so typing never loses its first character.
-                TextField("", text: $query, prompt: Text("Clipboard history", bundle: .module))
+                TextField("", text: $query, prompt: prompt)
                     .textFieldStyle(.plain)
                     .font(.system(size: Theme.FontSize.body, weight: .semibold))
                     .foregroundStyle(Theme.Text.t1)
-                    .frame(width: 150) // fixed width: animating it shifted the pinboards and made clicks miss
+                    // Fixed width: animating it shifted the pinboards and made clicks miss. A pinboard's
+                    // placeholder doesn't widen it either: the chip just clicked would slide away.
+                    .frame(width: 150)
                     .focused(focus, equals: .search)
                     // Navigation/action keys are intercepted at the window level (the controller's
                     // keyDown monitor → PanelKeyboard), so they work even if this field loses focus;
                     // this field just edits the search text for the printable keys that fall through.
-                    .onChange(of: query) {
-                        activate()
-                    }
             }
 
             if !query.isEmpty {
                 Button {
-                    query = ""   // the onChange(of: query) above re-activates the history scope
+                    query = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: Theme.FontSize.callout, weight: .semibold))
@@ -62,7 +78,42 @@ struct HistorySearchField: View {
         .contentShape(Capsule())
         .onTapGesture {
             focus.wrappedValue = .search
-            activate()
         }
+    }
+}
+
+/// The chosen type inside the search field: its name and a × that clears it (sizes in `PanelLayout`).
+private struct KindToken: View {
+    let kind: ClipKind
+    let clear: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let disc = PanelLayout.tokenHeight - 2 * PanelLayout.tokenClearInset
+        HStack(spacing: 2) {
+            Text(kind.title)
+                .font(.system(size: Theme.FontSize.callout, weight: .semibold))
+                .foregroundStyle(Theme.Text.t1)
+            Button(action: clear) {
+                // No fill of its own, so under the pointer it gets an l1 disc and steps up to t1
+                // (docs/DESIGN.md "悬停").
+                Image(systemName: "xmark")
+                    .font(.system(size: Theme.FontSize.subheadline, weight: .semibold))
+                    .foregroundStyle(hovering ? Theme.Text.t1 : Theme.Text.t2)
+                    .frame(width: disc, height: disc)
+                    .background(hovering ? Theme.Line.l1 : Color.clear, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.pressable)
+            .onHover { hovering = $0 }
+            .animation(Theme.Motion.ease, value: hovering)
+            .help(String(localized: "Clear Type Filter", bundle: .module))
+            .accessibilityLabel(Text("Clear Type Filter", bundle: .module))
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, PanelLayout.tokenClearInset)
+        .frame(height: PanelLayout.tokenHeight)
+        // Selected, one step up the line ladder from the field it sits in (docs/DESIGN.md "强调色与着色").
+        .background(Theme.Line.l2, in: Capsule())
     }
 }

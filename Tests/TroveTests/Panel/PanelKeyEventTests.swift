@@ -26,6 +26,8 @@ struct PanelKeyEventTests {
             modifiers: decoded.modifiers,
             state: PanelInputState(
                 queryIsEmpty: queryEmpty,
+                hasKindFilter: false,
+                inPinboard: false,
                 hasSelection: hasSelection,
                 peekVisible: peek,
                 canUndoDelete: canUndo

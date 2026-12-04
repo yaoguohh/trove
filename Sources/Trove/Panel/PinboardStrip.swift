@@ -1,10 +1,14 @@
+import AppKit
 import SwiftUI
 
-/// The toolbar's row of pinboard chips plus the "+" button, with home-screen-style drag-to-reorder.
-/// Owns all of the reorder gesture state so `PanelView` stays about the timeline.
+/// The toolbar's row of pinboard chips, with home-screen-style drag-to-reorder and a chip that turns into
+/// a name editor while the pinboard is being named. Owns all of the reorder gesture state so `PanelView`
+/// stays about the timeline.
 struct PinboardStrip: View {
     @ObservedObject var store: ClipStore
     @ObservedObject var model: PanelViewModel
+    /// The shared single focus authority (see PanelFocus); a chip's name editor is `.renamePinboard(id)`.
+    var focus: FocusState<PanelFocus?>.Binding
     /// Gap between chips (the toolbar's spacing, so the strip reads as part of the toolbar row).
     let spacing: CGFloat
     /// Shared toolbar item height so every control shares one vertical center.
@@ -23,18 +27,6 @@ struct PinboardStrip: View {
             ForEach(Array(store.pinboards.enumerated()), id: \.element.id) { index, pinboard in
                 chip(pinboard, originalIndex: index)
             }
-
-            Button {
-                store.createPinboard(
-                    named: String(localized: "Pinboard \(store.pinboards.count + 1)", bundle: .module),
-                    colorName: PinboardColor.nextColorName(forExistingCount: store.pinboards.count)
-                )
-            } label: {
-                Image(systemName: "plus")
-            }
-            .buttonStyle(.toolbarIcon)
-            .help(String(localized: "New Pinboard", bundle: .module))
-            .accessibilityLabel(Text("New Pinboard", bundle: .module))
         }
         .coordinateSpace(name: Self.rowSpace)
         .onPreferenceChange(ChipFramePreferenceKey.self) { frames in
@@ -56,16 +48,52 @@ struct PinboardStrip: View {
     @ViewBuilder
     private func chip(_ pinboard: Pinboard, originalIndex: Int) -> some View {
         let isDragging = draggingPinboardID == pinboard.id
-        TopPinboardButton(
-            pinboard: pinboard,
-            color: PinboardColor.color(named: pinboard.colorName),
-            isSelected: model.filter.pinboardID == pinboard.id
-        ) {
-            // Toggle: clicking the selected pinboard again clears the filter (all history).
-            model.filter.pinboardID = model.filter.pinboardID == pinboard.id ? nil : pinboard.id
+        let isNaming = model.renamingPinboardID == pinboard.id
+        let color = PinboardColor.color(named: pinboard.colorName)
+        Group {
+            if isNaming {
+                PinboardNameEditor(
+                    pinboard: pinboard,
+                    color: color,
+                    name: $model.pinboardNameDraft,
+                    focus: focus,
+                    commit: { model.commitPinboardRename() },
+                    cancel: { model.cancelPinboardRename() }
+                )
+            } else {
+                TopPinboardButton(
+                    pinboard: pinboard,
+                    color: color,
+                    isSelected: model.filter.pinboardID == pinboard.id
+                ) {
+                    // Toggle: clicking the selected pinboard again clears the filter (all history).
+                    model.filter.pinboardID = model.filter.pinboardID == pinboard.id ? nil : pinboard.id
+                }
+            }
         }
         .frame(height: itemHeight)
         .contextMenu {
+            Button(String(localized: "Rename", bundle: .module)) {
+                model.startRenaming(pinboard)
+            }
+            // The palette only: a retired color is shown as the palette color it looks like, and picking
+            // any color stores a palette name.
+            Picker(selection: Binding(
+                get: { PinboardColor.shown(pinboard.colorName) },
+                set: { store.recolorPinboard(pinboard, to: $0) }
+            )) {
+                ForEach(PinboardColor.palette, id: \.self) { name in
+                    Label {
+                        Text(verbatim: PinboardColor.title(named: name))
+                    } icon: {
+                        Image(nsImage: Self.menuDot(name))
+                    }
+                    .tag(name)
+                }
+            } label: {
+                Text("Color", bundle: .module)
+            }
+            Divider()
             Button(String(localized: "Delete Pinboard", bundle: .module), role: .destructive) {
                 // Its clips stay pinned; an empty pinboard goes without asking.
                 let count = store.clipCount(in: pinboard)
@@ -89,8 +117,21 @@ struct PinboardStrip: View {
         .shadow(isDragging ? Theme.Shadow.lifted : ShadowStyle(opacity: 0, radius: 0, y: 0))
         .zIndex(isDragging ? 1 : 0)
         // High priority so a real drag (≥8pt) pre-empts the button's tap; a clean click
-        // never starts the drag and still toggles the filter.
-        .highPriorityGesture(dragGesture(pinboard))
+        // never starts the drag and still toggles the filter. Off while the chip is a name editor, so a
+        // drag there selects text.
+        .highPriorityGesture(dragGesture(pinboard), including: isNaming ? .subviews : .all)
+    }
+
+    /// A pinboard color's dot for its menu item. Not a template image, so the menu keeps its color.
+    private static func menuDot(_ name: String) -> NSImage {
+        let size = TopPinboardButton.dotSize
+        let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
+            NSColor(PinboardColor.color(named: name)).setFill()
+            NSBezierPath(ovalIn: rect).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
 
     private func dragGesture(_ pinboard: Pinboard) -> some Gesture {
@@ -170,19 +211,24 @@ struct TopPinboardButton: View {
     let isSelected: Bool
     let action: () -> Void
 
+    static let dotSize: CGFloat = 11
+    static let dotGap: CGFloat = 8
+    /// The name's type; `PinboardNameEditor` measures its text with it.
+    static let nameFont = NSFont.systemFont(ofSize: Theme.FontSize.body, weight: .semibold)
+
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: Self.dotGap) {
                 Circle()
                     .fill(color)
-                    .frame(width: 11, height: 11)
+                    .frame(width: Self.dotSize, height: Self.dotSize)
                 Text(pinboard.name)
-                    .font(.system(size: Theme.FontSize.body, weight: .semibold))
+                    .font(Font(Self.nameFont))
                     .foregroundStyle(isSelected || hovering ? Theme.Text.t1 : Theme.Text.t2)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, PanelLayout.chipPadding)
             .frame(maxHeight: .infinity)
             // Up the line ladder, never the pinboard's color (its dot carries that): hovered l1,
             // selected l2.
@@ -196,5 +242,46 @@ struct TopPinboardButton: View {
         .onHover { hovering = $0 }
         .animation(Theme.Motion.ease, value: hovering)
         .animation(Theme.Motion.ease, value: isSelected)
+    }
+}
+
+/// A pinboard's chip while it is being named: the same dot and type, the name in an editor that grows with
+/// it, on the active search field's look (`l2` fill, `l3` hairline). Return saves, Esc cancels, and the
+/// focus leaving it saves (`PanelView`).
+private struct PinboardNameEditor: View {
+    let pinboard: Pinboard
+    let color: Color
+    @Binding var name: String
+    var focus: FocusState<PanelFocus?>.Binding
+    let commit: () -> Void
+    let cancel: () -> Void
+
+    /// As wide as the text it holds (the current name while it is empty), so the chip grows as one types;
+    /// the extra room is for the insertion point after the last letter.
+    private var width: CGFloat {
+        let text = (name.isEmpty ? pinboard.name : name) as NSString
+        return (text.size(withAttributes: [.font: TopPinboardButton.nameFont]).width + 2).rounded(.up)
+    }
+
+    var body: some View {
+        HStack(spacing: TopPinboardButton.dotGap) {
+            Circle()
+                .fill(color)
+                .frame(width: TopPinboardButton.dotSize, height: TopPinboardButton.dotSize)
+            TextField("", text: $name, prompt: Text(verbatim: pinboard.name))
+                .textFieldStyle(.plain)
+                .font(Font(TopPinboardButton.nameFont))
+                .foregroundStyle(Theme.Text.t1)
+                .frame(width: width)
+                .focused(focus, equals: .renamePinboard(pinboard.id))
+                .onSubmit(commit)
+                .onExitCommand(perform: cancel) // Esc cancels
+        }
+        .padding(.horizontal, PanelLayout.chipPadding)
+        .frame(maxHeight: .infinity)
+        .background(Theme.Line.l2, in: Capsule())
+        .overlay {
+            Capsule().strokeBorder(Theme.Line.l3, lineWidth: 1)
+        }
     }
 }

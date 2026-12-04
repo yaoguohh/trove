@@ -18,6 +18,19 @@ func makeTempStore() -> (ClipStore, URL) {
     return (ClipStore(files: files), files.historyFile)
 }
 
+/// `count` pinboards added to `store`, named "Board 1"… in the colors new pinboards get. A store starts
+/// with none: only a fresh install of the app gets one (`ClipStore.seedDefaultPinboard`).
+@MainActor
+@discardableResult
+func makePinboards(_ count: Int, in store: ClipStore) -> [Pinboard] {
+    (1...count).compactMap { index in
+        store.createPinboard(
+            named: "Board \(index)",
+            colorName: PinboardColor.nextColorName(after: store.pinboards.map(\.colorName))
+        )
+    }
+}
+
 /// A solid-color RGBA bitmap of the given size.
 @MainActor
 func makeBitmap(width: Int, height: Int) -> NSBitmapImageRep {

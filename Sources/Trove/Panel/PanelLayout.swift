@@ -5,6 +5,14 @@ import CoreGraphics
 enum PanelLayout {
     static let inset: CGFloat = 12
     static let toolbarHeight: CGFloat = 28
+    /// A pinboard chip's room on each side of its dot and name. An unselected chip has no fill, so this
+    /// is empty space at its ends.
+    static let chipPadding: CGFloat = 10
+    /// The type token in the search field: a capsule 4pt inside the field's top and bottom.
+    static let tokenHeight: CGFloat = toolbarHeight - 8
+    /// The token's × sits on a disc this far inside the token's top, bottom and end, so the disc and the
+    /// token's rounded end share a center.
+    static let tokenClearInset: CGFloat = 2
     /// The panel's height minus the card row: inset, toolbar, inset above the cards, inset below.
     static let chromeHeight = inset * 3 + toolbarHeight
 }

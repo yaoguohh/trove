@@ -8,6 +8,8 @@ private func decide(
     _ key: KeyEquivalent,
     _ modifiers: EventModifiers = [],
     queryEmpty: Bool = true,
+    kind: Bool = false,
+    pinboard: Bool = false,
     hasSelection: Bool = true,
     peek: Bool = false,
     canUndo: Bool = false
@@ -17,6 +19,8 @@ private func decide(
         modifiers: modifiers,
         state: PanelInputState(
             queryIsEmpty: queryEmpty,
+            hasKindFilter: kind,
+            inPinboard: pinboard,
             hasSelection: hasSelection,
             peekVisible: peek,
             canUndoDelete: canUndo
@@ -24,15 +28,28 @@ private func decide(
     )
 }
 
+/// Esc takes away one layer per press: the peek, the search text, the type token, the pinboard, and
+/// only then the panel.
 struct PanelKeyboardEscapeTests {
     @Test func dismissesPeekFirst() {
-        #expect(decide(.escape, queryEmpty: false, peek: true) == .dismissPeek)
+        #expect(decide(.escape, queryEmpty: false, kind: true, pinboard: true, peek: true) == .dismissPeek)
     }
-    @Test func closesWhenQueryEmpty() {
+    @Test func clearsTheSearchTextBeforeTheFilters() {
+        #expect(decide(.escape, queryEmpty: false, kind: true, pinboard: true) == .clearQuery)
+        #expect(decide(.escape, queryEmpty: false) == .clearQuery)
+    }
+    @Test func clearsTheTypeTokenBeforeLeavingThePinboard() {
+        #expect(decide(.escape, kind: true, pinboard: true) == .clearKind)
+        #expect(decide(.escape, kind: true) == .clearKind)
+    }
+    @Test func leavesThePinboardBeforeClosing() {
+        #expect(decide(.escape, pinboard: true) == .leavePinboard)
+    }
+    @Test func closesWithNothingLeftToClear() {
         #expect(decide(.escape) == .closePanel)
     }
-    @Test func clearsNonEmptyQuery() {
-        #expect(decide(.escape, queryEmpty: false) == .clearQuery)
+    @Test func escapeWithAModifierPassesThrough() {
+        #expect(decide(.escape, [.command], kind: true) == .passThrough)
     }
 }
 

@@ -6,6 +6,7 @@ import SwiftUI
 enum PanelFocus: Hashable {
     case search
     case rename(Clip.ID)
+    case renamePinboard(Pinboard.ID)
 }
 
 /// What a keystroke should DO in the panel, decided purely from the key + modifiers + a snapshot of
@@ -22,15 +23,22 @@ enum PanelKeyIntent: Equatable {
     case deleteSelectedCard    // ⌦ or ⌘⌫
     case undoDelete            // ⌘Z : restore the most recently deleted card
     case togglePeek       // Space over a selected card with an empty search
-    case dismissPeek      // Esc while the peek bubble is open
-    case clearQuery            // Esc with a non-empty search
-    case closePanel            // Esc with an empty search
+    // Esc steps back one layer at a time, in this order:
+    case dismissPeek      // the peek bubble is open
+    case clearQuery            // the search has text
+    case clearKind             // a type token is in the search field
+    case leavePinboard         // a pinboard is selected
+    case closePanel            // nothing left to clear
 }
 
 /// The minimal panel state the keyboard decision depends on — a value type so tests construct it
 /// directly without an NSEvent or a live panel.
 struct PanelInputState: Equatable {
     var queryIsEmpty: Bool
+    /// A type is chosen: its token sits in the search field.
+    var hasKindFilter: Bool
+    /// A pinboard is selected: the search runs inside it.
+    var inPinboard: Bool
     var hasSelection: Bool
     var peekVisible: Bool
     /// Whether the store has a deleted card to restore. Card-undo fires on ⌘Z only when this is true
@@ -44,10 +52,14 @@ enum PanelKeyboard {
     static func intent(key: KeyEquivalent, modifiers: EventModifiers, state: PanelInputState) -> PanelKeyIntent {
         let mods = modifiers.intersection([.command, .control, .option, .shift])
 
-        // Esc: dismiss the peek first, then clear a non-empty search, then close.
+        // Esc takes away one layer per press, the most passing first: the peek, the search text, the type
+        // token, the pinboard. Only with none of them left does it close the panel.
         if key == .escape, mods.isEmpty {
             if state.peekVisible { return .dismissPeek }
-            return state.queryIsEmpty ? .closePanel : .clearQuery
+            if !state.queryIsEmpty { return .clearQuery }
+            if state.hasKindFilter { return .clearKind }
+            if state.inPinboard { return .leavePinboard }
+            return .closePanel
         }
 
         // Return / numeric-keypad Enter (the keypad/Enter key arrives as the ETX character) pastes

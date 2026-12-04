@@ -77,38 +77,58 @@ struct PanelView: View {
             // printable input keeps editing the query without requiring a re-summon.
             focus = .search
         }
-        .onChange(of: focus) {
+        .onChange(of: focus) { oldFocus, newFocus in
             // Focus leaving a rename editor (clicking elsewhere / Tab) commits that rename.
-            if let id = model.renamingItemID, focus != .rename(id) {
+            if let id = model.renamingItemID, newFocus != .rename(id) {
                 commitRenameByID(id)
+            }
+            // Only focus that was in the pinboard's editor can leave it: its focus arrives a turn after
+            // naming starts (below), and a change in between (a show focusing search) isn't the user
+            // leaving.
+            if let id = model.renamingPinboardID, oldFocus == .renamePinboard(id), newFocus != oldFocus {
+                model.commitPinboardRename()
+            }
+        }
+        .onChange(of: model.renamingPinboardID) {
+            // A pinboard being named (new, or Rename on its chip): its chip's editor takes the focus, and
+            // gives it back to search once the name is saved or cancelled. The editor is created by this
+            // same update, and focus given to a field not yet in the window is dropped (which the
+            // blur-commit above would take for leaving it), so it moves on the next turn.
+            if let id = model.renamingPinboardID {
+                DispatchQueue.main.async {
+                    if model.renamingPinboardID == id { focus = .renamePinboard(id) }
+                }
+            } else if case .renamePinboard = focus {
+                focus = .search
             }
         }
     }
 
     private var pasteToolbar: some View {
         HStack(alignment: .center, spacing: Self.toolbarSpacing) {
-            Button {
-                model.resetFilters()
-            } label: {
-                Image(systemName: "arrow.triangle.2.circlepath")
-            }
-            .buttonStyle(.toolbarIcon)
-            .help(String(localized: "Show All", bundle: .module))
-            .accessibilityLabel(Text("Show All", bundle: .module))
+            // An empty slot as wide as the ⋯ button, so the search field and the pinboards stay centered
+            // in the panel.
+            Color.clear
+                .frame(width: PanelLayout.toolbarHeight, height: PanelLayout.toolbarHeight)
+                .accessibilityHidden(true)
 
             Spacer(minLength: 0)
 
             HistorySearchField(
                 query: $model.query,
+                kind: model.filter.kind,
+                pinboardName: selectedPinboard?.name,
                 isActive: focus == .search,
                 focus: $focus,
-                activate: {
-                    model.filter.pinboardID = nil
-                }
+                clearKind: { model.filter.kind = nil }
             )
             .frame(height: PanelLayout.toolbarHeight)
 
-            PinboardStrip(store: store, model: model, spacing: Self.toolbarSpacing, itemHeight: PanelLayout.toolbarHeight)
+            // Not even an empty strip without pinboards: it would still take a spacing and push the
+            // search field off center.
+            if !store.pinboards.isEmpty {
+                PinboardStrip(store: store, model: model, focus: $focus, spacing: Self.toolbarSpacing, itemHeight: PanelLayout.toolbarHeight)
+            }
 
             Spacer(minLength: 0)
 
@@ -127,6 +147,10 @@ struct PanelView: View {
                 }
             } label: {
                 Text("Type", bundle: .module)
+            }
+            Divider()
+            Button(String(localized: "New Pinboard", bundle: .module)) {
+                model.createPinboard()
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -346,6 +370,11 @@ struct PanelView: View {
                     store.move(item, to: pinboard)
                 }
             }
+            Divider()
+            // Made with this card already in it; the new chip then opens for naming.
+            Button(String(localized: "New Pinboard", bundle: .module)) {
+                model.createPinboard(holding: item)
+            }
         } label: {
             Label(String(localized: "Move to Pinboard", bundle: .module), systemImage: "tray.full")
         }
@@ -435,6 +464,11 @@ struct PanelView: View {
         let renderer = ImageRenderer(content: card)
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
         return renderer.nsImage
+    }
+
+    private var selectedPinboard: Pinboard? {
+        guard let id = model.filter.pinboardID else { return nil }
+        return store.pinboards.first { $0.id == id }
     }
 
     private func pinboard(for item: Clip) -> Pinboard? {

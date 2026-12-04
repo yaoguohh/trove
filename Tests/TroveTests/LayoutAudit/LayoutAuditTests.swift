@@ -89,6 +89,9 @@ struct LayoutAuditTests {
         store.add(text: "https://github.com/jaywcjlove/PermissionFlow", sourceApp: "Finder", sourceAppPath: finder)
         store.add(text: "Hello, world. The quick brown fox jumps over the lazy dog.", sourceApp: "Finder", sourceAppPath: finder)
         store.add(text: "上面发现的问题要找专业标准设计，或者方案？或者是否存在标准组件？", sourceApp: "Finder", sourceAppPath: finder)
+        // The pinboard a fresh install starts with, and one the user made, as the panel names them.
+        store.createPinboard(named: String(localized: "Favorites", bundle: .module), colorName: "yellow")
+        store.createPinboard(named: String(localized: "Pinboard \(2)", bundle: .module), colorName: PinboardColor.nextColorName(after: ["yellow"]))
         return store
     }
 
@@ -115,6 +118,172 @@ struct LayoutAuditTests {
         }
     }
 
+    /// A type chosen and a pinboard selected: the type token in the search field, the placeholder that
+    /// names the pinboard, the selected chip, and the row still centered.
+    @Test func panelFilters() async throws {
+        guard let output = try Self.prepare() else { return }
+        let root = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = Self.sampleStore(root: root)
+        let board = try #require(store.pinboards.first)
+        let image = try #require(store.items.first { $0.kind == .image })
+        store.move(image, to: board)
+        let controller = Self.panelController(store: store)
+        controller.show(on: Self.retinaScreen)
+        // After the show, which starts every presentation from the whole history.
+        controller.model.filter = ClipFilter(kind: .image, pinboardID: board.id)
+        try await Task.sleep(for: .milliseconds(900))
+        let window = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
+        let content = try #require(window.contentView)
+        Self.hideGlass(in: content)
+        let canvas = AuditCanvas(name: "panel-filtered", view: content, backdrop: NSColor(Theme.Surface.coal))
+        let report = Self.report
+        report.section("面板 · 选了类型和收藏板", "类型「\(ClipKind.image.title)」是搜索框里的词元；收藏板「\(board.name)」选中，搜索只在它里面找，占位文字写它的名字。")
+        Self.measureToolbar(canvas, hasToken: true, selectedChip: 0)
+        try canvas.write(to: output)
+
+        // A new pinboard being named in its chip: the chip is the editor, on the active search field's
+        // look, its default name selected.
+        controller.model.filter = ClipFilter()
+        let made = try #require(controller.model.createPinboard())
+        try await Task.sleep(for: .milliseconds(600))
+        let naming = AuditCanvas(name: "panel-naming", view: content, backdrop: NSColor(Theme.Surface.coal))
+        report.section("面板 · 新收藏板命名中", "「\(made.name)」刚建好，标签变成输入框，名字全选。")
+        Self.measureToolbar(naming, selectedChip: store.pinboards.count - 1, naming: true)
+        try naming.write(to: output)
+        try report.write(to: output.appendingPathComponent("report.md"))
+        controller.hide()
+    }
+
+    /// The toolbar row: the search field (with the type token when a type is chosen) and the pinboard
+    /// chips, centered between an empty slot at the left as wide as ⋯ at the right. `hasToken`: a type
+    /// is chosen. `selectedChip`: the chip with a fill, whose ends are then visible; `naming`: that chip
+    /// is the name editor, its name selected (the selection's fill hides where the letters are).
+    private static func measureToolbar(_ canvas: AuditCanvas, hasToken: Bool = false, selectedChip: Int? = nil, naming: Bool = false) {
+        let report = Self.report
+        let W = canvas.size.width
+        let inset = PanelLayout.inset
+        let bar = PanelLayout.toolbarHeight
+        let barMid = inset + bar / 2
+        let toolbar = canvas.segments(in: CGRect(x: 4, y: inset - 3, width: W - 8, height: bar + 6), gap: 11)
+        toolbar.forEach { canvas.mark($0) }
+        let search = toolbar.first
+        let more = toolbar.count > 1 ? toolbar.last : nil
+        let chips = toolbar.count > 2 ? Array(toolbar[1..<(toolbar.count - 1)]) : []
+        canvas.mark(CGRect(x: inset, y: inset, width: bar, height: bar), .systemTeal)
+        canvas.mark(CGRect(x: W - inset - bar, y: inset, width: bar, height: bar), .systemTeal)
+        let slotInk = canvas.ink(in: CGRect(x: inset - 2, y: inset - 2, width: bar + 4, height: bar + 4), minDiff: 10)
+        report.check("左端占位（和 ⋯ 同宽）里的可见内容 宽", slotInk?.width ?? 0, 0)
+        report.check("更多图标 中心 x（框中心）", more?.midX, W - inset - bar / 2)
+        report.check("更多图标 中心 y", more?.midY, barMid)
+        report.info("右端图标的可见边距", String(format: "%.1f（到面板边）", W - (more?.maxX ?? 0)))
+        // The row's middle group: from the search field's left end to the last chip's right end. A chip
+        // without a fill ends `chipPadding` past its name.
+        if let search {
+            let last = chips.indices.last
+            let right = last.map { chips[$0].maxX + ($0 == selectedChip ? 0 : PanelLayout.chipPadding) } ?? search.maxX
+            canvas.mark(CGRect(x: search.minX, y: inset - 2, width: right - search.minX, height: 1), .systemGreen)
+            let name = chips.isEmpty ? "搜索框 中心 x（面板中线：没有收藏板）" : "搜索框到最后一个收藏板这一组 中心 x（面板中线：左端占位和 ⋯ 同宽）"
+            // Ends at a name's ink, which keeps its own side bearing.
+            report.check(name, (search.minX + right) / 2, W / 2, tolerance: last == nil || last == selectedChip ? 0.5 : AuditReport.glyphCenterTolerance)
+        }
+        if let search {
+            let outside = canvas.background(of: CGRect(x: search.minX - 6, y: inset, width: 4, height: bar))
+            let capsule = Self.shape(canvas, row: CGPoint(x: search.minX + 4, y: barMid), column: CGPoint(x: search.minX + 18, y: barMid), outside: outside)
+            report.check("搜索框 顶", capsule.minY, inset)
+            report.check("搜索框 底", capsule.maxY, inset + bar)
+            let fill = canvas.color(at: CGPoint(x: capsule.minX + 6, y: barMid))
+            // Inside the rounded ends, so the capsule's own hairline isn't measured as content.
+            let parts = canvas.segments(in: CGRect(x: capsule.minX + 8, y: capsule.minY + 3, width: capsule.width - 16, height: capsule.height - 6), bg: fill, minDiff: 20, gap: 4)
+            parts.forEach { canvas.mark($0, .systemYellow) }
+            if parts.count >= 2 {
+                let glass = parts[0]
+                report.info("放大镜 可见左边距（到胶囊左缘）", String(format: "%.1f（框内边距 12，加上符号自带的留白）", glass.minX - capsule.minX))
+                report.check("放大镜 中心 y", glass.midY, capsule.midY)
+                var rest = Array(parts.dropFirst())
+                // The type token: a capsule of its own fill, 4pt inside the field's top and bottom.
+                let token = hasToken ? Self.measureToken(canvas, after: glass, capsule: capsule, fill: fill) : nil
+                if let token { rest.removeAll { $0.minX < token.maxX } }
+                if let first = rest.first {
+                    // The whole placeholder, without the focused field's insertion point before it.
+                    let placeholder = canvas.droppingInsertionPoint(rest.dropFirst().reduce(first) { $0.union($1) }, bg: fill)
+                    canvas.mark(placeholder, .systemGreen)
+                    let text = canvas.textLine(placeholder, bg: fill, han: AuditReport.hanCopy)
+                    report.check("占位文字 字身中线 y", text.center, capsule.midY)
+                    report.check("放大镜 中心 y（文字字身中线）", glass.midY, text.center)
+                    if let token {
+                        report.info("词元右缘到占位文字", String(format: "%.1f（间距 8，加上字形自带的留白）", placeholder.minX - token.maxX))
+                    }
+                    // The text box is 150 wide and starts the field's 12pt padding before the right end;
+                    // a placeholder that fills the box was cut off.
+                    report.atLeast("占位文字 右边距（没被截断：大于 12）", capsule.maxX - placeholder.maxX, 13)
+                    report.info("占位文字 宽", String(format: "%.1f（文字框宽 150）", placeholder.width))
+                }
+            }
+            canvas.crop(CGRect(x: search.minX - 8, y: 4, width: min(W - search.minX, 420), height: bar + 16), "search")
+        }
+        for (i, chip) in chips.enumerated() {
+            let parts = canvas.segments(in: chip.rect.insetBy(dx: -1, dy: -1), gap: 3)
+            let bg = canvas.background(of: chip.rect.insetBy(dx: -2, dy: -2))
+            if i == selectedChip {
+                // Its fill is the chip: the dot and the name are found against it.
+                let fill = canvas.color(at: CGPoint(x: chip.minX + 4, y: barMid))
+                report.check("收藏板 \(i + 1)（选中） 顶", chip.minY, inset)
+                report.check("收藏板 \(i + 1)（选中） 底", chip.maxY, inset + bar)
+                // Clear of the rounded ends, whose edges would read as content.
+                let inner = canvas.segments(in: chip.rect.insetBy(dx: 6, dy: 6), bg: fill, minDiff: 20, gap: 3)
+                guard inner.count >= 2 else { continue }
+                report.check("收藏板 \(i + 1)（选中） 圆点左边距", inner[0].minX - chip.minX, PanelLayout.chipPadding)
+                report.check("收藏板 \(i + 1)（选中） 圆点 中心 y", inner[0].midY, barMid)
+                if naming {
+                    report.info("收藏板 \(i + 1)（命名中） 宽", String(format: "%.1f（随名字变宽）", chip.width))
+                } else {
+                    report.check("收藏板 \(i + 1)（选中） 文字 字身中线 y", canvas.textLine(inner[1], bg: fill, han: AuditReport.hanCopy).center, barMid)
+                }
+                continue
+            }
+            guard parts.count >= 2 else { continue }
+            report.check("收藏板 \(i + 1) 圆点 中心 y", parts[0].midY, barMid)
+            report.check("收藏板 \(i + 1) 文字 字身中线 y", canvas.textLine(parts[1], bg: bg, han: AuditReport.hanCopy).center, barMid)
+        }
+        canvas.crop(CGRect(x: 0, y: 0, width: 120, height: 120), "left")
+        canvas.crop(CGRect(x: W - 120, y: 0, width: 120, height: 80), "right")
+    }
+
+    /// The type token in the search field, right of the magnifier: its capsule, its name and its ×.
+    /// Returns the capsule.
+    private static func measureToken(_ canvas: AuditCanvas, after glass: Box, capsule: Box, fill: RGB) -> Box? {
+        let report = Self.report
+        // The token's own fill begins one spacing (8) right of the magnifier's box, and its name 8 further;
+        // the glyph's ink is a little inside its box, so this lands on the fill, left of the name.
+        let seed = CGPoint(x: glass.maxX + 8 + 3, y: capsule.midY)
+        let tokenFill = canvas.color(at: seed)
+        // Both scans against the token's fill: the column runs through its name, whose strokes would
+        // otherwise read as the shape.
+        let row = canvas.extent(seed: seed, outside: fill, fill: tokenFill)
+        let token = canvas.extent(seed: CGPoint(x: row.midX, y: capsule.midY), outside: fill, fill: tokenFill)
+        let box = Box(minX: row.minX, minY: token.minY, maxX: row.maxX, maxY: token.maxY)
+        canvas.mark(box, .systemTeal)
+        let inset = (PanelLayout.toolbarHeight - PanelLayout.tokenHeight) / 2
+        report.check("类型词元 顶（搜索框顶 + \(Int(inset))）", box.minY, capsule.minY + inset)
+        report.check("类型词元 底（搜索框底 − \(Int(inset))）", box.maxY, capsule.maxY - inset)
+        report.check("类型词元 中心 y（搜索框中线）", box.midY, capsule.midY)
+        report.info("放大镜右缘到词元", String(format: "%.1f（间距 8，加上符号自带的留白）", box.minX - glass.maxX))
+        // Clear of the rounded ends, whose edges would read as content.
+        let parts = canvas.segments(in: CGRect(x: box.minX + 5, y: box.minY + 3, width: box.width - 10, height: box.height - 6), bg: tokenFill, minDiff: 20, gap: 3)
+        parts.forEach { canvas.mark($0, .systemYellow) }
+        guard parts.count >= 2, let clear = parts.last else { return box }
+        let name = parts.dropLast().dropFirst().reduce(parts[0]) { $0.union($1) }
+        let text = canvas.textLine(name, bg: tokenFill, han: AuditReport.hanCopy)
+        report.check("类型词元 文字左边距（到词元左缘）", name.minX - box.minX, 8, tolerance: AuditReport.glyphTolerance)
+        report.check("类型词元 文字 字身中线 y（词元中线）", text.center, box.midY, tolerance: AuditReport.glyphCenterTolerance)
+        // The × is centered on a disc `tokenClearInset` inside the token's end.
+        let disc = PanelLayout.tokenHeight - 2 * PanelLayout.tokenClearInset
+        report.check("类型词元 × 中心 x（圆底中心）", clear.midX, box.maxX - PanelLayout.tokenClearInset - disc / 2, tolerance: AuditReport.glyphCenterTolerance)
+        report.check("类型词元 × 中心 y（词元中线）", clear.midY, box.midY)
+        return box
+    }
+
     private static func measurePanel(on screen: NSScreen, name canvasName: String, output: URL) async throws {
         let root = makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -133,55 +302,9 @@ struct LayoutAuditTests {
         let bar = PanelLayout.toolbarHeight
         let barMid = inset + bar / 2
 
-        // Toolbar: reset, search, pinboard chips, plus, more.
+        // Toolbar: an empty slot, the search field, the pinboard chips, more.
         report.section("面板 · 工具栏", "面板 \(Int(W))×\(Int(H))，在\(window.screen?.localizedName ?? "未知屏幕")（\(Int(window.screen?.backingScaleFactor ?? 0)) 倍）上。工具栏控件框高 \(Int(bar))，中线 y=\(Int(barMid))。")
-        let toolbar = canvas.segments(in: CGRect(x: 4, y: inset - 3, width: W - 8, height: bar + 6), gap: 11)
-        toolbar.forEach { canvas.mark($0) }
-        let reset = toolbar.first
-        let more = toolbar.last
-        let search = toolbar.count > 1 ? toolbar[1] : nil
-        let plus = toolbar.count > 2 ? toolbar[toolbar.count - 2] : nil
-        let chips = toolbar.count > 4 ? Array(toolbar[2..<(toolbar.count - 2)]) : []
-        canvas.mark(CGRect(x: inset, y: inset, width: bar, height: bar), .systemTeal)
-        canvas.mark(CGRect(x: W - inset - bar, y: inset, width: bar, height: bar), .systemTeal)
-        report.check("刷新图标 中心 x（框中心）", reset?.midX, inset + bar / 2)
-        report.check("刷新图标 中心 y", reset?.midY, barMid)
-        report.check("更多图标 中心 x（框中心）", more?.midX, W - inset - bar / 2)
-        report.check("更多图标 中心 y", more?.midY, barMid)
-        report.info("两端图标的可见边距", String(format: "左 %.1f，右 %.1f（到面板边）", reset?.minX ?? 0, W - (more?.maxX ?? 0)))
-        report.check("加号图标 中心 y", plus?.midY, barMid)
-        if let search {
-            let outside = canvas.background(of: CGRect(x: search.minX - 6, y: inset, width: 4, height: bar))
-            let capsule = Self.shape(canvas, row: CGPoint(x: search.minX + 4, y: barMid), column: CGPoint(x: search.midX, y: barMid), outside: outside)
-            report.check("搜索框 顶", capsule.minY, inset)
-            report.check("搜索框 底", capsule.maxY, inset + bar)
-            let fill = canvas.color(at: CGPoint(x: capsule.minX + 6, y: barMid))
-            // Inside the rounded ends, so the capsule's own hairline isn't measured as content.
-            let parts = canvas.segments(in: CGRect(x: capsule.minX + 8, y: capsule.minY + 3, width: capsule.width - 16, height: capsule.height - 6), bg: fill, minDiff: 20, gap: 4)
-            parts.forEach { canvas.mark($0, .systemYellow) }
-            if parts.count >= 2 {
-                let glass = parts[0]
-                // The whole placeholder, without the focused field's insertion point before it.
-                let placeholder = canvas.droppingInsertionPoint(parts.dropFirst().reduce(parts[1]) { $0.union($1) }, bg: fill)
-                canvas.mark(placeholder, .systemGreen)
-                let text = canvas.textLine(placeholder, bg: fill, han: AuditReport.hanCopy)
-                report.info("放大镜 可见左边距（到胶囊左缘）", String(format: "%.1f（框内边距 12，加上符号自带的留白）", glass.minX - capsule.minX))
-                report.check("放大镜 中心 y", glass.midY, capsule.midY)
-                report.check("占位文字 字身中线 y", text.center, capsule.midY)
-                report.check("放大镜 中心 y（文字字身中线）", glass.midY, text.center)
-                report.info("占位文字 右边距", String(format: "%.1f（文字框宽 150，右侧留白随文字长度变）", capsule.maxX - placeholder.maxX))
-            }
-            canvas.crop(CGRect(x: search.minX - 8, y: 4, width: min(W - search.minX, 420), height: bar + 16), "search")
-        }
-        for (i, chip) in chips.enumerated() {
-            let parts = canvas.segments(in: chip.rect.insetBy(dx: -1, dy: -1), gap: 3)
-            guard parts.count >= 2 else { continue }
-            let bg = canvas.background(of: chip.rect.insetBy(dx: -2, dy: -2))
-            report.check("收藏板 \(i + 1) 圆点 中心 y", parts[0].midY, barMid)
-            report.check("收藏板 \(i + 1) 文字 字身中线 y", canvas.textLine(parts[1], bg: bg, han: AuditReport.hanCopy).center, barMid)
-        }
-        canvas.crop(CGRect(x: 0, y: 0, width: 120, height: 120), "left")
-        canvas.crop(CGRect(x: W - 120, y: 0, width: 120, height: 80), "right")
+        Self.measureToolbar(canvas)
 
         // Cards. They are panes of the glass, a few levels off it and tinted unevenly by the corner glow, so
         // they are found as whatever isn't glass: across the row at mid-height, then down each one.
@@ -738,7 +861,8 @@ struct LayoutAuditTests {
             let area = CGRect(x: 4, y: PanelLayout.inset + PanelLayout.toolbarHeight + 2, width: canvas.size.width - 8, height: canvas.size.height - PanelLayout.inset - PanelLayout.toolbarHeight - 6)
             let group = canvas.ink(in: area, minDiff: 20)
             canvas.mark(group)
-            report.section("面板 · 空状态")
+            report.section("面板 · 空状态", "没有历史，也没有收藏板：搜索框独自居中。")
+            Self.measureToolbar(canvas)
             let timelineTop = PanelLayout.inset + PanelLayout.toolbarHeight
             // As wide as its text, so centered as text is: by the ink, within half the difference of the
             // two end glyphs' bearings.
@@ -894,7 +1018,7 @@ struct LayoutAuditTests {
         // Warn colors only icons, so it needs the 3:1 of a graphic, not the 4.5:1 of text.
         let warn = RGB(NSColor(Theme.Semantic.warn))
 
-        // The panel: window glass. Read right of the reset button, left of the search field.
+        // The panel: window glass. Read right of the empty slot at the left end, left of the search field.
         do {
             let root = makeTempDirectory()
             defer { try? FileManager.default.removeItem(at: root) }

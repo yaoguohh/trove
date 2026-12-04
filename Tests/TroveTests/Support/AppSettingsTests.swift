@@ -17,6 +17,7 @@ struct AppSettingsTests {
         #expect(settings.runInBackground == true)
         #expect(settings.shortcut == .defaultShowPanel)
         #expect(settings.maxItems == AppSettings.defaultMaxItems)
+        #expect(settings.defaultPinboardSeeded == false)
     }
 
     @Test func maxItemsIsClampedToTheSupportedRange() {
@@ -36,10 +37,12 @@ struct AppSettingsTests {
         settings.shortcut = shortcut
         settings.linkPreviews = true
         settings.runInBackground = false
+        settings.defaultPinboardSeeded = true
 
         let reloaded = AppSettings(defaults: defaults)
         #expect(reloaded.shortcut == shortcut)
         #expect(reloaded.linkPreviews == true)
         #expect(reloaded.runInBackground == false)
+        #expect(reloaded.defaultPinboardSeeded == true)
     }
 }

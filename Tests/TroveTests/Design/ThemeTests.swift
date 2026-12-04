@@ -8,12 +8,23 @@ struct ThemeTests {
         #expect(!PinboardColor.palette.contains("pink"))
         // The names handed out and the hues a source app can get by hash are one set.
         #expect(PinboardColor.palette.map(PinboardColor.color(named:)) == Theme.Hue.all)
-        #expect(PinboardColor.nextColorName(forExistingCount: PinboardColor.palette.count) == PinboardColor.palette[0])
+    }
+
+    // A new pinboard takes the first color no pinboard shows yet; a retired orange shows as yellow, so
+    // it takes yellow's place. With all six taken, the palette goes round by count.
+    @Test func aNewPinboardTakesTheFirstFreeColor() {
+        #expect(PinboardColor.nextColorName(after: []) == "red")
+        #expect(PinboardColor.nextColorName(after: ["yellow"]) == "red")
+        #expect(PinboardColor.nextColorName(after: ["red", "orange"]) == "green")
+        #expect(PinboardColor.nextColorName(after: ["blue", "red", "pink"]) == "yellow")
+        #expect(PinboardColor.nextColorName(after: PinboardColor.palette) == PinboardColor.palette[0])
+        #expect(PinboardColor.nextColorName(after: PinboardColor.palette + ["red"]) == PinboardColor.palette[1])
     }
 
     @Test func retiredPinboardColorsStillShow() {
         // "orange" was the accent itself; stored pinboards keep their name and show yellow.
         #expect(PinboardColor.color(named: "orange") == Theme.Hue.yellow)
+        #expect(PinboardColor.shown("orange") == "yellow")
         #expect(PinboardColor.color(named: "pink") == Theme.Hue.pink)
     }
 

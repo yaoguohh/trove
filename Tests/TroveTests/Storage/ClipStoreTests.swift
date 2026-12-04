@@ -136,7 +136,7 @@ struct ClipStoreUndoDeleteTests {
     @Test func undoKeepsThePinWhenTheBoardWasDeleted() {
         let (store, _) = makeTempStore()
         store.add(text: "p", sourceApp: "X")
-        let board = store.pinboards[0]
+        let board = makePinboards(1, in: store)[0]
         store.move(store.items[0], to: board) // pin onto a board
         let pinned = store.items.first { $0.text == "p" }!
         #expect(pinned.pinboardID == board.id)
@@ -155,7 +155,7 @@ struct ClipStoreDeletePinboardTests {
     @Test func itsClipsStayPinnedButUngrouped() {
         let (store, _) = makeTempStore()
         store.add(text: "kept", sourceApp: "X")
-        let board = store.pinboards[0]
+        let board = makePinboards(1, in: store)[0]
         store.move(store.items[0], to: board)
 
         store.deletePinboard(board)
@@ -169,8 +169,9 @@ struct ClipStoreDeletePinboardTests {
         let (store, _) = makeTempStore()
         store.add(text: "a", sourceApp: "X")
         store.add(text: "b", sourceApp: "X")
-        let deleted = store.pinboards[0]
-        let other = store.pinboards[1]
+        let boards = makePinboards(2, in: store)
+        let deleted = boards[0]
+        let other = boards[1]
         store.move(store.items.first { $0.text == "a" }!, to: deleted)
         store.move(store.items.first { $0.text == "b" }!, to: other)
 
@@ -181,8 +182,9 @@ struct ClipStoreDeletePinboardTests {
     @Test func itsClipsNeverAgeOut() {
         let store = ClipStore(files: ClipFiles(root: makeTempDirectory()), maxItems: 3)
         store.add(text: "keep me", sourceApp: "X")
-        store.move(store.items[0], to: store.pinboards[0])
-        store.deletePinboard(store.pinboards[0])
+        let board = makePinboards(1, in: store)[0]
+        store.move(store.items[0], to: board)
+        store.deletePinboard(board)
 
         for index in 0..<10 { store.add(text: "filler \(index)", sourceApp: "X") }
         #expect(store.items.contains { $0.text == "keep me" })
@@ -193,7 +195,7 @@ struct ClipStoreDeletePinboardTests {
         store.add(text: "oldest", sourceApp: "X")
         store.add(text: "middle", sourceApp: "X")
         store.add(text: "newest", sourceApp: "X")
-        let board = store.pinboards[0]
+        let board = makePinboards(1, in: store)[0]
         store.move(store.items.first { $0.text == "oldest" }!, to: board)
 
         store.deletePinboard(board)
@@ -206,50 +208,130 @@ struct ClipStoreDeletePinboardTests {
         store.add(text: "a", sourceApp: "X")
         store.add(text: "b", sourceApp: "X")
         store.add(text: "c", sourceApp: "X")
-        let board = store.pinboards[0]
+        let boards = makePinboards(2, in: store)
+        let board = boards[0]
         store.move(store.items.first { $0.text == "a" }!, to: board)
         store.move(store.items.first { $0.text == "b" }!, to: board)
         store.togglePin(store.items.first { $0.text == "c" }!) // pinned, but in no pinboard
 
         #expect(store.clipCount(in: board) == 2)
-        #expect(store.clipCount(in: store.pinboards[1]) == 0)
+        #expect(store.clipCount(in: boards[1]) == 0)
     }
 }
 
 @MainActor
 struct ClipStorePinboardReorderTests {
-    // Default seeded order is [Favorites, Work, Code].
-    @Test func defaultPinboardsUseNoRetiredColor() {
-        let (store, _) = makeTempStore()
-        #expect(store.pinboards.map(\.colorName) == ["yellow", "blue", "purple"])
-    }
-
     @Test func movesToEnd() {
         let (store, _) = makeTempStore()
-        let ids = store.pinboards.map(\.id)
+        let ids = makePinboards(3, in: store).map(\.id)
         store.movePinboard(ids[0], toIndex: 2)
         #expect(store.pinboards.map(\.id) == [ids[1], ids[2], ids[0]])
     }
 
     @Test func movesToStart() {
         let (store, _) = makeTempStore()
-        let ids = store.pinboards.map(\.id)
+        let ids = makePinboards(3, in: store).map(\.id)
         store.movePinboard(ids[2], toIndex: 0)
         #expect(store.pinboards.map(\.id) == [ids[2], ids[0], ids[1]])
     }
 
     @Test func movingToSameIndexKeepsOrder() {
         let (store, _) = makeTempStore()
-        let before = store.pinboards.map(\.id)
+        let before = makePinboards(3, in: store).map(\.id)
         store.movePinboard(before[1], toIndex: 1)
         #expect(store.pinboards.map(\.id) == before)
     }
 
     @Test func clampsOutOfRangeIndex() {
         let (store, _) = makeTempStore()
-        let ids = store.pinboards.map(\.id)
+        let ids = makePinboards(3, in: store).map(\.id)
         store.movePinboard(ids[0], toIndex: 99)
         #expect(store.pinboards.map(\.id) == [ids[1], ids[2], ids[0]])
+    }
+}
+
+@MainActor
+struct ClipStorePinboardEditTests {
+    @Test func renameTrimsAndPersists() throws {
+        let (store, url) = makeTempStore()
+        let board = makePinboards(1, in: store)[0]
+        store.renamePinboard(board, to: "  Work  ")
+        #expect(store.pinboards[0].name == "Work")
+        store.flush()
+        let reloaded = ClipStore(files: ClipFiles(root: url.deletingLastPathComponent()))
+        #expect(reloaded.pinboards.map(\.name) == ["Work"])
+    }
+
+    // A pinboard always has a name.
+    @Test func aBlankNameChangesNothing() {
+        let (store, _) = makeTempStore()
+        let board = makePinboards(1, in: store)[0]
+        store.renamePinboard(board, to: "   ")
+        #expect(store.pinboards[0].name == board.name)
+        #expect(store.createPinboard(named: " ", colorName: "red") == nil)
+        #expect(store.pinboards.count == 1)
+    }
+
+    @Test func recolorKeepsEverythingElse() {
+        let (store, _) = makeTempStore()
+        store.add(text: "a", sourceApp: "X")
+        let board = makePinboards(1, in: store)[0]
+        store.move(store.items[0], to: board)
+        store.recolorPinboard(board, to: "teal")
+        #expect(store.pinboards == [Pinboard(id: board.id, name: board.name, colorName: "teal")])
+        #expect(store.clipCount(in: store.pinboards[0]) == 1)
+    }
+}
+
+/// The default pinboard: one, Favorites in yellow, on a fresh install only, decided once per install.
+@MainActor
+struct ClipStoreDefaultPinboardTests {
+    private func freshSettings() -> AppSettings {
+        let suite = "TroveTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        return AppSettings(defaults: defaults)
+    }
+
+    @Test func aFreshInstallGetsFavoritesInYellow() {
+        let (store, _) = makeTempStore()
+        let settings = freshSettings()
+        store.seedDefaultPinboard(settings)
+        #expect(store.pinboards.map(\.colorName) == ["yellow"])
+        #expect(store.pinboards.map(\.name) == [String(localized: "Favorites", bundle: .module)])
+        #expect(settings.defaultPinboardSeeded)
+    }
+
+    // Deleting it is for good: the next launch doesn't bring it back.
+    @Test func itIsMadeOnlyOnce() {
+        let (store, url) = makeTempStore()
+        let settings = freshSettings()
+        store.seedDefaultPinboard(settings)
+        store.deletePinboard(store.pinboards[0])
+        store.flush()
+
+        let relaunched = ClipStore(files: ClipFiles(root: url.deletingLastPathComponent()))
+        relaunched.seedDefaultPinboard(settings)
+        #expect(relaunched.pinboards.isEmpty)
+    }
+
+    // An install from before the flag existed: it keeps what it has, and only the flag is added.
+    @Test func anInstallWithHistoryGetsNoneButIsMarked() {
+        let (store, _) = makeTempStore()
+        store.add(text: "copied earlier", sourceApp: "X")
+        let settings = freshSettings()
+        store.seedDefaultPinboard(settings)
+        #expect(store.pinboards.isEmpty)
+        #expect(settings.defaultPinboardSeeded)
+    }
+
+    @Test func anInstallWithPinboardsGetsNoneButIsMarked() {
+        let (store, _) = makeTempStore()
+        let existing = makePinboards(2, in: store)
+        let settings = freshSettings()
+        store.seedDefaultPinboard(settings)
+        #expect(store.pinboards == existing)
+        #expect(settings.defaultPinboardSeeded)
     }
 }
 
@@ -271,10 +353,11 @@ struct ClipStoreLoadTests {
         #expect((try? Data(contentsOf: backupURL)) == corruptBytes)
     }
 
-    @Test func missingFileLoadsCleanlyWithDefaults() {
+    @Test func missingFileLoadsEmpty() {
         let (store, _) = makeTempStore()
         #expect(store.items.isEmpty)
-        #expect(!store.pinboards.isEmpty) // default pinboards seeded
+        // The store adds no pinboard by itself; the app seeds one on a fresh install.
+        #expect(store.pinboards.isEmpty)
     }
 }
 

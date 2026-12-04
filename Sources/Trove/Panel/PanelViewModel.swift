@@ -40,6 +40,10 @@ final class PanelViewModel: ObservableObject {
     /// The card whose title is being renamed inline (nil = not renaming). Drives the rename editor's
     /// visibility; the actual keyboard focus is the view's single PanelFocus authority.
     @Published var renamingItemID: Clip.ID?
+    /// The pinboard being named in its chip (nil = none), and the text in the chip's editor. The view
+    /// moves the keyboard focus to the editor when this is set, and back to search when it clears.
+    @Published private(set) var renamingPinboardID: Pinboard.ID?
+    @Published var pinboardNameDraft = ""
     /// The card size for the display the panel is on; the controller sets it each time it places the
     /// panel, before showing it.
     @Published var cardSize: CardMetrics.Size = .medium
@@ -95,6 +99,7 @@ final class PanelViewModel: ObservableObject {
                 resultIsStale = false
             }
             renamingItemID = nil
+            renamingPinboardID = nil
             if selectedID != filteredItems.first?.id { jumpsToSelection = true }
             selectFirst()
             shownAt = Date()
@@ -130,6 +135,43 @@ final class PanelViewModel: ObservableObject {
         let current = selectedID.flatMap { id in items.firstIndex { $0.id == id } } ?? 0
         let next = min(max(current + offset, 0), items.count - 1)
         selectedID = items[next].id
+    }
+
+    /// Whether a card's or a pinboard's name is being edited: its editor owns the keys meanwhile.
+    var isRenaming: Bool {
+        renamingItemID != nil || renamingPinboardID != nil
+    }
+
+    /// A new pinboard, named in place as a rename is: it gets a default name and the next free color,
+    /// `item` (the card whose menu made it) goes straight in, and its chip opens for naming.
+    @discardableResult
+    func createPinboard(holding item: Clip? = nil) -> Pinboard? {
+        let name = String(localized: "Pinboard \(store.pinboards.count + 1)", bundle: .module)
+        let color = PinboardColor.nextColorName(after: store.pinboards.map(\.colorName))
+        guard let pinboard = store.createPinboard(named: name, colorName: color) else { return nil }
+        if let item { store.move(item, to: pinboard) }
+        startRenaming(pinboard)
+        return pinboard
+    }
+
+    /// Opens the pinboard's chip for naming, holding its current name.
+    func startRenaming(_ pinboard: Pinboard) {
+        pinboardNameDraft = pinboard.name
+        renamingPinboardID = pinboard.id
+    }
+
+    /// Return, or the focus leaving the editor: saves the name. A blank one keeps the old name.
+    func commitPinboardRename() {
+        guard let id = renamingPinboardID else { return }
+        renamingPinboardID = nil
+        if let pinboard = store.pinboards.first(where: { $0.id == id }) {
+            store.renamePinboard(pinboard, to: pinboardNameDraft)
+        }
+    }
+
+    /// Esc: the name stays as it was (a new pinboard keeps its default name).
+    func cancelPinboardRename() {
+        renamingPinboardID = nil
     }
 
     /// Back to the full, unfiltered history.

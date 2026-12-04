@@ -22,7 +22,7 @@ natively in Swift / AppKit + SwiftUI.
 - **⌘Z restores a just-deleted clip** — multi-level undo
 - Handles huge clips gracefully — display & search stay snappy, large content spills to sidecar files
 - **Rename** any clip inline in its header (the name is searchable too)
-- Pinboards — each gets its own color — with home-screen-style drag-to-reorder
+- Pinboards — each gets its own color — with home-screen-style drag-to-reorder; make one from the **⋯** menu or a card's **Move to Pinboard** menu and name it right in its chip
 - Dock-style translucent glass panel in a single dark "anthracite" palette — one accent, three surface tiers, hairline edges
 - Right-click the menu-bar icon for a compact menu — shortcut, link previews, and background mode, all inline (no separate Preferences window)
 - Link title + favicon previews with local metadata caching (off by default — turn on **Link Previews** in the menu-bar menu; fetching tells the link's site that you copied it)
@@ -43,9 +43,9 @@ Summon with `⇧⌘V`, then it's all keyboard:
 | `Space` | Quick-look peek bubble for the selected card |
 | `⌦` / `⌘⌫` | Delete the selected clip |
 | `⌘Z` | Restore the clip you just deleted (with an empty search) |
-| `Esc` | Dismiss the peek → clear the search → close the panel |
+| `Esc` | One step back at a time: dismiss the peek → clear the search → clear the type → leave the pinboard → close the panel |
 
-Mouse: left-click the menu-bar icon to open or close the panel, right-click it for the menu. Roll the mouse wheel down to move toward older clips, whatever the scroll direction setting; on a trackpad, swipe either way. Hover a card for the **✎ rename** button; right-click a card for **Copy / Preview / Rename / Pin / Move to Pinboard / Delete**. Drag a card out to drop its content into another app.
+Mouse: left-click the menu-bar icon to open or close the panel, right-click it for the menu. Roll the mouse wheel down to move toward older clips, whatever the scroll direction setting; on a trackpad, swipe either way. Hover a card for the **✎ rename** button; right-click a card for **Copy / Preview / Rename / Pin / Move to Pinboard / Delete**, and a pinboard for **Rename / Color / Delete Pinboard**. Drag a card out to drop its content into another app.
 
 ## Install
 

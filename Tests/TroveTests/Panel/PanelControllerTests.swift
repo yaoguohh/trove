@@ -78,6 +78,86 @@ struct PanelControllerTests {
         #expect(controller.isVisible)
     }
 
+    // Esc takes away one layer per press, through the controller's real key path: the peek, the search
+    // text, the type token, the pinboard, and only then the panel. Every press is consumed.
+    @Test func escapeStepsBackOneLayerAtATime() async throws {
+        let (controller, directory) = makePanel()
+        defer {
+            controller.hide()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let model = controller.model
+        let store = model.store
+        let board = makePinboards(1, in: store)[0]
+        let clip = try #require(store.items.first)
+        store.move(clip, to: board)
+        controller.show()
+        // After the show, which starts every presentation from the whole history.
+        model.filter.pinboardID = board.id
+        model.filter.kind = clip.kind
+        model.query = "fixture"
+        #expect(model.filteredItems.map(\.id) == [clip.id])
+        #expect(controller.handleKey(.space, []))
+        #expect(controller.isPeekVisible)
+
+        #expect(controller.handleKey(.escape, []))
+        #expect(!controller.isPeekVisible)
+        #expect(model.query == "fixture")
+
+        #expect(controller.handleKey(.escape, []))
+        #expect(model.query.isEmpty)
+        #expect(model.filter == ClipFilter(kind: clip.kind, pinboardID: board.id))
+
+        #expect(controller.handleKey(.escape, []))
+        #expect(model.filter == ClipFilter(kind: nil, pinboardID: board.id))
+
+        #expect(controller.handleKey(.escape, []))
+        #expect(model.filter == ClipFilter())
+        #expect(controller.isVisible)
+
+        #expect(controller.handleKey(.escape, []))
+        #expect(await eventually { !controller.isVisible })
+    }
+
+    // A new pinboard is named in its chip: the chip's editor takes the focus with the default name all
+    // selected, so typing replaces it; Return saves, and Esc on a later rename keeps the saved name.
+    // Text goes in through the field editor of the panel's own window; nothing reaches the desktop.
+    @Test func aNewPinboardIsNamedInItsChip() async throws {
+        let (controller, directory) = makePanel()
+        defer {
+            controller.hide()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        controller.show()
+        let window = try #require(hostingView()?.window)
+        #expect(await eventually { window.firstResponder is NSTextView })
+        let model = controller.model
+        let board = try #require(model.createPinboard())
+        let length = (board.name as NSString).length
+        #expect(await eventually {
+            guard let editor = window.firstResponder as? NSTextView else { return false }
+            return editor.string == board.name && editor.selectedRange() == NSRange(location: 0, length: length)
+        })
+        let field = try #require(window.firstResponder as? NSTextView)
+
+        field.insertText("Work", replacementRange: field.selectedRange())
+        #expect(await eventually { model.pinboardNameDraft == "Work" })
+        field.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        #expect(await eventually { model.store.pinboards.last?.name == "Work" && !model.isRenaming })
+        // Saved, the focus goes back to search (a turn later). Wait for it before renaming again: the
+        // window's one field editor still reads "Work" until then, so the check below could otherwise
+        // pass on the editor that is closing and send the typing and Esc there.
+        #expect(await eventually { (window.firstResponder as? NSTextView)?.string == "" })
+
+        model.startRenaming(try #require(model.store.pinboards.last))
+        #expect(await eventually { (window.firstResponder as? NSTextView)?.string == "Work" })
+        let again = try #require(window.firstResponder as? NSTextView)
+        again.insertText("Other", replacementRange: again.selectedRange())
+        again.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        #expect(await eventually { !model.isRenaming })
+        #expect(model.store.pinboards.last?.name == "Work")
+    }
+
     /// Posts `didActivateApplicationNotification` for another running app, or for this process.
     private func postActivation(ofAnotherApp anotherApp: Bool) {
         let ownPID = ProcessInfo.processInfo.processIdentifier
