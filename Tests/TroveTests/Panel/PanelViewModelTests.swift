@@ -221,8 +221,8 @@ struct PanelViewModelNewPinboardTests {
         #expect(model.store.pinboards.last == board)
         #expect(board.name == String(localized: "Pinboard \(2)", bundle: .module))
         #expect(board.colorName == "yellow")
-        #expect(model.renamingPinboardID == board.id)
-        #expect(model.pinboardNameDraft == board.name)
+        #expect(model.renaming == .pinboard(board.id))
+        #expect(model.nameDraft == board.name)
         #expect(model.isRenaming)
     }
 
@@ -239,21 +239,21 @@ struct PanelViewModelNewPinboardTests {
     @Test func committingSavesTheTypedName() throws {
         let model = makeModel(itemCount: 0)
         let board = try #require(model.createPinboard())
-        model.pinboardNameDraft = " Work "
-        model.commitPinboardRename()
+        model.nameDraft = " Work "
+        model.commitRename()
         #expect(model.store.pinboards.first { $0.id == board.id }?.name == "Work")
-        #expect(model.renamingPinboardID == nil)
+        #expect(model.renaming == nil)
     }
 
     // Esc, or a blank name: the pinboard keeps the name it had.
     @Test func cancellingOrABlankNameKeepsTheName() throws {
         let model = makeModel(itemCount: 0)
         let board = try #require(model.createPinboard())
-        model.pinboardNameDraft = "Draft"
-        model.cancelPinboardRename()
+        model.nameDraft = "Draft"
+        model.cancelRename()
         model.startRenaming(board)
-        model.pinboardNameDraft = "  "
-        model.commitPinboardRename()
+        model.nameDraft = "  "
+        model.commitRename()
         #expect(model.store.pinboards.map(\.name) == [board.name])
         #expect(!model.isRenaming)
     }
@@ -262,7 +262,55 @@ struct PanelViewModelNewPinboardTests {
         let model = makeModel(itemCount: 0)
         _ = try #require(model.createPinboard())
         model.prepareForShow()
-        #expect(model.renamingPinboardID == nil)
+        #expect(model.renaming == nil)
+    }
+}
+
+/// A card's title is named in place the same way a pinboard is (`PanelViewModel.renaming`).
+@MainActor
+struct PanelViewModelRenameCardTests {
+    @Test func renamingACardHoldsItsNameAndSavesTheTypedOne() throws {
+        let model = makeModel(itemCount: 2)
+        let card = model.filteredItems[0]
+        model.startRenaming(card)
+        #expect(model.renaming == .clip(card.id))
+        #expect(model.nameDraft.isEmpty)
+        #expect(model.isRenaming)
+        model.nameDraft = " Notes "
+        model.commitRename()
+        #expect(model.store.items.first { $0.id == card.id }?.title == "Notes")
+        #expect(model.renaming == nil)
+
+        model.startRenaming(try #require(model.store.items.first { $0.id == card.id }))
+        #expect(model.nameDraft == "Notes")
+    }
+
+    // A blank name clears the card's name: it shows its source app again. Esc keeps the name it had.
+    @Test func aBlankNameClearsItAndCancellingKeepsIt() throws {
+        let model = makeModel(itemCount: 1)
+        let card = model.filteredItems[0]
+        model.store.rename(card, to: "Notes")
+        model.startRenaming(card)
+        model.nameDraft = "Draft"
+        model.cancelRename()
+        #expect(model.store.items[0].title == "Notes")
+        model.startRenaming(model.store.items[0])
+        model.nameDraft = "   "
+        model.commitRename()
+        #expect(model.store.items[0].title == nil)
+        #expect(!model.store.items[0].isRenamed)
+    }
+
+    // One editor at a time: opening another saves the one still open, as the focus leaving it would.
+    @Test func namingSomethingElseSavesTheOpenName() throws {
+        let model = makeModel(itemCount: 1)
+        let card = model.filteredItems[0]
+        model.startRenaming(card)
+        model.nameDraft = "Notes"
+        let board = try #require(model.createPinboard())
+        #expect(model.store.items[0].title == "Notes")
+        #expect(model.renaming == .pinboard(board.id))
+        #expect(model.nameDraft == board.name)
     }
 }
 

@@ -21,11 +21,9 @@ struct PanelView: View {
     // Last real pointer location (global). Hover only moves the selection when this changes, so a
     // card scrolling under a stationary pointer can't hijack the keyboard selection.
     @State private var lastHoverLocation: CGPoint?
-    // Inline title rename: the draft text. `model.renamingItemID` (shared with the controller) marks
-    // which card is being edited; focus moves to its editor through `focus` below.
-    @State private var renameDraft = ""
-    // Single focus authority: exactly one of `.search` / `.rename(id)` is focused at a time, so the
-    // search field and a card's rename editor can never cross-talk (atomic mutual exclusion).
+    // Single focus authority: exactly one of `.search` / `.rename(target)` is focused at a time, so the
+    // search field and a name editor can never cross-talk (atomic mutual exclusion). What is being named,
+    // and its draft, live in the model (`renaming`, `nameDraft`).
     @FocusState private var focus: PanelFocus?
 
     private var filteredItems: [Clip] { model.filteredItems }
@@ -76,27 +74,23 @@ struct PanelView: View {
             focus = .search
         }
         .onChange(of: focus) { oldFocus, newFocus in
-            // Focus leaving a rename editor (clicking elsewhere / Tab) commits that rename.
-            if let id = model.renamingItemID, newFocus != .rename(id) {
-                commitRenameByID(id)
-            }
-            // Only focus that was in the pinboard's editor can leave it: its focus arrives a turn after
-            // naming starts (below), and a change in between (a show focusing search) isn't the user
-            // leaving.
-            if let id = model.renamingPinboardID, oldFocus == .renamePinboard(id), newFocus != oldFocus {
-                model.commitPinboardRename()
+            // Focus leaving a name editor (a click elsewhere, Tab) saves the name. Only focus that was in
+            // the editor can leave it: it arrives a turn after naming starts (below), and a change in
+            // between (a show focusing search) isn't the person leaving.
+            if let target = model.renaming, oldFocus == .rename(target), newFocus != oldFocus {
+                model.commitRename()
             }
         }
-        .onChange(of: model.renamingPinboardID) {
-            // A pinboard being named (new, or Rename on its chip): its chip's editor takes the focus, and
+        .onChange(of: model.renaming) {
+            // Something being named (a card's title, a pinboard's name): its editor takes the focus, and
             // gives it back to search once the name is saved or cancelled. The editor is created by this
-            // same update, and focus given to a field not yet in the window is dropped (which the
-            // blur-commit above would take for leaving it), so it moves on the next turn.
-            if let id = model.renamingPinboardID {
+            // same update, and focus given to a field not yet in the window is dropped, so it moves on
+            // the next turn.
+            if let target = model.renaming {
                 DispatchQueue.main.async {
-                    if model.renamingPinboardID == id { focus = .renamePinboard(id) }
+                    if model.renaming == target { focus = .rename(target) }
                 }
-            } else if case .renamePinboard = focus {
+            } else if case .rename = focus {
                 focus = .search
             }
         }
@@ -214,10 +208,10 @@ struct PanelView: View {
                                     isHovered: hoveredID == item.id,
                                     searchQuery: model.query,
                                     metrics: metrics,
-                                    isRenaming: model.renamingItemID == item.id,
-                                    renameText: $renameDraft,
-                                    onCommitRename: { commitRename(item) },
-                                    onCancelRename: { cancelRename() },
+                                    isRenaming: model.renaming == .clip(item.id),
+                                    renameText: $model.nameDraft,
+                                    onCommitRename: { model.commitRename() },
+                                    onCancelRename: { model.cancelRename() },
                                     renameFocus: $focus,
                                     now: model.shownAt
                                 )
@@ -252,12 +246,12 @@ struct PanelView: View {
                                     )
                                     // Disable click/drag on the card being renamed so a stray
                                     // body click can't paste mid-edit.
-                                    .allowsHitTesting(model.renamingItemID != item.id)
+                                    .allowsHitTesting(model.renaming != .clip(item.id))
                                 }
                                 // Hover "rename" pencil, layered ABOVE the drag surface so it
                                 // stays clickable (the editor itself lives inside the header).
                                 .overlay(alignment: .topTrailing) {
-                                    if hoveredID == item.id, model.renamingItemID == nil {
+                                    if hoveredID == item.id, !model.isRenaming {
                                         renamePencil(for: item, metrics: metrics)
                                     }
                                 }
@@ -358,7 +352,7 @@ struct PanelView: View {
 
         // Rename inline in the card header (also searchable).
         Button {
-            startRename(item)
+            model.startRenaming(item)
         } label: {
             Label(String(localized: "Rename", bundle: .module), systemImage: "square.and.pencil")
         }
@@ -400,46 +394,12 @@ struct PanelView: View {
         }
     }
 
-    // MARK: - Inline title rename
-
-    private func startRename(_ item: Clip) {
-        renameDraft = item.title ?? ""
-        // Render the editor (renamingItemID drives its visibility), then move the single focus
-        // authority onto it. External assignment is more reliable than the cell focusing itself.
-        model.renamingItemID = item.id
-        focus = .rename(item.id)
-    }
-
-    private func commitRename(_ item: Clip) {
-        guard model.renamingItemID == item.id else { return }
-        let name = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        store.rename(item, to: name.isEmpty ? nil : name)
-        model.renamingItemID = nil
-        if focus == .rename(item.id) { focus = .search }
-    }
-
-    private func cancelRename() {
-        // Clear visibility BEFORE moving focus, so the onChange(focus) blur-commit sees no pending
-        // rename and discards instead of saving.
-        model.renamingItemID = nil
-        focus = .search
-    }
-
-    /// Commit the rename for a given id when focus leaves its editor (blur-commit).
-    private func commitRenameByID(_ id: Clip.ID) {
-        if let item = filteredItems.first(where: { $0.id == id }) {
-            commitRename(item)
-        } else {
-            model.renamingItemID = nil
-        }
-    }
-
     /// Hover affordance: a square.and.pencil button at the end of the card's meta row, over the time,
     /// centered on the row.
     private func renamePencil(for item: Clip, metrics: CardMetrics) -> some View {
         let size: CGFloat = 22
         return Button {
-            startRename(item)
+            model.startRenaming(item)
         } label: {
             Image(systemName: "square.and.pencil")
                 .font(.system(size: metrics.detailSize, weight: .semibold))

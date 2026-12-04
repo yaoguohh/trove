@@ -2,8 +2,8 @@ import SwiftUI
 
 /// A clip as a card: one meta row along the top (source icon and name at the left; the pinboard dot or
 /// the pin, truncation and the time at the right), then the content. The card is a light pane of the
-/// panel's glass, and the source app's color glows from its top-left corner instead of filling a header
-/// band. See docs/adr/0019-card-meta-row.md.
+/// panel's glass; the source app shows as its icon, not as a color on the card. See
+/// docs/adr/0019-card-meta-row.md and docs/adr/0024-card-names-source-app.md.
 struct ClipCard: View {
     let item: Clip
     let pinboard: Pinboard?
@@ -18,7 +18,7 @@ struct ClipCard: View {
     var renameText: Binding<String> = .constant("")
     var onCommitRename: () -> Void = {}
     var onCancelRename: () -> Void = {}
-    /// The shared single focus authority; this card's editor is `.rename(item.id)`.
+    /// The shared single focus authority; this card's editor is `.rename(.clip(item.id))`.
     var renameFocus: FocusState<PanelFocus?>.Binding
     /// What the meta row's "5 min ago" is measured against: the moment the panel was shown.
     var now: Date = .now
@@ -27,8 +27,8 @@ struct ClipCard: View {
         SourceAppStyle.resolve(for: item.sourceApp)
     }
 
-    private var accentColor: Color {
-        SourceAppIconProvider.accentColor(for: item, fallback: sourceStyle.color)
+    private var sourceColor: Color {
+        SourceAppIconProvider.sourceColor(for: item, fallback: sourceStyle.color)
     }
 
     /// The selected card's ember line, inside the edge. With the card one step up the glass it is all the
@@ -65,7 +65,6 @@ struct ClipCard: View {
         .background {
             ZStack(alignment: .topLeading) {
                 shape.fill(isSelected || isHovered ? Theme.Surface.glassCardRaised : Theme.Surface.glassCard)
-                RadialGradient(colors: [accentColor.opacity(Theme.Tint.sourceGlow), .clear], center: .topLeading, startRadius: 0, endRadius: metrics.glowRadius)
                 // glass-hi: the one-pixel top highlight every raised surface gets.
                 Rectangle().fill(Theme.Line.glassHi).frame(height: 1)
             }
@@ -94,18 +93,20 @@ struct ClipCard: View {
         if item.kind == .image {
             ImageCardBody(item: item)
         } else if item.kind == .link {
-            LinkCardBody(item: item, accent: accentColor, searchQuery: searchQuery, metrics: metrics)
+            LinkCardBody(item: item, sourceColor: sourceColor, searchQuery: searchQuery, metrics: metrics)
         } else {
+            let lines = metrics.bodyLines
             HighlightedText(text: item.excerpt, query: searchQuery)
-                .font(.system(size: metrics.bodySize, weight: .medium))
+                .font(Font(lines.font))
+                .lineSpacing(lines.spacing)
                 .foregroundStyle(Theme.Text.t1)
-                .lineLimit(max(2, Int(metrics.contentHeight / (metrics.bodySize * 1.35))))
+                .lineLimit(metrics.bodyLineLimit)
         }
     }
 }
 
-/// The card's one line of metadata: what it is at the left, when at the right. The name truncates first;
-/// the markers and the time keep their width.
+/// The card's one line of metadata: the card's name, or its source app's, at the left; when at the right.
+/// The name truncates first; the markers and the time keep their width.
 private struct ClipCardMetaRow: View {
     let item: Clip
     let pinboard: Pinboard?
@@ -129,7 +130,11 @@ private struct ClipCardMetaRow: View {
         return formatter
     }()
 
+    /// A name the user gave the card: t1, semibold.
     private var nameFont: NSFont { .systemFont(ofSize: metrics.nameSize, weight: .semibold) }
+    /// The source app's name where the card has no name of its own: the same size, in the time's
+    /// weight and t2, so a renamed card stands out in the row.
+    private var sourceNameFont: NSFont { .systemFont(ofSize: metrics.nameSize, weight: .medium) }
     // The time is t2, not t3: on a glass card over a light desktop, t3 drops to 1.5:1.
     private var detailFont: NSFont { .systemFont(ofSize: metrics.detailSize, weight: .medium) }
 
@@ -145,21 +150,26 @@ private struct ClipCardMetaRow: View {
                 .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
             if isRenaming {
                 // Borderless, in-place editor: same font as the name, no separate box. Focus is driven by
-                // the shared PanelFocus authority (set to .rename(id) by startRename), not a local
-                // @FocusState — so it focuses reliably and never cross-talks.
-                TextField("", text: renameText, prompt: Text(item.kind.title))
+                // the shared PanelFocus authority (`PanelView` moves it here once naming starts), not a
+                // local @FocusState — so it focuses reliably and never cross-talks.
+                // The prompt is what an empty name leaves: the source app's name.
+                TextField("", text: renameText, prompt: Text(verbatim: sourceStyle.displayName))
                     .textFieldStyle(.plain)
                     .font(Font(nameFont))
                     .foregroundStyle(Theme.Text.t1)
-                    .focused(renameFocus, equals: .rename(item.id))
+                    .focused(renameFocus, equals: .rename(.clip(item.id)))
                     .onSubmit(onCommit)
                     .onExitCommand(perform: onCancel) // Esc cancels
-            } else {
-                // A custom name (Rename) replaces the kind label; the kind is still conveyed by the
-                // content itself.
+            } else if item.isRenamed {
                 Text(item.name)
                     .font(Font(nameFont))
                     .foregroundStyle(Theme.Text.t1)
+                    .lineLimit(1)
+            } else {
+                // Where the clip came from: the content already says what kind it is.
+                Text(verbatim: sourceStyle.displayName)
+                    .font(Font(sourceNameFont))
+                    .foregroundStyle(Theme.Text.t2)
                     .lineLimit(1)
             }
             Spacer(minLength: 6)

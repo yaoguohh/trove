@@ -44,13 +44,12 @@ final class PanelViewModel: ObservableObject {
     /// A delete sets it; the undo, a new search or filter, and the next show take it back. While it is
     /// offered, ⌘Z undoes the delete even with search text, as the toast says (`PanelKeyboard`).
     @Published private(set) var offersUndo = false
-    /// The card whose title is being renamed inline (nil = not renaming). Drives the rename editor's
-    /// visibility; the actual keyboard focus is the view's single PanelFocus authority.
-    @Published var renamingItemID: Clip.ID?
-    /// The pinboard being named in its chip (nil = none), and the text in the chip's editor. The view
-    /// moves the keyboard focus to the editor when this is set, and back to search when it clears.
-    @Published private(set) var renamingPinboardID: Pinboard.ID?
-    @Published var pinboardNameDraft = ""
+    /// What is being named in place (nil = nothing), and the text in its editor. A card and a pinboard
+    /// are named the same way: `startRenaming` opens the editor, Return or the focus leaving it saves
+    /// (`commitRename`), Esc cancels. The view moves the keyboard focus to the editor a turn after this
+    /// is set, and back to search when it clears.
+    @Published private(set) var renaming: RenameTarget?
+    @Published var nameDraft = ""
     /// The card size for the display the panel is on; the controller sets it each time it places the
     /// panel, before showing it.
     @Published var cardSize: CardMetrics.Size = .medium
@@ -107,8 +106,7 @@ final class PanelViewModel: ObservableObject {
                 refilter()
                 resultIsStale = false
             }
-            renamingItemID = nil
-            renamingPinboardID = nil
+            renaming = nil
             offersUndo = false
             if selectedID != filteredItems.first?.id { jumpsToSelection = true }
             selectFirst()
@@ -149,7 +147,7 @@ final class PanelViewModel: ObservableObject {
 
     /// Whether a card's or a pinboard's name is being edited: its editor owns the keys meanwhile.
     var isRenaming: Bool {
-        renamingItemID != nil || renamingPinboardID != nil
+        renaming != nil
     }
 
     /// A new pinboard, named in place as a rename is: it gets a default name and the next free color,
@@ -164,24 +162,43 @@ final class PanelViewModel: ObservableObject {
         return pinboard
     }
 
-    /// Opens the pinboard's chip for naming, holding its current name.
-    func startRenaming(_ pinboard: Pinboard) {
-        pinboardNameDraft = pinboard.name
-        renamingPinboardID = pinboard.id
+    /// Opens the card's title for editing, holding its name (empty when it has none: the editor then
+    /// shows the source app's name, which an empty name leaves).
+    func startRenaming(_ item: Clip) {
+        startRenaming(.clip(item.id), draft: item.title ?? "")
     }
 
-    /// Return, or the focus leaving the editor: saves the name. A blank one keeps the old name.
-    func commitPinboardRename() {
-        guard let id = renamingPinboardID else { return }
-        renamingPinboardID = nil
-        if let pinboard = store.pinboards.first(where: { $0.id == id }) {
-            store.renamePinboard(pinboard, to: pinboardNameDraft)
+    /// Opens the pinboard's chip for naming, holding its current name.
+    func startRenaming(_ pinboard: Pinboard) {
+        startRenaming(.pinboard(pinboard.id), draft: pinboard.name)
+    }
+
+    private func startRenaming(_ target: RenameTarget, draft: String) {
+        // One editor at a time: one still open is saved first, as leaving it would.
+        if renaming != target { commitRename() }
+        nameDraft = draft
+        renaming = target
+    }
+
+    /// Return, or the focus leaving the editor: saves the name. A card's blank name clears it (the card
+    /// shows its source app again); a pinboard's blank name keeps the old one.
+    func commitRename() {
+        guard let target = renaming else { return }
+        renaming = nil
+        switch target {
+        case .clip(let id):
+            guard let item = store.items.first(where: { $0.id == id }) else { return }
+            let name = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+            store.rename(item, to: name.isEmpty ? nil : name)
+        case .pinboard(let id):
+            guard let pinboard = store.pinboards.first(where: { $0.id == id }) else { return }
+            store.renamePinboard(pinboard, to: nameDraft)
         }
     }
 
     /// Esc: the name stays as it was (a new pinboard keeps its default name).
-    func cancelPinboardRename() {
-        renamingPinboardID = nil
+    func cancelRename() {
+        renaming = nil
     }
 
     /// Back to the full, unfiltered history.

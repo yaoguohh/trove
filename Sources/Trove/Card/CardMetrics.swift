@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 
 /// A card's geometry, in one of three sizes picked by the display the panel shows on (see `Size`).
 /// Each size is designed on its own, the way the macOS sidebar's small, medium and large sizes are: the
@@ -31,7 +31,11 @@ struct CardMetrics {
     let detailSize: CGFloat
     /// A link card's page title, in the semibold weight.
     let titleSize: CGFloat
+    /// The body text, in the regular weight.
     let bodySize: CGFloat
+    /// Between two lines of the body, for a line pitch of about 1.5 times its size: SwiftUI sets 12, 13 and
+    /// 15pt on lines 15, 16 and 19pt tall, so 18, 19 and 23 apart.
+    let bodyLineSpacing: CGFloat
     /// Small print inside the body (a link's URL and host).
     let captionSize: CGFloat
 
@@ -55,22 +59,28 @@ struct CardMetrics {
             width = 200; height = 176
             iconSize = 18; siteIconSize = 24
             nameSize = Scale.callout; detailSize = Scale.subheadline; titleSize = Scale.body
-            bodySize = Scale.callout; captionSize = Scale.subheadline
+            bodySize = Scale.callout; bodyLineSpacing = 3; captionSize = Scale.subheadline
         case .medium:
             width = 224; height = 200
             iconSize = 20; siteIconSize = 26
             nameSize = Scale.body; detailSize = Scale.subheadline; titleSize = Scale.title3
-            bodySize = Scale.body; captionSize = Scale.subheadline
+            bodySize = Scale.body; bodyLineSpacing = 3; captionSize = Scale.subheadline
         case .large:
             width = 272; height = 240
             iconSize = 24; siteIconSize = 32
             nameSize = Scale.title3; detailSize = Scale.callout; titleSize = Scale.title2
-            bodySize = Scale.title3; captionSize = Scale.callout
+            bodySize = Scale.title3; bodyLineSpacing = 4; captionSize = Scale.callout
         }
     }
 
     /// The body's height: the card less the meta row, the space around it and the bottom inset.
     var contentHeight: CGFloat { height - metaSpace * 2 - iconSize - contentInset }
-    /// How far the source app's color glows from the top-left corner before fading out.
-    var glowRadius: CGFloat { width * 0.9 }
+
+    /// The body's lines: its font and spacing, drawn by `ClipCard` as measured here.
+    var bodyLines: TextLines {
+        TextLines(font: .systemFont(ofSize: bodySize), spacing: bodyLineSpacing)
+    }
+
+    /// As many lines of body text as the body holds whole, so the last one shown is never cut.
+    var bodyLineLimit: Int { bodyLines.count(fitting: contentHeight) }
 }

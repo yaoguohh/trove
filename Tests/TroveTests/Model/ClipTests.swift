@@ -73,10 +73,20 @@ struct ClipKindTests {
 struct ClipNameTests {
     @Test func nameIsTheCustomTitleElseTheKind() {
         var item = Clip(text: "some words", sourceApp: "X")
+        #expect(!item.isRenamed)
         #expect(item.name == ClipKind.text.title)
         #expect(item.displayTitle == "some words")
         item.title = "Renamed"
+        #expect(item.isRenamed)
         #expect(item.name == "Renamed")
         #expect(item.displayTitle == "Renamed")
+    }
+
+    /// An empty title is no name: the card shows its source app.
+    @Test func anEmptyTitleIsNotARename() {
+        var item = Clip(text: "some words", sourceApp: "X")
+        item.title = ""
+        #expect(!item.isRenamed)
+        #expect(item.name == ClipKind.text.title)
     }
 }

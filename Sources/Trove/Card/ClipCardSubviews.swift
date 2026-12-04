@@ -28,7 +28,7 @@ struct ImageCardBody: View {
 
 struct LinkCardBody: View {
     let item: Clip
-    let accent: Color
+    let sourceColor: Color
     let searchQuery: String
     let metrics: CardMetrics
 
@@ -56,7 +56,7 @@ struct LinkCardBody: View {
             // line 4pt above the icon's center; centering on the whole title would move the icon with
             // the number of lines.
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                LinkSiteIcon(metadata: metadata, accent: accent, size: metrics.siteIconSize)
+                LinkSiteIcon(metadata: metadata, sourceColor: sourceColor, size: metrics.siteIconSize)
                     .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + heroFont.capHeight / 2 }
                 HighlightedText(text: text.primary, query: searchQuery)
                     .font(Font(heroFont))
@@ -106,7 +106,7 @@ struct LinkCardBody: View {
 
 struct LinkSiteIcon: View {
     let metadata: LinkMetadata?
-    let accent: Color
+    let sourceColor: Color
     let size: CGFloat
 
     var body: some View {
@@ -120,11 +120,11 @@ struct LinkSiteIcon: View {
                     .background(Theme.Surface.faviconPlate, in: RoundedRectangle(cornerRadius: Theme.Radius.icon(size: size), style: .continuous))
             } else {
                 RoundedRectangle(cornerRadius: Theme.Radius.icon(size: size), style: .continuous)
-                    .fill(accent.opacity(Theme.Tint.fill))
+                    .fill(sourceColor.opacity(Theme.Tint.fill))
                     .overlay {
                         Image(systemName: "link")
                             .font(.system(size: size * 0.42, weight: .bold))
-                            .foregroundStyle(accent)
+                            .foregroundStyle(sourceColor)
                     }
             }
         }

@@ -105,17 +105,23 @@ struct Clip: Identifiable, Codable, Equatable, Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// The card's name: the user's custom title, else the kind label ("Text", "Link", …). Shown in the
-    /// card header and read first by VoiceOver.
+    /// Whether the user named the clip (Rename). A renamed card shows its name in the meta row; any other
+    /// card shows its source app's name there (docs/adr/0024-card-names-source-app.md).
+    var isRenamed: Bool {
+        title?.isEmpty == false
+    }
+
+    /// The clip's name as VoiceOver reads it first: the user's custom title, else the kind label ("Text",
+    /// "Link", …), which the card shows through its content.
     var name: String {
-        if let title, !title.isEmpty { return title }
+        if let title, isRenamed { return title }
         return kind.title
     }
 
     /// The best one-line label: the custom title, else the excerpt, else the kind label. Used
     /// where the card itself isn't visible — window titles, the drag placeholder.
     var displayTitle: String {
-        if let title, !title.isEmpty { return title }
+        if let title, isRenamed { return title }
         return excerpt.isEmpty ? kind.title : excerpt
     }
 

@@ -5,8 +5,15 @@ import SwiftUI
 /// (the canonical SwiftUI fix for focus cross-talk between the search field and a rename editor).
 enum PanelFocus: Hashable {
     case search
-    case rename(Clip.ID)
-    case renamePinboard(Pinboard.ID)
+    /// The editor naming `target` in place (`PanelViewModel.renaming`).
+    case rename(RenameTarget)
+}
+
+/// What can be named in place in the panel, one at a time: a card's title, in its meta row, or a
+/// pinboard's name, in its chip.
+enum RenameTarget: Hashable {
+    case clip(Clip.ID)
+    case pinboard(Pinboard.ID)
 }
 
 /// What a keystroke should DO in the panel, decided purely from the key + modifiers + a snapshot of

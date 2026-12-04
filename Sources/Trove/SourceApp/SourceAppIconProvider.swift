@@ -47,11 +47,13 @@ enum SourceAppIconProvider {
         return preparedIcon
     }
 
-    static func accentColor(for item: Clip, fallback: Color) -> Color {
-        accentPalette(for: item, fallback: fallback).first ?? fallback
+    /// The source app's color: the strongest hue of its icon, else `fallback` (its identity hue). Not the
+    /// accent (`Theme.accent`); a link card without a site icon tints its placeholder with it.
+    static func sourceColor(for item: Clip, fallback: Color) -> Color {
+        sourcePalette(for: item, fallback: fallback).first ?? fallback
     }
 
-    private static func accentPalette(for item: Clip, fallback: Color) -> [Color] {
+    private static func sourcePalette(for item: Clip, fallback: Color) -> [Color] {
         let key = cacheKey(for: item)
         if let cached = paletteCache[key] {
             return cached

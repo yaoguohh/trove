@@ -300,6 +300,15 @@ final class AuditCanvas {
         }
     }
 
+    /// The pixel in `box` farthest from `bg`: the color of a text run's strokes where they cover whole
+    /// pixels.
+    func strongest(in box: Box, from bg: RGB) -> RGB {
+        let (xs, ys) = pixelRange(box.rect)
+        var best = bg
+        for y in ys { for x in xs where pixel(x, y).distance(to: bg) > best.distance(to: bg) { best = pixel(x, y) } }
+        return best
+    }
+
     /// How far below the Latin baseline a Han character's face ends, in ems (measured in the system
     /// font's PingFang SC: 1.34pt at 13pt).
     static let hanFaceDrop = 0.103

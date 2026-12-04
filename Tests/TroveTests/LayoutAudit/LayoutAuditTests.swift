@@ -86,6 +86,10 @@ struct LayoutAuditTests {
         if let stored = try? ImageFiles.writeFiles(id: id, png: png, directory: store.files.imageDirectory) {
             store.addPreparedImage(id: id, files: stored, contentHash: Clip.hash(png), sourceApp: "Finder", sourceBundleIdentifier: nil, sourceAppPath: finder, createdAt: Date().addingTimeInterval(-300))
         }
+        // The one renamed card: its name in t1 semibold, where the others show their source app in t2.
+        if let image = store.items.first(where: { $0.id == id }) {
+            store.rename(image, to: AuditReport.hanCopy ? "设计稿" : "Mockup")
+        }
         store.add(text: "https://github.com/jaywcjlove/PermissionFlow", sourceApp: "Finder", sourceAppPath: finder)
         store.add(text: "Hello, world. The quick brown fox jumps over the lazy dog.", sourceApp: "Finder", sourceAppPath: finder)
         store.add(text: "上面发现的问题要找专业标准设计，或者方案？或者是否存在标准组件？", sourceApp: "Finder", sourceAppPath: finder)
@@ -371,8 +375,8 @@ struct LayoutAuditTests {
         report.section("面板 · 工具栏", "面板 \(Int(W))×\(Int(H))，在\(window.screen?.localizedName ?? "未知屏幕")（\(Int(window.screen?.backingScaleFactor ?? 0)) 倍）上。工具栏控件框高 \(Int(bar))，中线 y=\(Int(barMid))。")
         Self.measureToolbar(canvas)
 
-        // Cards. They are panes of the glass, a few levels off it and tinted unevenly by the corner glow, so
-        // they are found as whatever isn't glass: across the row at mid-height, then down each one.
+        // Cards. They are panes of the glass, only a few levels off it, so they are found as whatever isn't
+        // glass: across the row at mid-height, then down each one.
         let glassColor = canvas.color(at: CGPoint(x: 4, y: H / 2))
         // Clear of the panel's own hairline border.
         // A low threshold, so the anti-aliased half pixel at a card's faint edge still counts.
@@ -400,10 +404,13 @@ struct LayoutAuditTests {
         // The selected card's accent hairline runs through its corners; its insides match the others.
         let cardInset = metrics.contentInset
         for (index, card) in cards.enumerated() where index > 0 {
-            let name = ["卡片 1（中文，选中）", "卡片 2（英文）", "卡片 3（链接）", "卡片 4（图片）"][index]
+            let name = ["卡片 1（中文，选中）", "卡片 2（英文）", "卡片 3（链接）", "卡片 4（图片，改过名）"][index]
+            // The renamed card shows its name, the others their source app's ("Finder", Latin in both
+            // languages).
+            let renamed = index == 3
             let space = metrics.metaSpace
-            // The meta row: source icon and name at the left, the time at the right. The corner glow
-            // shades the card unevenly, so each piece is read against the card right beside it.
+            // The meta row: source icon and name at the left, the time at the right, each read against the
+            // card right beside it.
             let rowMid = card.minY + space + metrics.iconSize / 2
             let iconBg = canvas.color(at: CGPoint(x: card.minX + 6, y: rowMid))
             let icon = canvas.ink(in: CGRect(x: card.minX + 4, y: card.minY + space - 3, width: cardInset + metrics.iconSize - 1, height: metrics.iconSize + 6), bg: iconBg, minDiff: 20)
@@ -418,10 +425,17 @@ struct LayoutAuditTests {
             report.check("\(name) 来源图标 顶（行上方间距）", icon.map { $0.minY - card.minY }, space)
             // Small icon sizes come from the icon's own small bitmaps, drawn with less margin.
             report.check("\(name) 来源图标 可见边长", icon?.width, metrics.iconSize, tolerance: 1)
-            report.check("\(name) 名称 字身中线 y（图标中心）", title.map { canvas.textLine($0, bg: rowBg, han: AuditReport.hanCopy).center }, icon?.midY ?? 0, tolerance: AuditReport.glyphCenterTolerance)
+            report.check("\(name) 名称 字身中线 y（图标中心）", title.map { canvas.textLine($0, bg: rowBg, han: renamed && AuditReport.hanCopy).center }, icon?.midY ?? 0, tolerance: AuditReport.glyphCenterTolerance)
+            // The name's color where its strokes cover whole pixels: t1 for a name the user gave, t2 for
+            // the source app's.
+            let nameColor = RGB(NSColor(renamed ? Theme.Text.t1 : Theme.Text.t2))
+            if let title {
+                let ink = canvas.strongest(in: title, from: rowBg)
+                report.check("\(name) 名称颜色 与 \(renamed ? "t1" : "t2") 的色差（\(ink.hex)）", ink.distance(to: nameColor), 0, tolerance: 12)
+            }
             report.check("\(name) 时间 右（内边距）", time.map { card.maxX - $0.maxX }, cardInset, tolerance: AuditReport.glyphTolerance)
             // Name and time on one baseline. In Latin, the name's baseline against the time's leading digit
-            // ("5 min ago"). Han characters have no baseline: the bottoms of their faces, the name's ("图片")
+            // ("5 min ago"). Han characters have no baseline: the bottoms of their faces, the name's ("设计稿")
             // against the time's ("5分钟前"). A face drops below the baseline in proportion to its size, so
             // the larger name's bottom sits that much lower.
             if index == 3, let time, let title {
@@ -479,9 +493,35 @@ struct LayoutAuditTests {
             }
             canvas.crop(CGRect(x: card.minX - 8, y: card.minY - 8, width: card.width + 16, height: card.height + 16), "card\(index + 1)")
         }
+        Self.measureBodyLines(canvas, card: cards[0], metrics: metrics, name: "卡片 1（中文，选中）", han: true)
+        Self.measureBodyLines(canvas, card: cards[1], metrics: metrics, name: "卡片 2（英文）", han: false)
         try canvas.write(to: output)
         try report.write(to: output.appendingPathComponent("report.md"))
         controller.hide()
+    }
+
+    /// A text card's body lines (docs/DESIGN.md "卡片"): `bodyLines.pitch` apart, about 1.5 times the body
+    /// size. A body too long for the card (`full`) shows `bodyLineLimit` whole lines, the last above the
+    /// bottom inset. Latin lines are compared by baseline. Han lines by the tops of their faces: a line's
+    /// punctuation (，？) sits lower than the characters, so the bottoms vary with what a line ends on.
+    private static func measureBodyLines(_ canvas: AuditCanvas, card: Box, metrics: CardMetrics, name: String, han: Bool, full: Bool = false) {
+        let report = Self.report
+        let top = card.minY + metrics.metaSpace * 2 + metrics.iconSize
+        let area = CGRect(x: card.minX + metrics.contentInset - 2, y: top, width: metrics.width - 2 * metrics.contentInset + 4, height: card.maxY - 3 - top)
+        let bg = canvas.color(at: CGPoint(x: card.minX + 6, y: top + 4))
+        let bands = canvas.segments(in: area, axis: .vertical, bg: bg, minDiff: 40, gap: 3)
+        bands.forEach { canvas.mark($0, .systemYellow) }
+        let rows = bands.map { han ? $0.minY : canvas.textLine($0, bg: bg).baseline }
+        if let first = rows.first, let last = rows.last, rows.count > 1 {
+            report.check("\(name) 正文行距（\(rows.count) 行，\(han ? "字面顶边" : "基线")）", (last - first) / Double(rows.count - 1), metrics.bodyLines.pitch, tolerance: han ? 1 : 0.5)
+        } else {
+            report.check("\(name) 正文行距", nil, metrics.bodyLines.pitch)
+        }
+        guard full else { return }
+        report.check("\(name) 正文行数（放得下的整行）", Double(bands.count), Double(metrics.bodyLineLimit), tolerance: 0)
+        let bottom = top + metrics.contentHeight
+        report.atLeast("\(name) 末行墨迹底到正文区底", bands.last.map { bottom - $0.maxY }, 0)
+        report.info("\(name) 末行行框底到正文区底", String(format: "%.1f（%d 行共 %.0f，正文区高 %.0f）", metrics.contentHeight - metrics.bodyLines.height(of: bands.count), bands.count, metrics.bodyLines.height(of: bands.count), metrics.contentHeight))
     }
 
     // MARK: Rows
@@ -1005,6 +1045,20 @@ struct LayoutAuditTests {
             controller.show(on: Self.retinaScreen)
             try await Task.sleep(for: .milliseconds(600))
             let panel = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
+            do {
+                // The long clip is the first card: its body holds as many whole lines as fit.
+                let content = try #require(panel.contentView)
+                Self.hideGlass(in: content)
+                let canvas = AuditCanvas(name: "panel-long", view: content, backdrop: NSColor(Theme.Surface.coal))
+                let metrics = CardMetrics(size: .init(screenHeight: panel.screen?.frame.height ?? 0))
+                let inset = PanelLayout.inset
+                let card = Box(minX: inset, minY: inset * 2 + PanelLayout.toolbarHeight, maxX: inset + metrics.width, maxY: inset * 2 + PanelLayout.toolbarHeight + metrics.height)
+                report.section("面板 · 长文字卡片", "\(metrics.size) 号卡片，正文 \(Int(metrics.bodySize))pt、行间加 \(Int(metrics.bodyLineSpacing))，行距 \(Int(metrics.bodyLines.pitch))，最多 \(metrics.bodyLineLimit) 行。")
+                Self.measureBodyLines(canvas, card: card, metrics: metrics, name: "长文字卡片", han: false, full: true)
+                canvas.crop(CGRect(x: card.minX - 8, y: card.minY - 8, width: card.width + 16, height: card.height + 16), "card1")
+                try canvas.write(to: output)
+                Self.hideGlass(in: content, false)
+            }
             _ = controller.handleKey(.space, [])
             try await Task.sleep(for: .milliseconds(700))
             // On black: the bubble's dark shadow then can't pass for part of the bubble.
@@ -1021,7 +1075,7 @@ struct LayoutAuditTests {
                 let body = CGRect(x: bubble.minX + 10, y: bubble.minY + 3, width: column - bubble.minX - 10, height: bubble.height - peek.tailHeight - 6)
                 let lines = canvas.segments(in: body, axis: .vertical, bg: fill, minDiff: 25, gap: 2)
                 let text = canvas.ink(in: body, bg: fill, minDiff: 25)
-                let hint = canvas.ink(in: CGRect(x: column, y: bubble.minY + 8, width: bubble.maxX - 6 - column, height: peek.contentInset + peek.lineHeight - 4), bg: fill, minDiff: 25)
+                let hint = canvas.ink(in: CGRect(x: column, y: bubble.minY + 8, width: bubble.maxX - 6 - column, height: peek.contentInset + peek.textLines.lineHeight - 4), bg: fill, minDiff: 25)
                 canvas.mark(text)
                 canvas.mark(hint, .systemYellow)
                 report.info("\(name) 气泡", String(format: "%.1f×%.1f，%d 行", bubble.width, bubble.height, lines.count))
@@ -1308,7 +1362,7 @@ struct LayoutAuditTests {
             let inset = PanelLayout.inset
             let probe = CGRect(x: inset + PanelLayout.toolbarHeight + 24, y: inset + 4, width: 80, height: PanelLayout.toolbarHeight - 8)
             let area = CGRect(x: 0, y: 0, width: panel.frame.width, height: 160)
-            // The second card (not selected), in its meta row between the name and the time.
+            // The second card (not selected), in its meta row between the source app's name and the time.
             let metrics = CardMetrics(size: .init(screenHeight: panel.screen?.frame.height ?? 0))
             let second = inset + metrics.width + inset
             let cardTop = inset * 2 + PanelLayout.toolbarHeight
@@ -1316,10 +1370,10 @@ struct LayoutAuditTests {
             let cards = try await photograph(panel, "面板卡片", area: area, probe: cardProbe)
             for (backdrop, card) in cards {
                 report.info("卡片 \(backdrop)色桌面前的底色", card.hex)
-                report.atLeast("卡片 \(backdrop)色桌面 t1 对比度（名称、正文）", t1.contrast(with: card), 4.5)
-                // The glass card's accepted cost (ADR 0019): over a white desktop the time reads at about
-                // 2.8:1. The floor catches it getting fainter still.
-                report.atLeast("卡片 \(backdrop)色桌面 t2 对比度（时间）", t2.contrast(with: card), 2.5)
+                report.atLeast("卡片 \(backdrop)色桌面 t1 对比度（改过的名称、正文）", t1.contrast(with: card), 4.5)
+                // The glass card's accepted cost (ADR 0019, 0024): over a white desktop the source app's
+                // name and the time read at about 3.2:1. The floor catches them getting fainter.
+                report.atLeast("卡片 \(backdrop)色桌面 t2 对比度（来源应用名、时间）", t2.contrast(with: card), 2.5)
                 report.atLeast("卡片 \(backdrop)色桌面 warn 对比度（截断标记）", warn.contrast(with: card), 3)
             }
             for (backdrop, glass) in try await photograph(panel, "面板", area: area, probe: probe) {

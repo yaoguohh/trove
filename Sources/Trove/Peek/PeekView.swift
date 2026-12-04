@@ -65,7 +65,7 @@ struct PeekView: View {
         return Image(systemName: opensInBrowser ? "arrow.up.right" : "arrow.up.left.and.arrow.down.right")
             .font(.system(size: Theme.FontSize.subheadline, weight: .semibold))
             .foregroundStyle(Theme.Text.t3)
-            .frame(width: PeekController.hintWidth, height: PeekController.lineHeight, alignment: .trailing)
+            .frame(width: PeekController.hintWidth, height: PeekController.textLines.lineHeight, alignment: .trailing)
             .allowsHitTesting(false)
     }
 
@@ -81,7 +81,7 @@ struct PeekView: View {
             ImageUnavailableView(symbolHeight: 24, textSize: Theme.FontSize.callout)
         } else {
             Text(item.text.prefix(PeekController.bubbleTextCap))
-                .font(Font(PeekController.textFont))
+                .font(Font(PeekController.textLines.font))
                 .foregroundStyle(Theme.Text.t1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()

@@ -74,9 +74,6 @@ enum Theme {
     /// only the placeholder behind a source app or site that has no icon of its own.
     enum Tint {
         static let fill = 0.16
-        /// The source app's color glowing from a card's top-left corner (Tern's accent glow on its glass),
-        /// at the corner; it fades out across the card.
-        static let sourceGlow = 0.22
     }
 
     /// The one accent, ember, and only for "now": the selection, the one primary action, a search

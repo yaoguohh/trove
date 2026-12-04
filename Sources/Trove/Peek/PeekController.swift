@@ -32,11 +32,10 @@ final class PeekController {
     /// than over it, so a long first line or an image corner never runs under it.
     static let hintWidth: CGFloat = 12
     static let hintGap: CGFloat = 8
-    /// The bubble's text font; `bubbleSize` measures with the same one `PeekView` draws with.
-    static let textFont = NSFont.systemFont(ofSize: Theme.FontSize.body)
-    /// One line of `textFont` as text lays it out (16pt at 13pt, Chinese and emoji lines included): the
-    /// hint centers on the first line, and a capped bubble ends on a whole line.
-    static let lineHeight = NSLayoutManager().defaultLineHeight(for: textFont)
+    /// The bubble's text: `bubbleSize` measures it with the same font `PeekView` draws it with, set solid.
+    /// A line is 16pt at 13pt: the hint centers on the first line, and a capped bubble ends on a whole
+    /// line.
+    static let textLines = TextLines(font: .systemFont(ofSize: Theme.FontSize.body))
 
     init(files: ClipFiles) {
         self.files = files
@@ -174,15 +173,16 @@ final class PeekController {
 
         let cw = min(maxW, 432)
         let raw = item.text.isEmpty ? item.kind.title : String(item.text.prefix(bubbleTextCap))
+        let lines = textLines
         let measured = (raw as NSString).boundingRect(
             with: NSSize(width: cw, height: 6000),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: textFont]
+            attributes: [.font: lines.font]
         ).height
         // As tall as the text: a minimum taller than one line left the single-line bubble with an
         // empty band under the text. Capped by the space above the panel, it ends on a whole line rather
         // than an empty part-line band under the last line that fits.
-        let lines = min(ceil(measured / lineHeight), floor(maxContentH / lineHeight))
-        return wrap(cw, max(1, lines) * lineHeight)
+        let count = min(Int((measured / lines.pitch).rounded(.up)), lines.count(fitting: maxContentH))
+        return wrap(cw, lines.height(of: max(1, count)))
     }
 }

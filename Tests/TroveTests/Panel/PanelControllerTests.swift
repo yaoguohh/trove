@@ -141,7 +141,7 @@ struct PanelControllerTests {
         let field = try #require(window.firstResponder as? NSTextView)
 
         field.insertText("Work", replacementRange: field.selectedRange())
-        #expect(await eventually { model.pinboardNameDraft == "Work" })
+        #expect(await eventually { model.nameDraft == "Work" })
         field.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         #expect(await eventually { model.store.pinboards.last?.name == "Work" && !model.isRenaming })
         // Saved, the focus goes back to search (a turn later). Wait for it before renaming again: the
@@ -156,6 +156,33 @@ struct PanelControllerTests {
         again.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
         #expect(await eventually { !model.isRenaming })
         #expect(model.store.pinboards.last?.name == "Work")
+    }
+
+    // A card is renamed in its meta row the way a pinboard is named in its chip: right after a show, the
+    // editor gets the focus (a turn after it appears) instead of being saved and closed at once; typing
+    // replaces the name, Return saves it, and the focus goes back to search.
+    @Test func aCardIsRenamedInItsMetaRow() async throws {
+        let (controller, directory) = makePanel()
+        defer {
+            controller.hide()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let model = controller.model
+        let card = try #require(model.store.items.first)
+        // A name to find the editor by: the search field's editor reads "" too.
+        model.store.rename(card, to: "Old")
+        controller.show()
+        let window = try #require(hostingView()?.window)
+        model.startRenaming(try #require(model.store.items.first))
+        #expect(await eventually { (window.firstResponder as? NSTextView)?.string == "Old" })
+        #expect(model.renaming == .clip(card.id))
+        let field = try #require(window.firstResponder as? NSTextView)
+        field.insertText("Work", replacementRange: NSRange(location: 0, length: (field.string as NSString).length))
+        #expect(await eventually { model.nameDraft == "Work" })
+        field.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        #expect(await eventually { model.store.items.first?.title == "Work" && !model.isRenaming })
+        #expect(await eventually { (window.firstResponder as? NSTextView)?.string == "" })
+        #expect(model.query.isEmpty)
     }
 
     /// Posts `didActivateApplicationNotification` for another running app, or for this process.

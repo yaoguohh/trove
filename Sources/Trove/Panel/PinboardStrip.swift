@@ -7,7 +7,7 @@ import SwiftUI
 struct PinboardStrip: View {
     @ObservedObject var store: ClipStore
     @ObservedObject var model: PanelViewModel
-    /// The shared single focus authority (see PanelFocus); a chip's name editor is `.renamePinboard(id)`.
+    /// The shared single focus authority (see PanelFocus); a chip's name editor is `.rename(.pinboard(id))`.
     var focus: FocusState<PanelFocus?>.Binding
     /// Gap between chips (the toolbar's spacing, so the strip reads as part of the toolbar row).
     let spacing: CGFloat
@@ -48,17 +48,17 @@ struct PinboardStrip: View {
     @ViewBuilder
     private func chip(_ pinboard: Pinboard, originalIndex: Int) -> some View {
         let isDragging = draggingPinboardID == pinboard.id
-        let isNaming = model.renamingPinboardID == pinboard.id
+        let isNaming = model.renaming == .pinboard(pinboard.id)
         let color = PinboardColor.color(named: pinboard.colorName)
         Group {
             if isNaming {
                 PinboardNameEditor(
                     pinboard: pinboard,
                     color: color,
-                    name: $model.pinboardNameDraft,
+                    name: $model.nameDraft,
                     focus: focus,
-                    commit: { model.commitPinboardRename() },
-                    cancel: { model.cancelPinboardRename() }
+                    commit: { model.commitRename() },
+                    cancel: { model.cancelRename() }
                 )
             } else {
                 TopPinboardButton(
@@ -273,7 +273,7 @@ private struct PinboardNameEditor: View {
                 .font(Font(TopPinboardButton.nameFont))
                 .foregroundStyle(Theme.Text.t1)
                 .frame(width: width)
-                .focused(focus, equals: .renamePinboard(pinboard.id))
+                .focused(focus, equals: .rename(.pinboard(pinboard.id)))
                 .onSubmit(commit)
                 .onExitCommand(perform: cancel) // Esc cancels
         }
