@@ -5,6 +5,8 @@ import CoreGraphics
 enum PanelLayout {
     static let inset: CGFloat = 12
     static let toolbarHeight: CGFloat = 28
+    /// Between the toolbar's controls: the ends, the search field, the pinboard chips, the toast.
+    static let toolbarSpacing: CGFloat = 14
     /// A pinboard chip's room on each side of its dot and name. An unselected chip has no fill, so this
     /// is empty space at its ends.
     static let chipPadding: CGFloat = 10

@@ -163,7 +163,7 @@ enum Theme {
             static let appear = 0.18    // entrances: a window fading in, popIn
             static let move = 0.2       // position / scale / size
             static let reflow = 0.22    // cards entering / leaving a list
-            static let slow = 0.3       // long travel: scroll-to, the empty state
+            static let slow = 0.3       // long travel: scroll-to, the empty history rising in
         }
 
         static var ease: Animation? { ease(Duration.fade) }

@@ -42,9 +42,12 @@ struct PanelInputState: Equatable {
     var hasSelection: Bool
     var peekVisible: Bool
     /// Whether the store has a deleted card to restore. Card-undo fires on ⌘Z only when this is true
-    /// AND `queryIsEmpty` — so while the user is editing search text, ⌘Z passes through to the field's
-    /// native text-undo instead of resurrecting a card.
+    /// AND either `queryIsEmpty` or `offersUndo` — so while the user is editing search text, ⌘Z passes
+    /// through to the field's native text-undo instead of resurrecting a card.
     var canUndoDelete: Bool
+    /// The panel's toast offers to undo the delete just made ("Undo ⌘Z"): then ⌘Z undoes it even with
+    /// search text, as the toast says. The next edit to the search takes the offer back.
+    var offersUndo = false
 }
 
 enum PanelKeyboard {
@@ -72,13 +75,14 @@ enum PanelKeyboard {
         // a non-`.command` mods set, so it never reaches here — it passes through below. The "z"/"Z"
         // pair covers a caps-lock-on keystroke (caps lock isn't tracked in `mods`). Card-undo requires
         // an EMPTY query: while the user is editing search text, ⌘Z must reach the field's native
-        // text-undo, so it only resurrects a card in the browse (empty-search) state.
+        // text-undo, so it only resurrects a card in the browse (empty-search) state — or right after a
+        // delete, while the toast offers "Undo ⌘Z".
         if mods == .command {
             switch key {
             case .leftArrow: return .pageSelection(-1)
             case .rightArrow: return .pageSelection(1)
             case .delete: return .deleteSelectedCard
-            case "z", "Z": return (state.queryIsEmpty && state.canUndoDelete) ? .undoDelete : .passThrough
+            case "z", "Z": return state.canUndoDelete && (state.queryIsEmpty || state.offersUndo) ? .undoDelete : .passThrough
             default: return .passThrough
             }
         }

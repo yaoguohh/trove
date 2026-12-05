@@ -42,7 +42,7 @@ Summon with `⇧⌘V`, then it's all keyboard:
 | `Return` | Paste the selected clip |
 | `Space` | Quick-look peek bubble for the selected card |
 | `⌦` / `⌘⌫` | Delete the selected clip |
-| `⌘Z` | Restore the clip you just deleted (with an empty search) |
+| `⌘Z` | Restore the clip you just deleted (with an empty search, or while the panel offers “Undo”) |
 | `Esc` | One step back at a time: dismiss the peek → clear the search → clear the type → leave the pinboard → close the panel |
 
 Mouse: left-click the menu-bar icon to open or close the panel, right-click it for the menu. Roll the mouse wheel down to move toward older clips, whatever the scroll direction setting; on a trackpad, swipe either way. Hover a card for the **✎ rename** button; right-click a card for **Copy / Preview / Rename / Pin / Move to Pinboard / Delete**, and a pinboard for **Rename / Color / Delete Pinboard**. Drag a card out to drop its content into another app.

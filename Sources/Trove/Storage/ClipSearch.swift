@@ -1,9 +1,25 @@
 import Foundation
 
-/// The panel's scope chips: an optional kind and an optional pinboard (nil = everything).
+/// The panel's scope chips: an optional kind and an optional pinboard (nil = everything). The one place
+/// that says which clips each keeps: the search and the empty panel's reason both ask it.
 struct ClipFilter: Equatable {
     var kind: ClipKind?
     var pinboardID: UUID?
+
+    /// In the selected pinboard, or any clip when none is selected.
+    func keepsPinboard(of clip: Clip) -> Bool {
+        pinboardID.map { clip.pinboardID == $0 } ?? true
+    }
+
+    /// Of the chosen type, or any clip when no type is chosen.
+    func keepsKind(of clip: Clip) -> Bool {
+        kind.map { clip.kind == $0 } ?? true
+    }
+
+    /// Both: what the panel shows before the search text narrows it.
+    func keeps(_ clip: Clip) -> Bool {
+        keepsPinboard(of: clip) && keepsKind(of: clip)
+    }
 }
 
 /// Pure filtering of an already-sorted history for the panel's search box and scope chips. Lives
@@ -21,13 +37,7 @@ enum ClipSearch {
     /// maintains that invariant on every mutation, so nothing is re-sorted here.
     static func filter(_ items: [Clip], query: String, filter: ClipFilter) -> [Clip] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        var candidates = items
-        if let kind = filter.kind {
-            candidates = candidates.filter { $0.kind == kind }
-        }
-        if let pinboardID = filter.pinboardID {
-            candidates = candidates.filter { $0.pinboardID == pinboardID }
-        }
+        let candidates = items.filter(filter.keeps)
         guard !trimmed.isEmpty else { return candidates }
         return candidates.filter {
             // `prefix(_:)` is O(scanCap); scanning only the bounded prefix keeps each keystroke cheap

@@ -71,6 +71,17 @@ struct InspectorJSONTests {
         }
     }
 
+    // A code clip is shown monospaced; JSON, though it is a code clip too, keeps its formatted view.
+    @Test func codeClipsAreShownAsCode() {
+        #expect(InspectorRenderer.detect("func greet() {\n    print(1)\n}", kind: .code) == .code)
+        #expect(InspectorRenderer.detect("func greet() {}", kind: .text) == .plain)
+        if case .json = InspectorRenderer.detect("{\"a\": 1}", kind: .code) {
+            // expected
+        } else {
+            Issue.record("valid JSON should detect as .json even for a code clip")
+        }
+    }
+
     @Test func rejectsInvalidJSON() {
         #expect(InspectorRenderer.prettyJSON("not json {") == nil)
     }

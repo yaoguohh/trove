@@ -54,9 +54,11 @@ final class InspectorController: NSObject, NSWindowDelegate {
 
     func show(_ item: Clip, near screen: NSScreen?) {
         let image: NSImage? = item.kind == .image ? ImageCache.image(for: item, in: files) : nil
+        // Detection runs on the bounded inline `text` (cheap), once here rather than in a view body.
+        let content = item.kind == .image ? nil : InspectorRenderer.detect(item.text, kind: item.kind)
         let visible = NSScreen.preferring(screen)?.visibleFrame
             ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let size = Self.contentSize(for: item, image: image, in: visible)
+        let size = Self.contentSize(image: image, content: content, in: visible)
 
         let window = InspectorWindow(
             contentRect: NSRect(origin: .zero, size: size),
@@ -81,7 +83,7 @@ final class InspectorController: NSObject, NSWindowDelegate {
         // sidecar read happens once off the SwiftUI body (which can re-evaluate many times). Only the
         // plain-text branch needs it; image/link/json branches ignore it.
         let plainBody = item.kind == .image ? nil : Self.boundedBody(for: item, in: files)
-        let hosting = NSHostingController(rootView: InspectorView(item: item, image: image, plainBody: plainBody))
+        let hosting = NSHostingController(rootView: InspectorView(item: item, image: image, content: content, plainBody: plainBody))
         // Drop `.intrinsicContentSize` so a `maxWidth/Height: .infinity` root fills the window
         // instead of collapsing to its intrinsic size (the frame-less-Form blank-window pitfall).
         hosting.sizingOptions = [.minSize]
@@ -118,8 +120,9 @@ final class InspectorController: NSObject, NSWindowDelegate {
 
     /// Image: aspect-preserving fit to a fraction of the screen, never upscaled past 1:1 (a tiny
     /// favicon shouldn't blow up to fullscreen), with a small floor so it's never a sliver.
-    /// Text: a comfortable reading column with a sensible default height; content scrolls.
-    private static func contentSize(for item: Clip, image: NSImage?, in visible: NSRect) -> NSSize {
+    /// Prose: its column and the insets beside it. Code and JSON: wider, for long lines. Text gets a
+    /// sensible default height; content scrolls.
+    static func contentSize(image: NSImage?, content: InspectorContent?, in visible: NSRect) -> NSSize {
         if let image, image.size.width > 0, image.size.height > 0 {
             let fitted = ImageFit.size(
                 of: image.size,
@@ -128,8 +131,14 @@ final class InspectorController: NSObject, NSWindowDelegate {
             )
             return NSSize(width: fitted.width.rounded(), height: fitted.height.rounded())
         }
-        let width = min(max(560, visible.width * 0.42), 760)
         let height = min(max(360, visible.height * 0.55), visible.height * 0.85)
+        let width: CGFloat
+        switch content {
+        case .json, .code:
+            width = min(max(560, visible.width * 0.42), 760)
+        case .url, .plain, nil:
+            width = (InspectorTextStyle.prose.column ?? 0) + 2 * InspectorLayout.inset
+        }
         return NSSize(width: width.rounded(), height: height.rounded())
     }
 

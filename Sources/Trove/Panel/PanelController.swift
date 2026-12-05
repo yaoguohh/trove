@@ -353,7 +353,8 @@ final class PanelController {
                 inPinboard: model.filter.pinboardID != nil,
                 hasSelection: model.selectedItem != nil,
                 peekVisible: peek.isVisible,
-                canUndoDelete: store.canUndoDelete
+                canUndoDelete: store.canUndoDelete,
+                offersUndo: model.offersUndo
             )
         ) {
         case .passThrough:

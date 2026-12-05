@@ -34,8 +34,6 @@
 "%lld clips kept" = "已存 %lld 条";
 
 /* Panel */
-"Nothing here yet" = "还没有内容";
-"Copy something and it will appear here." = "复制点什么，它就会出现在这里。";
 "Clipboard history" = "剪贴板历史";
 "Search in “%@”" = "在「%@」中搜索";
 "New Pinboard" = "新建收藏板";
@@ -56,11 +54,30 @@
 "Open Full Preview" = "打开完整预览";
 "Keep on Top" = "置顶显示";
 "Delete" = "删除";
+"Deleted" = "已删除";
+"Undo" = "撤销";
 "Delete Pinboard" = "删除收藏板";
 "Delete Pinboard “%@”?" = "删除收藏板「%@」？";
 "1 clip in it stays in your history, still pinned." = "其中 1 条内容会留在历史里，仍然置顶。";
 "%lld clips in it stay in your history, still pinned." = "其中 %lld 条内容会留在历史里，仍然置顶。";
 "Image unavailable" = "图片不可用";
+
+/* Empty panel, by why it is empty */
+"Nothing copied yet" = "还没有剪贴记录";
+/* 两句各占一行：按宽度自然折行时，句子会在词中间断开。 */
+"Text, links and images you copy show up here. Press %@ in any app to open it." = "复制的文字、链接和图片会出现在这里。\n在任何应用里按 %@ 都能打开。";
+"“%@” is empty" = "「%@」还是空的";
+"Right-click a card and choose %@ › %@." = "在卡片上右键，选「%@」›「%@」。";
+"Show All" = "显示全部";
+"No text" = "这里没有文本";
+"No links" = "这里没有链接";
+"No code" = "这里没有代码";
+"No email addresses" = "这里没有邮箱地址";
+"No images" = "这里没有图片";
+"Showing only the %@ type." = "当前只显示「%@」类型。";
+"Show All Types" = "显示全部类型";
+"No matches" = "没有找到匹配的内容";
+"Try a different word." = "换个关键词试试。";
 
 /* Large content */
 "Preview shortened for performance; copy or paste delivers the full content." = "预览只显示前一部分，复制和粘贴的仍是完整内容。";

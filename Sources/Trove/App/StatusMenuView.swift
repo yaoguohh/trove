@@ -64,10 +64,6 @@ struct StatusMenuView: View {
         /// The update pill's arrow to its label.
         static let pillIconGap: CGFloat = 4
         static let footerHeight: CGFloat = 36
-        /// A footer button's hover pane reaches this far past its text on each side; the text stays on
-        /// the content edges.
-        static let footerButtonPadding: CGFloat = 6
-        static let footerButtonHeight: CGFloat = 24
     }
 
     var body: some View {
@@ -252,19 +248,20 @@ struct StatusMenuView: View {
                 Button(action: onCheckUpdates) {
                     Text(verbatim: "v\(version) · ") + Text("Check for Updates", bundle: .module)
                 }
-                .buttonStyle(FooterButtonStyle())
+                .buttonStyle(.text)
             } else {
                 // A development build can't check for updates: only the version.
                 Text(verbatim: "v\(version)")
-                    .modifier(FooterText(hovering: false))
+                    .modifier(TextButtonText(hovering: false))
             }
             Spacer(minLength: Layout.iconGap)
             Button(action: onQuit) {
                 Text("Quit", bundle: .module)
             }
-            .buttonStyle(FooterButtonStyle())
+            .buttonStyle(.text)
         }
-        .padding(.horizontal, Layout.inset - Layout.footerButtonPadding)
+        // A text button's hover pane reaches past its text; the text stays on the content edges.
+        .padding(.horizontal, Layout.inset - TextButtonStyle.padding)
         .frame(height: Layout.footerHeight)
         .overlay(alignment: .top) {
             // Full width: it sets the footer apart from the groups.
@@ -373,44 +370,6 @@ private struct MenuRow<Content: View>: View {
         .buttonStyle(.pressable)
         .onHover { hovering = $0 }
         .animation(Theme.Motion.ease, value: hovering)
-    }
-}
-
-/// A footer button: gray text with no pane. Under the pointer an `l1` pane appears and the text steps
-/// up to `t1` (docs/DESIGN.md "悬停").
-private struct FooterButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        FooterButtonFace(configuration: configuration)
-    }
-}
-
-private struct FooterButtonFace: View {
-    let configuration: ButtonStyleConfiguration
-    @State private var hovering = false
-
-    var body: some View {
-        configuration.label
-            .modifier(FooterText(hovering: hovering))
-            .background(hovering ? Theme.Line.l1 : Color.clear,
-                        in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
-            .contentShape(Rectangle())
-            .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
-            .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
-            .onHover { hovering = $0 }
-            .animation(Theme.Motion.ease, value: hovering)
-    }
-}
-
-/// The footer's type, and the room for a hover pane around it.
-private struct FooterText: ViewModifier {
-    let hovering: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .font(.system(size: Theme.FontSize.callout).monospacedDigit())
-            .foregroundStyle(hovering ? Theme.Text.t1 : Theme.Text.t2)
-            .padding(.horizontal, StatusMenuView.Layout.footerButtonPadding)
-            .frame(height: StatusMenuView.Layout.footerButtonHeight)
     }
 }
 

@@ -28,8 +28,6 @@ struct PanelView: View {
     // search field and a card's rename editor can never cross-talk (atomic mutual exclusion).
     @FocusState private var focus: PanelFocus?
 
-    private static let toolbarSpacing: CGFloat = 14
-
     private var filteredItems: [Clip] { model.filteredItems }
 
     var body: some View {
@@ -104,15 +102,15 @@ struct PanelView: View {
         }
     }
 
+    /// Three columns: the search field and the pinboards in the middle, between two ends that share
+    /// what is left equally, so the middle stays centered in the panel. The left end is an empty slot as
+    /// wide as ⋯; the right end holds ⋯, and the toast left of it while there is one.
     private var pasteToolbar: some View {
-        HStack(alignment: .center, spacing: Self.toolbarSpacing) {
-            // An empty slot as wide as the ⋯ button, so the search field and the pinboards stay centered
-            // in the panel.
+        HStack(alignment: .center, spacing: PanelLayout.toolbarSpacing) {
             Color.clear
                 .frame(width: PanelLayout.toolbarHeight, height: PanelLayout.toolbarHeight)
                 .accessibilityHidden(true)
-
-            Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             HistorySearchField(
                 query: $model.query,
@@ -127,15 +125,40 @@ struct PanelView: View {
             // Not even an empty strip without pinboards: it would still take a spacing and push the
             // search field off center.
             if !store.pinboards.isEmpty {
-                PinboardStrip(store: store, model: model, focus: $focus, spacing: Self.toolbarSpacing, itemHeight: PanelLayout.toolbarHeight)
+                PinboardStrip(store: store, model: model, focus: $focus, spacing: PanelLayout.toolbarSpacing, itemHeight: PanelLayout.toolbarHeight)
             }
 
-            Spacer(minLength: 0)
-
-            moreActionsMenu
+            // Without room for the toast (a narrow panel, many pinboards), only ⋯: the toast never
+            // pushes the middle off center or covers a pinboard.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: PanelLayout.toolbarSpacing) {
+                    if model.offersUndo {
+                        undoToast
+                            .transition(.asymmetric(
+                                insertion: .opacity.combined(with: .scale(scale: Theme.Motion.scale)),
+                                removal: .opacity
+                            ))
+                    }
+                    moreActionsMenu
+                }
+                moreActionsMenu
+            }
+            .animation(Theme.Motion.out(Theme.Motion.Duration.appear), value: model.offersUndo)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, PanelLayout.inset)
         .padding(.top, PanelLayout.inset)
+    }
+
+    /// After a delete: "Deleted · Undo ⌘Z". Clicking it is ⌘Z.
+    private var undoToast: some View {
+        Toast(
+            message: Text("Deleted", bundle: .module),
+            action: Toast.Action(title: Text("Undo", bundle: .module), keys: "⌘Z") {
+                model.undoDelete()
+                model.requestSearchFocus()
+            }
+        )
     }
 
     private var moreActionsMenu: some View {
@@ -168,8 +191,16 @@ struct PanelView: View {
 
     private var timeline: some View {
         Group {
-            if filteredItems.isEmpty {
-                emptyState
+            if let reason = model.emptyReason {
+                PanelEmptyState(
+                    reason: reason,
+                    pinboardName: selectedPinboard?.name ?? "",
+                    clearSearch: { model.query = "" },
+                    showAll: { model.resetFilters() },
+                    showAllTypes: { model.filter.kind = nil }
+                )
+                // A new reason is a new view, so its entrance plays again.
+                .id(reason)
             } else {
                 let metrics = CardMetrics(size: model.cardSize)
                 ScrollViewReader { proxy in
@@ -306,26 +337,6 @@ struct PanelView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 12) {
-            // Sized by its frame, which is then the symbol's visible outline: at a font size the frame
-            // adds the font's line space above the symbol, and the group sat 2.3pt low.
-            Image(systemName: "doc.on.clipboard")
-                .resizable()
-                .scaledToFit()
-                .frame(height: 54)
-                .foregroundStyle(Theme.Text.t3)
-            Text("Nothing here yet", bundle: .module)
-                .font(.system(size: Theme.FontSize.body, weight: .bold))
-                .foregroundStyle(Theme.Text.t1)
-            Text("Copy something and it will appear here.", bundle: .module)
-                .font(.system(size: Theme.FontSize.body))
-                .foregroundStyle(Theme.Text.t2)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .popIn(duration: Theme.Motion.Duration.slow, fade: true, nudge: 6)
     }
 
     @ViewBuilder

@@ -34,8 +34,6 @@
 "%lld clips kept" = "%lld clips kept";
 
 /* Panel */
-"Nothing here yet" = "Nothing here yet";
-"Copy something and it will appear here." = "Copy something and it will appear here.";
 "Clipboard history" = "Clipboard history";
 "Search in “%@”" = "Search in “%@”";
 "New Pinboard" = "New Pinboard";
@@ -56,11 +54,30 @@
 "Open Full Preview" = "Open Full Preview";
 "Keep on Top" = "Keep on Top";
 "Delete" = "Delete";
+"Deleted" = "Deleted";
+"Undo" = "Undo";
 "Delete Pinboard" = "Delete Pinboard";
 "Delete Pinboard “%@”?" = "Delete Pinboard “%@”?";
 "1 clip in it stays in your history, still pinned." = "1 clip in it stays in your history, still pinned.";
 "%lld clips in it stay in your history, still pinned." = "%lld clips in it stay in your history, still pinned.";
 "Image unavailable" = "Image unavailable";
+
+/* Empty panel, by why it is empty */
+"Nothing copied yet" = "Nothing copied yet";
+/* Two sentences, one line each. */
+"Text, links and images you copy show up here. Press %@ in any app to open it." = "Text, links and images you copy show up here.\nPress %@ in any app to open it.";
+"“%@” is empty" = "“%@” is empty";
+"Right-click a card and choose %@ › %@." = "Right-click a card and choose %@ › %@.";
+"Show All" = "Show All";
+"No text" = "No text";
+"No links" = "No links";
+"No code" = "No code";
+"No email addresses" = "No email addresses";
+"No images" = "No images";
+"Showing only the %@ type." = "Showing only the %@ type.";
+"Show All Types" = "Show All Types";
+"No matches" = "No matches";
+"Try a different word." = "Try a different word.";
 
 /* Large content */
 "Preview shortened for performance; copy or paste delivers the full content." = "Preview shortened for performance; copy or paste delivers the full content.";

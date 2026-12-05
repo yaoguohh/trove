@@ -118,6 +118,30 @@ struct LayoutAuditTests {
         }
     }
 
+    /// Right after a card is deleted: the toast left of ⋯, and the middle of the toolbar where it was.
+    @Test func panelUndo() async throws {
+        guard let output = try Self.prepare() else { return }
+        let root = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = Self.sampleStore(root: root)
+        let controller = Self.panelController(store: store)
+        controller.show(on: Self.retinaScreen)
+        try await Task.sleep(for: .milliseconds(600))
+        // As ⌦ does it: the selected card.
+        let selected = try #require(controller.model.selectedItem)
+        controller.model.delete(selected)
+        try await Task.sleep(for: .milliseconds(600))
+        let window = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
+        let content = try #require(window.contentView)
+        Self.hideGlass(in: content)
+        let canvas = AuditCanvas(name: "panel-undo", view: content, backdrop: NSColor(Theme.Surface.coal))
+        Self.report.section("面板 · 删除后的撤销提示", "删掉选中的卡片，⋯ 左边出现轻提示。")
+        Self.measureToolbar(canvas, toast: true)
+        try canvas.write(to: output)
+        try Self.report.write(to: output.appendingPathComponent("report.md"))
+        controller.hide()
+    }
+
     /// A type chosen and a pinboard selected: the type token in the search field, the placeholder that
     /// names the pinboard, the selected chip, and the row still centered.
     @Test func panelFilters() async throws {
@@ -158,8 +182,9 @@ struct LayoutAuditTests {
     /// The toolbar row: the search field (with the type token when a type is chosen) and the pinboard
     /// chips, centered between an empty slot at the left as wide as ⋯ at the right. `hasToken`: a type
     /// is chosen. `selectedChip`: the chip with a fill, whose ends are then visible; `naming`: that chip
-    /// is the name editor, its name selected (the selection's fill hides where the letters are).
-    private static func measureToolbar(_ canvas: AuditCanvas, hasToken: Bool = false, selectedChip: Int? = nil, naming: Bool = false) {
+    /// is the name editor, its name selected (the selection's fill hides where the letters are). `toast`:
+    /// the toast is up, left of ⋯.
+    private static func measureToolbar(_ canvas: AuditCanvas, hasToken: Bool = false, selectedChip: Int? = nil, naming: Bool = false, toast: Bool = false) {
         let report = Self.report
         let W = canvas.size.width
         let inset = PanelLayout.inset
@@ -169,7 +194,9 @@ struct LayoutAuditTests {
         toolbar.forEach { canvas.mark($0) }
         let search = toolbar.first
         let more = toolbar.count > 1 ? toolbar.last : nil
-        let chips = toolbar.count > 2 ? Array(toolbar[1..<(toolbar.count - 1)]) : []
+        let ends = toast ? 2 : 1
+        let toastBox = toast && toolbar.count > 2 ? toolbar[toolbar.count - 2] : nil
+        let chips = toolbar.count > ends + 1 ? Array(toolbar[1..<(toolbar.count - ends)]) : []
         canvas.mark(CGRect(x: inset, y: inset, width: bar, height: bar), .systemTeal)
         canvas.mark(CGRect(x: W - inset - bar, y: inset, width: bar, height: bar), .systemTeal)
         let slotInk = canvas.ink(in: CGRect(x: inset - 2, y: inset - 2, width: bar + 4, height: bar + 4), minDiff: 10)
@@ -246,8 +273,46 @@ struct LayoutAuditTests {
             report.check("收藏板 \(i + 1) 圆点 中心 y", parts[0].midY, barMid)
             report.check("收藏板 \(i + 1) 文字 字身中线 y", canvas.textLine(parts[1], bg: bg, han: AuditReport.hanCopy).center, barMid)
         }
+        if toast {
+            Self.measureToast(canvas, toastBox, after: chips.last ?? search)
+        }
         canvas.crop(CGRect(x: 0, y: 0, width: 120, height: 120), "left")
         canvas.crop(CGRect(x: W - 120, y: 0, width: 120, height: 80), "right")
+    }
+
+    /// The toast left of ⋯ (docs/DESIGN.md "轻提示"): a capsule as tall as the toolbar, one spacing left of
+    /// ⋯'s square, its text a button's padding inside it and centered on the bar; clear of the pinboards.
+    private static func measureToast(_ canvas: AuditCanvas, _ box: Box?, after middle: Box?) {
+        let report = Self.report
+        let W = canvas.size.width
+        let inset = PanelLayout.inset
+        let bar = PanelLayout.toolbarHeight
+        let barMid = inset + bar / 2
+        guard let box else {
+            report.check("轻提示", nil, 0)
+            return
+        }
+        let outside = canvas.background(of: CGRect(x: box.minX - 6, y: inset, width: 4, height: bar))
+        // Along the bar's middle near the left end, and down a column past the rounded end.
+        let capsule = Self.shape(canvas, row: CGPoint(x: box.minX + 4, y: barMid), column: CGPoint(x: box.minX + bar / 2 + 2, y: barMid), outside: outside)
+        canvas.mark(capsule, .systemTeal)
+        report.check("轻提示 顶", capsule.minY, inset)
+        report.check("轻提示 底", capsule.maxY, inset + bar)
+        report.check("轻提示 右缘（⋯ 的方框左边一个间距）", capsule.maxX, W - inset - bar - PanelLayout.toolbarSpacing)
+        let fill = canvas.color(at: CGPoint(x: capsule.minX + 6, y: barMid))
+        // Inside the rounded ends, so the capsule's own hairline isn't read as text.
+        if let text = canvas.ink(in: CGRect(x: capsule.minX + 5, y: capsule.minY + 3, width: capsule.width - 10, height: capsule.height - 6), bg: fill, minDiff: 20) {
+            canvas.mark(text, .systemYellow)
+            report.line("轻提示 文字左右边距（按钮内边距）", [("左", text.minX - capsule.minX), ("右", capsule.maxX - text.maxX)],
+                        at: ControlButtonStyle.padding, tolerance: AuditReport.glyphTolerance)
+            report.check("轻提示 文字 字身中线 y（工具栏中线）", canvas.textLine(text, bg: fill, han: AuditReport.hanCopy).center, barMid, tolerance: AuditReport.glyphCenterTolerance)
+        } else {
+            report.check("轻提示 文字", nil, 0)
+        }
+        if let middle {
+            report.atLeast("轻提示 左缘到左边收藏板（不挤、不压）", capsule.minX - middle.maxX, PanelLayout.toolbarSpacing)
+        }
+        canvas.crop(CGRect(x: capsule.minX - 24, y: 0, width: W - capsule.minX + 24, height: bar + 2 * inset), "toast")
     }
 
     /// The type token in the search field, right of the magnifier: its capsule, its name and its ×.
@@ -844,6 +909,45 @@ struct LayoutAuditTests {
 
     // MARK: Empty panel and peek
 
+    /// An empty panel (docs/DESIGN.md "空状态"): its symbol, title, detail and button each centered on the
+    /// panel's middle, and the group centered below the toolbar by what is visible of it, from the
+    /// symbol's top to the last line's baseline (a descender or the button's hover room doesn't count).
+    /// `lastLineSize`: the last line's type size. Chinese has no baseline to see: its characters' faces
+    /// end `hanFaceDrop` of that size below it, which is taken back off, as the card's time is measured.
+    private static func measureEmptyState(_ canvas: AuditCanvas, _ title: String, _ note: String, lastLineSize: CGFloat) {
+        let report = Self.report
+        let W = canvas.size.width
+        let H = canvas.size.height
+        let timelineTop = PanelLayout.inset + PanelLayout.toolbarHeight
+        report.section(title, note)
+        let area = CGRect(x: 4, y: timelineTop + 2, width: W - 8, height: H - timelineTop - 6)
+        guard let group = canvas.ink(in: area, minDiff: 20) else {
+            report.check("空状态", nil, 0)
+            return
+        }
+        canvas.mark(group)
+        let bg = canvas.background(of: CGRect(x: group.minX - 12, y: group.minY, width: 8, height: group.height))
+        let lines = canvas.segments(in: group.rect.insetBy(dx: -1, dy: -1), axis: .vertical, bg: bg, minDiff: 20, gap: 2)
+        lines.forEach { canvas.mark($0, .systemYellow) }
+        // Each line is centered as text is: by its ink, within half the difference of its end glyphs' bearings.
+        report.line("每行 中心 x（面板中线；从上到下）",
+                    lines.enumerated().map { ("\($0.offset + 1)", $0.element.midX) }, at: W / 2, tolerance: AuditReport.glyphCenterTolerance)
+        if let symbol = lines.first {
+            // Sized by a 32pt frame; how much of it a symbol inks is its own drawing (the top on the frame,
+            // the bottom up to about 1pt short).
+            report.info("图标 可见高", String(format: "%.1f（框 %.0f）", symbol.height, PanelEmptyState.symbolHeight))
+        }
+        if let last = lines.last {
+            let face = canvas.textLine(last, bg: bg, han: AuditReport.hanCopy).baseline
+            let bottom = AuditReport.hanCopy ? face - AuditCanvas.hanFaceDrop * lastLineSize : face
+            canvas.mark(CGRect(x: last.minX, y: bottom, width: last.width, height: 0.5), .systemGreen)
+            report.check("整体 中心 y（图标顶到末行基线；工具栏以下区域的中线）", (group.minY + bottom) / 2, (timelineTop + H) / 2, tolerance: AuditReport.glyphCenterTolerance)
+        }
+        let gaps = zip(lines, lines.dropFirst()).map { String(format: "%.1f", $1.minY - $0.maxY) }.joined(separator: "，")
+        report.info("相邻行的可见间隔（从上到下）", gaps)
+        canvas.crop(CGRect(x: W / 2 - 220, y: 0, width: 440, height: H), "center")
+    }
+
     @Test func emptyPanelAndPeek() async throws {
         guard let output = try Self.prepare() else { return }
         let report = Self.report
@@ -858,19 +962,38 @@ struct LayoutAuditTests {
             let content = try #require(window.contentView)
             Self.hideGlass(in: content)
             let canvas = AuditCanvas(name: "panel-empty", view: content, backdrop: NSColor(Theme.Surface.coal))
-            let area = CGRect(x: 4, y: PanelLayout.inset + PanelLayout.toolbarHeight + 2, width: canvas.size.width - 8, height: canvas.size.height - PanelLayout.inset - PanelLayout.toolbarHeight - 6)
-            let group = canvas.ink(in: area, minDiff: 20)
-            canvas.mark(group)
-            report.section("面板 · 空状态", "没有历史，也没有收藏板：搜索框独自居中。")
+            Self.measureEmptyState(canvas, "面板 · 空状态 · 历史为空", "没有历史，也没有收藏板：搜索框独自居中。图标慢速上浮。", lastLineSize: Theme.FontSize.body)
             Self.measureToolbar(canvas)
-            let timelineTop = PanelLayout.inset + PanelLayout.toolbarHeight
-            // As wide as its text, so centered as text is: by the ink, within half the difference of the
-            // two end glyphs' bearings.
-            report.check("图标与文字整体 中心 x", group?.midX, canvas.size.width / 2, tolerance: AuditReport.glyphCenterTolerance)
-            report.check("图标与文字整体 中心 y（工具栏以下区域的中线）", group?.midY, (timelineTop + canvas.size.height) / 2)
-            report.info("整体", String(format: "y %.1f–%.1f", group?.minY ?? 0, group?.maxY ?? 0))
-            canvas.crop(CGRect(x: canvas.size.width / 2 - 200, y: 0, width: 400, height: canvas.size.height), "center")
             try canvas.write(to: output)
+            controller.hide()
+        }
+        do {
+            // The other reasons, on a history: each set the way the toolbar would set it.
+            let root = makeTempDirectory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let store = Self.sampleStore(root: root)
+            let board = try #require(store.pinboards.first)
+            let controller = Self.panelController(store: store)
+            controller.show(on: Self.retinaScreen)
+            try await Task.sleep(for: .milliseconds(600))
+            let window = try #require(NSApp.windows.first { $0.isVisible && $0 is PanelWindow })
+            let content = try #require(window.contentView)
+            Self.hideGlass(in: content)
+            let states: [(name: String, title: String, note: String, filter: ClipFilter, query: String)] = [
+                ("panel-empty-search", "面板 · 空状态 · 搜索无结果", "搜「invoice」，没有匹配的卡片。", ClipFilter(), "invoice"),
+                ("panel-empty-pinboard", "面板 · 空状态 · 收藏板为空", "选中收藏板「\(board.name)」，里面没有卡片。", ClipFilter(pinboardID: board.id), ""),
+                ("panel-empty-type", "面板 · 空状态 · 类型无结果", "类型选「\(ClipKind.code.title)」，历史里没有。", ClipFilter(kind: .code), "")
+            ]
+            for state in states {
+                controller.model.filter = state.filter
+                controller.model.query = state.query
+                // Past the fade-in.
+                try await Task.sleep(for: .milliseconds(500))
+                let canvas = AuditCanvas(name: state.name, view: content, backdrop: NSColor(Theme.Surface.coal))
+                // The button's line, last.
+                Self.measureEmptyState(canvas, state.title, state.note, lastLineSize: Theme.FontSize.callout)
+                try canvas.write(to: output)
+            }
             controller.hide()
         }
         do {
@@ -934,6 +1057,161 @@ struct LayoutAuditTests {
             try report.write(to: output.appendingPathComponent("report.md"))
             controller.hide()
         }
+    }
+
+    // MARK: Inspector
+
+    /// The inspector's layouts (docs/DESIGN.md "检查器"): prose with the notice of a shortened preview, at
+    /// its default width and in a wider window, where its column centers; JSON; and code.
+    @Test func inspector() async throws {
+        guard let output = try Self.prepare() else { return }
+        let screen = try #require(Self.retinaScreen)
+        let root = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ClipStore(files: ClipFiles(root: root))
+        // Two paragraphs a blank line apart, each a few lines long in the column.
+        let prose = """
+        剪贴板里常常放着一段要反复粘贴的文字：一封邮件的开头、一段说明、一份会议记录。检查窗口用来完整地读它，所以排版按阅读来定：行高是字号的一点六倍，一行最多三十八个字，窗口拉宽时这一栏居中。
+
+        The inspector is where a long clip is read in full, so it is set for reading: each line is one and six tenths as tall as the type, at most thirty-eight ems long, and centered when the window is wider than that, so the eye finds the next line.
+        """
+        // No blank lines, so each line is one run of ink. The last two have as many letters, of the
+        // narrowest and the widest: monospaced, they are as long.
+        let code = """
+        struct Greeting: View {
+            let name: String
+            var body: some View {
+                Text("Hello, " + name)
+            }
+        }
+        // iiiiiiiiiiiiiiii
+        // mmmmmmmmmmmmmmmm
+        """
+        let json = #"{"name":"Trove","version":"1.3.0","settings":{"maxItems":500,"linkPreviews":false},"tags":["clipboard","history"]}"#
+        for text in [prose, code, json] { store.add(text: text, sourceApp: "Finder") }
+        let report = Self.report
+        let bg = RGB(NSColor(Theme.Surface.coal))
+        let cases: [(name: String, title: String, text: String, width: CGFloat?)] = [
+            ("inspector-text", "检查器 · 长文（默认宽度）", prose, nil),
+            ("inspector-text-wide", "检查器 · 长文（窗口拉宽到 800）", prose, 800),
+            ("inspector-json", "检查器 · JSON", json, nil),
+            ("inspector-code", "检查器 · 代码", code, nil)
+        ]
+        for entry in cases {
+            let item = try #require(store.items.first { $0.text == entry.text })
+            let content = InspectorRenderer.detect(item.text, kind: item.kind)
+            var size = InspectorController.contentSize(image: nil, content: content, in: screen.visibleFrame)
+            if let width = entry.width { size.width = width }
+            // The text as a preview cut short, so the notice shows above it.
+            let hosting = NSHostingController(rootView: InspectorView(item: item, image: nil, content: content, plainBody: (item.text, true)))
+            hosting.sizingOptions = [.minSize]
+            // The content without the title bar, in a window that doesn't take the focus.
+            let window = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            window.contentViewController = hosting
+            window.setContentSize(size)
+            window.level = .floating
+            window.hidesOnDeactivate = false
+            window.setFrameOrigin(NSPoint(x: screen.visibleFrame.minX + 60, y: screen.visibleFrame.maxY - size.height - 60))
+            window.orderFront(nil)
+            try await Task.sleep(for: .milliseconds(700))
+            let canvas = AuditCanvas(name: entry.name, view: try #require(window.contentView), backdrop: NSColor(Theme.Surface.coal))
+            report.section(entry.title, String(format: "窗口宽 %.0f。", canvas.size.width))
+            switch content {
+            case .json: Self.measureInspectorJSON(canvas, bg: bg)
+            case .code: Self.measureInspectorText(canvas, bg: bg, style: .code, notice: true, paragraphs: ["代码"])
+            default: Self.measureInspectorText(canvas, bg: bg, style: .prose, notice: true, paragraphs: ["中文段", "英文段"])
+            }
+            try canvas.write(to: output)
+            window.orderOut(nil)
+        }
+        try report.write(to: output.appendingPathComponent("report.md"))
+    }
+
+    /// Text in the inspector: the notice and every line start on the column's left edge; prose stays
+    /// inside its column; each paragraph's lines are `style.lineHeight` apart (first to last line's
+    /// baseline, or a Chinese line's face bottom, over the number of lines between). Paragraphs are a
+    /// blank line apart, and the notice sits apart from the text.
+    private static func measureInspectorText(_ canvas: AuditCanvas, bg: RGB, style: InspectorTextStyle, notice: Bool, paragraphs names: [String]) {
+        let report = Self.report
+        let W = canvas.size.width
+        let start = InspectorLayout.columnStart(width: W, column: style.column)
+        let lines = canvas.segments(in: CGRect(x: 2, y: 2, width: W - 4, height: canvas.size.height - 4), axis: .vertical, bg: bg, minDiff: 20, gap: 2)
+        lines.forEach { canvas.mark($0, .systemYellow) }
+        // Runs of lines: a gap wider than a line's leading starts a new one.
+        var groups: [[Box]] = []
+        for line in lines {
+            if let last = groups.last?.last, line.minY - last.maxY < style.lineHeight * 0.6 {
+                groups[groups.count - 1].append(line)
+            } else {
+                groups.append([line])
+            }
+        }
+        let noticeLine = notice ? groups.first?.first : nil
+        let text = Array(groups.dropFirst(notice ? 1 : 0))
+        canvas.mark(CGRect(x: start, y: 0, width: 0.5, height: canvas.size.height), .systemTeal)
+        var edges: [(String, Double?)] = []
+        if notice { edges.append(("提示", noticeLine?.minX)) }
+        for (g, group) in text.enumerated() {
+            // Code indents its lines; only its first starts on the edge.
+            for (i, line) in group.enumerated() where style.column != nil || i == 0 {
+                edges.append(("\(names.indices.contains(g) ? names[g] : "第 \(g + 1) 段")\(i + 1)", line.minX))
+            }
+        }
+        report.line(String(format: "左边（提示行和%@；栏起点 %.1f）", style.column != nil ? "正文各行" : "首行", start), edges, at: start, tolerance: AuditReport.glyphTolerance)
+        if let column = style.column {
+            let right = text.flatMap { $0 }.map(\.maxX).max() ?? 0
+            canvas.mark(CGRect(x: start + column, y: 0, width: 0.5, height: canvas.size.height), .systemTeal)
+            report.atLeast(String(format: "正文右缘到栏的右边（栏宽 %.0f，不超出）", column), start + column - right, 0)
+        }
+        for (g, group) in text.enumerated() {
+            let name = names.indices.contains(g) ? names[g] : "第 \(g + 1) 段"
+            guard let first = group.first, let last = group.last, group.count >= 2 else {
+                report.check("\(name) 行距", nil, style.lineHeight)
+                continue
+            }
+            // Chinese ends at its characters' faces, Latin at the baseline.
+            let han = { (box: Box) in canvas.textLine(box, bg: bg, han: name == "中文段").baseline }
+            report.check("\(name) 行距（\(group.count) 行）", (han(last) - han(first)) / Double(group.count - 1), style.lineHeight)
+        }
+        if let noticeLine, let firstText = text.first?.first {
+            report.info("提示行到正文首行的可见间隔", String(format: "%.1f", firstText.minY - noticeLine.maxY))
+        }
+        if style.column == nil, let pair = text.last?.suffix(2), pair.count == 2 {
+            // The last two lines of the code sample: as many letters, narrow and wide.
+            report.check("等宽：两行同样多的 i 和 m 一样宽", pair.last!.width - pair.first!.width, 0, tolerance: 1)
+        }
+        canvas.crop(CGRect(x: 0, y: 0, width: min(W, 360), height: 160), "top-left")
+    }
+
+    /// JSON in the inspector: the Formatted / Raw Text switch on the left edge with its padding, an `l2`
+    /// hairline under it, then the text as code.
+    private static func measureInspectorJSON(_ canvas: AuditCanvas, bg: RGB) {
+        let report = Self.report
+        let W = canvas.size.width
+        let layout = InspectorLayout.self
+        // The switch's pane: its faint fill and hairline, above the line under the row. Every pixel off the
+        // ground counts (`relative: 0`), or the bright labels on it would set the threshold above the pane.
+        guard let pane = canvas.ink(in: CGRect(x: 2, y: 2, width: W - 4, height: 2 * layout.switchPadding + 26 - 3), bg: bg, minDiff: 8, relative: 0, flatEdges: true) else {
+            report.check("切换", nil, layout.inset)
+            return
+        }
+        canvas.mark(pane, .systemTeal)
+        report.check("切换 左边", pane.minX, layout.inset)
+        report.check("切换 顶", pane.minY, layout.switchPadding)
+        let rule = pane.maxY + layout.switchPadding
+        report.info("切换 高", String(format: "%.1f", pane.height))
+        // The hairline: one point of `l2` over the ground, right under the row.
+        let expected = bg.overlaid(with: NSColor(Theme.Line.l2))
+        report.check("切换下的发丝线颜色（coal 上的 l2，色差）", canvas.color(at: CGPoint(x: W / 2, y: rule + 0.5)).distance(to: expected), 0, tolerance: 3)
+        let lines = canvas.segments(in: CGRect(x: 2, y: rule + 2, width: W - 4, height: canvas.size.height - rule - 4), axis: .vertical, bg: bg, minDiff: 20, gap: 2)
+        lines.forEach { canvas.mark($0, .systemYellow) }
+        report.info("JSON 首行可见左边（「{」自带留白）", String(format: "%.1f（起点 %.0f）", lines.first?.minX ?? 0, layout.inset))
+        if lines.count >= 2, let first = lines.first, let last = lines.last {
+            // Braces both: the first and last lines.
+            let pitch = (canvas.textLine(last, bg: bg).baseline - canvas.textLine(first, bg: bg).baseline) / Double(lines.count - 1)
+            report.check("JSON 行距（\(lines.count) 行）", pitch, InspectorTextStyle.code.lineHeight)
+        }
+        canvas.crop(CGRect(x: 0, y: 0, width: min(W, 360), height: 160), "top-left")
     }
 
     // MARK: Glass

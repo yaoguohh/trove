@@ -37,3 +37,40 @@ struct ClipSearchScopeTests {
         #expect(links.map(\.text) == ["https://example.com/report"])
     }
 }
+
+/// Which clips a filter keeps, the one rule the search and the empty panel's reason share.
+@MainActor
+struct ClipFilterTests {
+    @Test func eachLayerKeepsItsOwnClips() throws {
+        let (store, _) = makeTempStore()
+        store.add(text: "plain words", sourceApp: "X")
+        store.add(text: "https://example.com", sourceApp: "X")
+        let board = makePinboards(1, in: store)[0]
+        let link = try #require(store.items.first { $0.kind == .link })
+        store.move(link, to: board)
+        let text = try #require(store.items.first { $0.kind == .text })
+        let moved = try #require(store.items.first { $0.id == link.id })
+
+        // Nothing set keeps everything.
+        #expect(ClipFilter().keeps(text) && ClipFilter().keeps(moved))
+        // The pinboard alone, the type alone, and both.
+        let inBoard = ClipFilter(pinboardID: board.id)
+        #expect(inBoard.keepsPinboard(of: moved) && !inBoard.keepsPinboard(of: text))
+        #expect(inBoard.keepsKind(of: text))
+        let links = ClipFilter(kind: .link)
+        #expect(links.keepsKind(of: moved) && !links.keepsKind(of: text))
+        #expect(links.keepsPinboard(of: text))
+        let both = ClipFilter(kind: .text, pinboardID: board.id)
+        #expect(!both.keeps(moved) && !both.keeps(text))
+    }
+
+    // The search shows exactly what the filter keeps, before the text narrows it.
+    @Test func theSearchWithoutTextIsTheFilter() {
+        let (store, _) = makeTempStore()
+        store.add(text: "plain words", sourceApp: "X")
+        store.add(text: "https://example.com", sourceApp: "X")
+        store.add(text: "func f() {}", sourceApp: "X")
+        let filter = ClipFilter(kind: .code)
+        #expect(ClipSearch.filter(store.items, query: "", filter: filter).map(\.id) == store.items.filter(filter.keeps).map(\.id))
+    }
+}

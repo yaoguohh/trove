@@ -114,6 +114,59 @@ struct PanelViewModelActionTests {
     }
 }
 
+/// A delete offers its undo in the toolbar's toast until the undo, a new search or filter, or the next
+/// show; moving around the cards keeps it.
+@MainActor
+struct PanelViewModelUndoOfferTests {
+    @Test func aDeleteOffersTheUndoAndTheUndoTakesItBack() {
+        let model = makeModel(itemCount: 3)
+        #expect(!model.offersUndo)
+        let deleted = model.filteredItems[1]
+        model.delete(deleted)
+        #expect(model.offersUndo)
+        model.moveSelection(by: 1)
+        #expect(model.offersUndo)
+
+        model.undoDelete()
+        #expect(!model.offersUndo)
+        #expect(model.selectedID == deleted.id)
+    }
+
+    @Test func aNewSearchOrFilterTakesTheOfferBack() {
+        let model = makeModel(itemCount: 3)
+        model.delete(model.filteredItems[0])
+        model.query = "item"
+        #expect(!model.offersUndo)
+
+        model.delete(model.filteredItems[0])
+        #expect(model.offersUndo)
+        model.filter.kind = .text
+        #expect(!model.offersUndo)
+    }
+
+    @Test func theNextShowTakesTheOfferBack() {
+        let model = makeModel(itemCount: 2)
+        model.delete(model.filteredItems[0])
+        model.didHide()
+        model.prepareForShow()
+        #expect(!model.offersUndo)
+    }
+
+    // Deleting from a search result keeps the search; the undo then brings the card back into it.
+    @Test func undoInsideASearchRestoresIntoIt() {
+        let model = makeModel(itemCount: 3)
+        model.query = "item-1"
+        let deleted = model.filteredItems[0]
+        model.delete(deleted)
+        #expect(model.filteredItems.isEmpty)
+        #expect(model.offersUndo)
+
+        model.undoDelete()
+        #expect(model.query == "item-1")
+        #expect(model.filteredItems.map(\.id) == [deleted.id])
+    }
+}
+
 @MainActor
 struct PanelViewModelPresentationTests {
     // While the panel is hidden a copy only marks the result stale; the next show brings it in and
@@ -210,5 +263,105 @@ struct PanelViewModelNewPinboardTests {
         _ = try #require(model.createPinboard())
         model.prepareForShow()
         #expect(model.renamingPinboardID == nil)
+    }
+}
+
+/// Why the panel is empty: the outermost layer (history, then pinboard, then type, then search text)
+/// that leaves nothing on its own.
+@MainActor
+struct PanelEmptyReasonTests {
+    /// Two texts and a link, and an empty pinboard plus one holding the link.
+    private func makeModel() -> (PanelViewModel, empty: Pinboard, links: Pinboard) {
+        let (store, _) = makeTempStore()
+        store.add(text: "alpha", sourceApp: "Test")
+        store.add(text: "beta", sourceApp: "Test")
+        store.add(text: "https://example.com", sourceApp: "Test")
+        let boards = makePinboards(2, in: store)
+        store.move(store.items.first { $0.kind == .link }!, to: boards[1])
+        return (PanelViewModel(store: store), boards[0], boards[1])
+    }
+
+    @Test func cardsToShowHaveNoReason() {
+        let (model, _, links) = makeModel()
+        #expect(model.emptyReason == nil)
+        model.query = "alp"
+        #expect(model.emptyReason == nil)
+        model.filter = ClipFilter(kind: .link, pinboardID: links.id)
+        model.query = "example"
+        #expect(model.emptyReason == nil)
+    }
+
+    // Nothing copied: that is the reason whatever else is set.
+    @Test func anEmptyHistoryOutranksEverything() {
+        let (store, _) = makeTempStore()
+        let board = makePinboards(1, in: store)[0]
+        let model = PanelViewModel(store: store)
+        #expect(model.emptyReason == .noHistory)
+        model.filter = ClipFilter(kind: .image, pinboardID: board.id)
+        model.query = "anything"
+        #expect(model.emptyReason == .noHistory)
+    }
+
+    @Test func aSearchWithNoMatch() {
+        let (model, _, _) = makeModel()
+        model.query = "zzz"
+        #expect(model.emptyReason == .noMatches)
+    }
+
+    @Test func anEmptyPinboard() {
+        let (model, empty, _) = makeModel()
+        model.filter.pinboardID = empty.id
+        #expect(model.emptyReason == .emptyPinboard(empty.id))
+    }
+
+    // Searching or choosing a type inside an empty pinboard: the pinboard is what's empty.
+    @Test func anEmptyPinboardOutranksTheTypeAndTheSearch() {
+        let (model, empty, _) = makeModel()
+        model.filter = ClipFilter(kind: .link, pinboardID: empty.id)
+        model.query = "zzz"
+        #expect(model.emptyReason == .emptyPinboard(empty.id))
+    }
+
+    @Test func aTypeWithNoCards() {
+        let (model, _, _) = makeModel()
+        model.filter.kind = .image
+        #expect(model.emptyReason == .noKind(.image))
+    }
+
+    // The type is looked for in the pinboard: links exist, just not on a board holding only texts.
+    @Test func aTypeWithNoCardsInThePinboard() {
+        let (model, _, links) = makeModel()
+        model.filter = ClipFilter(kind: .text, pinboardID: links.id)
+        #expect(model.emptyReason == .noKind(.text))
+    }
+
+    @Test func aTypeWithNoCardsOutranksTheSearch() {
+        let (model, _, _) = makeModel()
+        model.filter.kind = .code
+        model.query = "zzz"
+        #expect(model.emptyReason == .noKind(.code))
+    }
+
+    // Cards of the type are in the pinboard, and the search text matches none of them.
+    @Test func aSearchWithNoMatchInsideATypeAndAPinboard() {
+        let (model, _, links) = makeModel()
+        model.filter = ClipFilter(kind: .link, pinboardID: links.id)
+        model.query = "alpha"
+        #expect(model.emptyReason == .noMatches)
+    }
+
+    // The reason follows the history: a card arriving, or moving into the pinboard, ends it.
+    @Test func theReasonFollowsTheHistory() {
+        let (store, _) = makeTempStore()
+        let model = PanelViewModel(store: store)
+        #expect(model.emptyReason == .noHistory)
+        store.add(text: "first", sourceApp: "Test")
+        #expect(model.emptyReason == nil)
+
+        let board = makePinboards(1, in: store)[0]
+        model.filter.pinboardID = board.id
+        #expect(model.emptyReason == .emptyPinboard(board.id))
+        store.move(store.items[0], to: board)
+        #expect(model.emptyReason == nil)
     }
 }

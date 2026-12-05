@@ -66,6 +66,28 @@ extension View {
     func popIn(duration: Double = Theme.Motion.Duration.appear, fade: Bool = false, nudge: CGFloat = -3) -> some View {
         modifier(PopInModifier(trigger: 0, duration: duration, fade: fade, nudge: nudge))
     }
+
+    /// Opacity only, on the `ease` curve, when the view appears: for content that arrives without moving.
+    func fadeIn(duration: Double = Theme.Motion.Duration.appear) -> some View {
+        modifier(FadeInModifier(duration: duration))
+    }
+}
+
+/// See `fadeIn(duration:)`.
+private struct FadeInModifier: ViewModifier {
+    let duration: Double
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                // As `PopInModifier`: animate on the next turn, or the change collapses to a no-op.
+                DispatchQueue.main.async {
+                    withAnimation(Theme.Motion.ease(duration)) { shown = true }
+                }
+            }
+    }
 }
 
 /// Tern's working-state shimmer: a soft band of brighter text sweeping left→right every `period`
@@ -143,15 +165,10 @@ private struct ControlButtonFace: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        let outline = ControlButtonOutline(shape: shape)
         configuration.label
             .font(.system(size: Theme.FontSize.callout, weight: .semibold))
             .foregroundStyle(!isEnabled ? Theme.Text.t3 : isPrimary ? Theme.Control.primaryLabel : Theme.Control.label)
-            .padding(.horizontal, ControlButtonStyle.padding)
-            .frame(height: ControlButtonStyle.height)
-            .background(hovering && isEnabled ? Theme.Control.hoverFill : Theme.Control.fill, in: outline)
-            .overlay { outline.strokeBorder(Theme.Control.hairline, lineWidth: 1) }
-            .contentShape(outline)
+            .controlPane(shape, lifted: hovering && isEnabled)
             .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
             .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
             .onHover { hovering = $0 }
@@ -185,6 +202,69 @@ extension ButtonStyle where Self == ControlButtonStyle {
     static func control(isPrimary: Bool = false, shape: ControlButtonShape = .roundedRectangle) -> ControlButtonStyle {
         ControlButtonStyle(isPrimary: isPrimary, shape: shape)
     }
+}
+
+extension View {
+    /// A `ControlButtonStyle` pane around the content: its padding and height, the `Control.fill` pane
+    /// (`hoverFill` when `lifted`) and the hairline. For things that sit on the same pane as a button,
+    /// such as a toast.
+    func controlPane(_ shape: ControlButtonShape, lifted: Bool) -> some View {
+        let outline = ControlButtonOutline(shape: shape)
+        return padding(.horizontal, ControlButtonStyle.padding)
+            .frame(height: ControlButtonStyle.height)
+            .background(lifted ? Theme.Control.hoverFill : Theme.Control.fill, in: outline)
+            .overlay { outline.strokeBorder(Theme.Control.hairline, lineWidth: 1) }
+            .contentShape(outline)
+    }
+}
+
+/// A text button with no pane: gray `callout` text that steps up to `t1` on an `l1` pane under the
+/// pointer (docs/DESIGN.md "悬停"), pressed to `Motion.scale`. The status menu's footer and the empty
+/// panel's way back.
+struct TextButtonStyle: ButtonStyle {
+    /// The hover pane reaches this far past the text on each side: lay out the text, not the pane, on a
+    /// content edge.
+    static let padding: CGFloat = 6
+    static let height: CGFloat = 24
+
+    func makeBody(configuration: Configuration) -> some View {
+        TextButtonFace(configuration: configuration)
+    }
+}
+
+private struct TextButtonFace: View {
+    let configuration: ButtonStyleConfiguration
+    @State private var hovering = false
+
+    var body: some View {
+        configuration.label
+            .modifier(TextButtonText(hovering: hovering))
+            .background(hovering ? Theme.Line.l1 : Color.clear,
+                        in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
+            .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
+            .onHover { hovering = $0 }
+            .animation(Theme.Motion.ease, value: hovering)
+    }
+}
+
+/// A text button's type and the room for its hover pane; also for the same text where it can't be
+/// clicked (the status menu's version number in a development build).
+struct TextButtonText: ViewModifier {
+    let hovering: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: Theme.FontSize.callout).monospacedDigit())
+            .foregroundStyle(hovering ? Theme.Text.t1 : Theme.Text.t2)
+            .padding(.horizontal, TextButtonStyle.padding)
+            .frame(height: TextButtonStyle.height)
+    }
+}
+
+extension ButtonStyle where Self == TextButtonStyle {
+    static var text: TextButtonStyle { TextButtonStyle() }
 }
 
 extension NSTextView {

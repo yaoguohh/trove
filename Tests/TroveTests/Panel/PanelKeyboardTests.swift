@@ -12,7 +12,8 @@ private func decide(
     pinboard: Bool = false,
     hasSelection: Bool = true,
     peek: Bool = false,
-    canUndo: Bool = false
+    canUndo: Bool = false,
+    offersUndo: Bool = false
 ) -> PanelKeyIntent {
     PanelKeyboard.intent(
         key: key,
@@ -23,7 +24,8 @@ private func decide(
             inPinboard: pinboard,
             hasSelection: hasSelection,
             peekVisible: peek,
-            canUndoDelete: canUndo
+            canUndoDelete: canUndo,
+            offersUndo: offersUndo
         )
     )
 }
@@ -120,6 +122,11 @@ struct PanelKeyboardUndoTests {
         // Non-empty query ⇒ the user is editing search text; ⌘Z must reach the field's native text
         // undo, never resurrect a card — even when a deleted card is available.
         #expect(decide("z", [.command], queryEmpty: false, canUndo: true) == .passThrough)
+    }
+    @Test func commandZUndoesDuringASearchWhileTheToastOffersIt() {
+        // Right after a delete the toast says "Undo ⌘Z": it holds with search text too.
+        #expect(decide("z", [.command], queryEmpty: false, canUndo: true, offersUndo: true) == .undoDelete)
+        #expect(decide("z", [.command], queryEmpty: false, canUndo: false, offersUndo: true) == .passThrough)
     }
     @Test func commandZPassesThroughWhenNothingToUndo() {
         // No card-deletes to undo → ⌘Z falls through to the search field's own text undo.

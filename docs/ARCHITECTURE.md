@@ -36,13 +36,13 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | `Capture/` | 监听系统剪贴板，决定收不收、收成什么 | `ClipboardMonitor`、`PasteboardIngest`、`ImageIngest` |
 | `Paste/` | 把 Clip 写回剪贴板并送进粘贴目标 | `ClipPasteboard`、`PasteExecutor`、`PasteTargetSnapshot` |
 | `Hotkey/` | 全局快捷键的注册与录制 | `HotKeyManager`、`ShortcutRecorder` |
-| `Panel/` | 面板窗口、键盘路由、滚动方向、搜索与筛选、收藏板条 | `PanelController`、`PanelView`、`PanelViewModel`、`PanelKeyboard`、`PanelKeyEvent`、`PanelScrollAxis`、`PanelWheelScroller`、`PinboardStrip`、`PanelLayout` |
+| `Panel/` | 面板窗口、键盘路由、滚动方向、搜索与筛选、收藏板条、空状态 | `PanelController`、`PanelView`、`PanelViewModel`、`PanelKeyboard`、`PanelKeyEvent`、`PanelScrollAxis`、`PanelWheelScroller`、`PinboardStrip`、`PanelEmptyState`、`PanelLayout` |
 | `Card/` | 卡片及其内容、拖拽 | `ClipCard`、`CardMetrics`、`CardDragSurface` |
 | `Peek/` | 空格弹出的气泡 | `PeekController`、`PeekView` |
 | `Inspector/` | 独立的检查窗口及其内容判定 | `InspectorController`、`InspectorRenderer`、`InspectorViews`、`EditingShortcuts` |
 | `Links/` | 链接卡片的标题与图标 | `LinkMetadataProvider`、`LinkAddressGuard`、`HTMLHead`、`LinkCardText` |
 | `SourceApp/` | 来源应用的图标与配色 | `SourceAppIconProvider`、`SourceAppStyle` |
-| `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`PinboardColor`、`ImageUnavailableView`、`AppIconImage` |
+| `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`Toast`、`PinboardColor`、`ImageUnavailableView`、`AppIconImage` |
 | `Welcome/` | 欢迎窗口与权限引导 | `WelcomeController`、`WelcomeView`、`PermissionStatus`、`PermissionGuide` |
 | `App/` | 组合根、状态菜单、自动更新 | `AppDelegate`、`StatusMenuController`、`StatusMenuView`、`UpdaterController`、`UpdateReminder` |
 
@@ -73,7 +73,7 @@ Welcome ──────────▶ Design
 | 历史（全部 Clip 与收藏板） | `ClipStore` | 唯一来源；维护显示顺序；所有增删改都经过它。全新安装时建一个「收藏」（`seedDefaultPinboard`），建没建过记在 `AppSettings`，不写进 history.json |
 | 删除撤销栈 | `ClipStore` | 仅在内存，最多 25 条，不落盘 |
 | 文件位置、全文读取 | `ClipFiles`（由 `ClipStore` 持有并注入） | 视图经 `@Environment(\.clipFiles)` 拿到，AppKit 控制器经构造参数拿到 |
-| 搜索词、筛选（类型、收藏板）、选中、重命名中的卡片和收藏板 | `PanelViewModel` | 筛选结果每次变化只算一次并缓存；面板隐藏期间不跟随历史，唤出时重算 |
+| 搜索词、筛选（类型、收藏板）、选中、重命名中的卡片和收藏板、删除后的撤销提示 | `PanelViewModel` | 筛选结果和为什么为空（`emptyReason`）每次变化只算一次并缓存；面板隐藏期间不跟随历史，唤出时重算 |
 | 面板是否显示、Peek、Inspector 窗口 | `PanelController` | 面板上的窗口级动作（粘贴、复制、预览）也由它执行；面板内容隐藏时保留，不重建（ADR 0015） |
 | 粘贴目标 | `ClipPasteboard` | 唤出面板前记下，用一次即清 |
 | 用户设置 | `AppSettings.shared` | 视图直接绑定；`AppDelegate` 订阅快捷键与后台运行的变化 |

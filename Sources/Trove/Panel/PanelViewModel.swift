@@ -7,12 +7,13 @@ import SwiftUI
 /// what lets the app-level NSEvent monitor read/mutate selection without focus-timing hacks.
 @MainActor
 final class PanelViewModel: ObservableObject {
-    /// A new query or filter always re-selects the top result, so Return pastes what is shown first.
+    /// A new query or filter always re-selects the top result, so Return pastes what is shown first, and
+    /// takes back the offer to undo a delete: the person has moved on.
     @Published var query = "" {
-        didSet { if query != oldValue { refilter(); selectFirst() } }
+        didSet { if query != oldValue { offersUndo = false; refilter(); selectFirst() } }
     }
     @Published var filter = ClipFilter() {
-        didSet { if filter != oldValue { refilter(); selectFirst() } }
+        didSet { if filter != oldValue { offersUndo = false; refilter(); selectFirst() } }
     }
     @Published var selectedID: Clip.ID? {
         didSet {
@@ -25,6 +26,8 @@ final class PanelViewModel: ObservableObject {
     /// 20k characters per item, so a computed property here cost ~50ms × reads per keystroke at a
     /// full history.
     @Published private(set) var filteredItems: [Clip] = []
+    /// Why `filteredItems` is empty, worked out with it; nil while there are cards to show.
+    @Published private(set) var emptyReason: PanelEmptyReason?
     /// Called (on the main actor) whenever the selection changes from any source — keyboard, hover,
     /// or programmatic. The controller uses it to close the peek bubble, which never follows a change.
     var onSelectionChange: (() -> Void)?
@@ -37,6 +40,10 @@ final class PanelViewModel: ObservableObject {
     /// the query). Deleting a card can make SwiftUI drop focus; re-claiming it keeps printable input
     /// editing the query. Navigation/action keys are independently handled by the window monitor.
     @Published private(set) var refocusToken = 0
+    /// Whether the panel offers to undo the last delete, in the toolbar's toast ("Deleted · Undo ⌘Z").
+    /// A delete sets it; the undo, a new search or filter, and the next show take it back. While it is
+    /// offered, ⌘Z undoes the delete even with search text, as the toast says (`PanelKeyboard`).
+    @Published private(set) var offersUndo = false
     /// The card whose title is being renamed inline (nil = not renaming). Drives the rename editor's
     /// visibility; the actual keyboard focus is the view's single PanelFocus authority.
     @Published var renamingItemID: Clip.ID?
@@ -59,7 +66,7 @@ final class PanelViewModel: ObservableObject {
 
     init(store: ClipStore) {
         self.store = store
-        filteredItems = ClipSearch.filter(store.items, query: "", filter: ClipFilter())
+        refilter()
         // `$items` emits the NEW array (willSet semantics), so filter the published value rather than
         // `store.items`, which still holds the old one at that moment.
         itemsSubscription = store.$items.sink { [weak self] items in
@@ -73,7 +80,9 @@ final class PanelViewModel: ObservableObject {
     }
 
     private func refilter(items: [Clip]? = nil) {
-        filteredItems = ClipSearch.filter(items ?? store.items, query: query, filter: filter)
+        let items = items ?? store.items
+        filteredItems = ClipSearch.filter(items, query: query, filter: filter)
+        emptyReason = filteredItems.isEmpty ? PanelEmptyReason(items: items, filter: filter) : nil
     }
 
     /// The card a paste/Return acts on: the explicit selection, else the top result.
@@ -100,6 +109,7 @@ final class PanelViewModel: ObservableObject {
             }
             renamingItemID = nil
             renamingPinboardID = nil
+            offersUndo = false
             if selectedID != filteredItems.first?.id { jumpsToSelection = true }
             selectFirst()
             shownAt = Date()
@@ -180,24 +190,61 @@ final class PanelViewModel: ObservableObject {
         filter = ClipFilter()
     }
 
-    /// Delete a card and select the neighbor now at the same position, so repeated deletes keep the
-    /// user's place. Deleting can make SwiftUI drop the search field's focus, so it is re-claimed.
+    /// Delete a card, select the neighbor now at the same position so repeated deletes keep the user's
+    /// place, and offer the undo. Deleting can make SwiftUI drop the search field's focus, so it is
+    /// re-claimed.
     func delete(_ item: Clip) {
         let index = filteredItems.firstIndex { $0.id == item.id } ?? 0
         store.delete(item)
         let remaining = filteredItems
         selectedID = remaining.isEmpty ? nil : remaining[min(index, remaining.count - 1)].id
+        offersUndo = true
         requestSearchFocus()
     }
 
-    /// Restore the most recently deleted card (⌘Z) and select it so the recovery is visible. If the
-    /// active filter hides the restored card, fall back to the full history — otherwise the selection
-    /// would point off-screen and the next paste would act on a different card.
+    /// Restore the most recently deleted card (⌘Z, or the toast) and select it so the recovery is
+    /// visible; the toast goes. If the active filter hides the restored card, fall back to the full
+    /// history — otherwise the selection would point off-screen and the next paste would act on a
+    /// different card.
     func undoDelete() {
+        offersUndo = false
         guard let restored = store.undoDelete() else { return }
         if !filteredItems.contains(where: { $0.id == restored.id }) {
             resetFilters()
         }
         selectedID = restored.id
+    }
+}
+
+/// Why the panel shows no cards. The panel narrows the history in layers, from the outside in: the
+/// pinboard, then the type, then the search text. The reason is the outermost layer that leaves nothing
+/// on its own, since clearing any layer inside it would still show nothing (docs/DESIGN.md "空状态").
+enum PanelEmptyReason: Hashable {
+    /// Nothing copied yet, or everything cleared.
+    case noHistory
+    /// The selected pinboard holds no cards.
+    case emptyPinboard(Pinboard.ID)
+    /// No card of the chosen type, in the selected pinboard if there is one.
+    case noKind(ClipKind)
+    /// There are cards, and none of them matches the search text.
+    case noMatches
+
+    /// Why `filter` and a search leave nothing of `items`, the whole history.
+    init(items: [Clip], filter: ClipFilter) {
+        guard !items.isEmpty else {
+            self = .noHistory
+            return
+        }
+        // The filter's own rules (`ClipFilter`), one layer at a time.
+        let scope = items.filter(filter.keepsPinboard)
+        if let pinboardID = filter.pinboardID, scope.isEmpty {
+            self = .emptyPinboard(pinboardID)
+            return
+        }
+        if let kind = filter.kind, !scope.contains(where: filter.keepsKind) {
+            self = .noKind(kind)
+            return
+        }
+        self = .noMatches
     }
 }

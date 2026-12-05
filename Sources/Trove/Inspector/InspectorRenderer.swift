@@ -6,6 +6,7 @@ import Foundation
 enum InspectorContent: Equatable {
     case url(String)       // a single bare URL (the trimmed string)
     case json(String)      // the pretty-printed JSON
+    case code              // a code clip: bounded plain text, monospaced
     case plain             // everything else — render as bounded plain text
 }
 
@@ -54,6 +55,6 @@ enum InspectorRenderer {
         if let pretty = prettyJSON(text) {
             return .json(pretty)
         }
-        return .plain
+        return kind == .code ? .code : .plain
     }
 }

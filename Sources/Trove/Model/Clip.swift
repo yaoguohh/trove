@@ -20,6 +20,18 @@ enum ClipKind: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// The empty panel's title when this type is chosen and no card of it is there. One per type, so
+    /// English can say it as "No links", not "No Link", and name an email clip as the address it is.
+    var emptyTitle: String {
+        switch self {
+        case .text: String(localized: "No text", bundle: .module)
+        case .link: String(localized: "No links", bundle: .module)
+        case .code: String(localized: "No code", bundle: .module)
+        case .email: String(localized: "No email addresses", bundle: .module)
+        case .image: String(localized: "No images", bundle: .module)
+        }
+    }
+
     var symbolName: String {
         switch self {
         case .text: "doc.text"
