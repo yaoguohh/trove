@@ -28,9 +28,10 @@ struct PanelControllerTests {
         // SwiftUI hands the search field focus a few run-loop turns after the show; a fixed 100ms was
         // enough locally and flaky on a loaded CI runner, so wait for the condition instead.
         #expect(await eventually { hosting.window?.firstResponder is NSTextView })
+        // The fade plays even under reduced motion (ADR 0029), and the panel orders out when it ends:
+        // on a loaded CI runner that came later than a fixed 350ms, so wait for the condition.
         controller.hide(animated: true)
-        try await Task.sleep(for: .milliseconds(350))
-        #expect(!controller.isVisible)
+        #expect(await eventually { !controller.isVisible })
     }
 
     @Test func reopeningDuringFadeEndsFullyOpaque() async throws {
@@ -43,9 +44,9 @@ struct PanelControllerTests {
         let hosting = try #require(hostingView())
         controller.hide(animated: true)
         controller.show()
-        try await Task.sleep(for: .milliseconds(350))
+        // Waited for rather than slept on: the fades end later on a loaded CI runner.
+        #expect(await eventually { hosting.window?.alphaValue == 1 })
         #expect(controller.isVisible)
-        #expect(hosting.window?.alphaValue == 1)
     }
 
     // Another app becoming active hides the panel (the Spotlight-style auto-dismiss). The notification is
