@@ -3,8 +3,7 @@ import SwiftUI
 /// Where one history keeps its files — `history.json` plus the `images/` and `texts/` sidecar
 /// directories under `root` — and the only code that turns a clip's file names into paths or reads
 /// its sidecar text. The app uses `.live`; tests inject a temporary root, so every file path
-/// (sidecar spill, launch sweep, thumbnail backfill, eviction) runs for real without touching the
-/// user's data.
+/// (sidecar spill, launch sweep, eviction) runs for real without touching the user's data.
 struct ClipFiles: Sendable, Equatable {
     let root: URL
 

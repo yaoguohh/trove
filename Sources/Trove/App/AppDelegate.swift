@@ -99,11 +99,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.panelController?.prewarm()
         }
 
-        // Image clips stored before thumbnails existed get theirs generated once, off-main, after the
-        // launch path has settled. TODO(v1.6): remove with `ClipStore.backfillThumbnails`.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-            self?.store.backfillThumbnails()
-        }
         let linkTexts = store.items.filter { $0.kind == .link }.map(\.text)
         Task.detached(priority: .utility) {
             LinkMetadataProvider.pruneCache(keepingLinksIn: linkTexts)

@@ -224,67 +224,6 @@ final class ClipStore: ObservableObject {
         commit(next)
     }
 
-    /// One-time migration for image clips stored before thumbnails existed (v1.1.x): generate each missing
-    /// thumbnail on a utility task (ImageIO downsampling, ~20–130ms per image), then record the file
-    /// names and save once. Items whose original is already small point their thumbnail at the
-    /// original so they are never re-examined.
-    /// TODO(v1.6): remove, with its launch-time call in AppDelegate, once upgrades straight from v1.1.x
-    /// are no longer expected.
-    func backfillThumbnails() {
-        let pending: [(id: UUID, url: URL)] = items.compactMap { item in
-            guard item.thumbnailFileName == nil, let url = files.imageURL(for: item) else { return nil }
-            return (item.id, url)
-        }
-        guard !pending.isEmpty else { return }
-        let directory = files.imageDirectory
-        // Main-actor task awaits the detached work; only the Sendable result crosses back, so no
-        // reference to `self` is ever sent off the main actor (Swift 6.0 rejects that).
-        Task { [weak self] in
-            let resolved = await Self.generateThumbnails(for: pending, in: directory)
-            guard !resolved.isEmpty else { return }
-            self?.applyThumbnails(resolved)
-        }
-    }
-
-    nonisolated private static func generateThumbnails(
-        for pending: [(id: UUID, url: URL)],
-        in directory: URL
-    ) async -> [(id: UUID, thumbnailFileName: String)] {
-        await Task.detached(priority: .utility) {
-            var resolved: [(id: UUID, thumbnailFileName: String)] = []
-            for entry in pending {
-                guard let png = try? Data(contentsOf: entry.url) else { continue }   // missing file: leave it
-                switch ImageFiles.thumbnail(from: png) {
-                case .generated(let data):
-                    let name = ImageFiles.thumbnailFileName(for: entry.id)
-                    guard (try? data.write(to: directory.appendingPathComponent(name), options: .atomic)) != nil else { continue }
-                    resolved.append((entry.id, name))
-                case .notNeeded:
-                    resolved.append((entry.id, entry.url.lastPathComponent))
-                case .failed:
-                    continue
-                }
-            }
-            return resolved
-        }.value
-    }
-
-    private func applyThumbnails(_ resolved: [(id: UUID, thumbnailFileName: String)]) {
-        let names = Dictionary(resolved.map { ($0.id, $0.thumbnailFileName) }, uniquingKeysWith: { first, _ in first })
-        var next = items
-        var changed = false
-        for index in next.indices where next[index].thumbnailFileName == nil {
-            if let name = names[next[index].id] {
-                next[index].thumbnailFileName = name
-                changed = true
-            }
-        }
-        guard changed else { return }
-        items = next
-        scheduleSave()
-        Log.images.notice("backfilled \(resolved.count) image thumbnails")
-    }
-
     /// Pins or unpins the clip. The pin only orders it; the clip stays in its pinboard, or in none
     /// (docs/adr/0025-pins-and-pinboards-apart.md).
     func togglePin(_ item: Clip) {

@@ -66,7 +66,7 @@ struct Clip: Identifiable, Codable, Equatable, Sendable {
     var sourceAppPath: String?
     var imageFileName: String?
     /// Card-sized rendition of an image clip (`ImageFiles.thumbnailMaxPixelSize`). Equal to `imageFileName`
-    /// when the original is already small; nil for legacy items until `backfillThumbnails` runs.
+    /// when the original is already small; nil when it couldn't be made, or for an image kept by v1.1.x.
     var thumbnailFileName: String?
     var createdAt: Date
     /// Shown ahead of the unpinned clips wherever the clip is listed. Independent of `pinboardID`

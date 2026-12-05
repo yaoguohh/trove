@@ -18,8 +18,8 @@ enum ImageCache {
     private static let thumbnails: NSCache<NSString, NSImage> = makeCache(megabytes: 24)
     private static let fullImages: NSCache<NSString, NSImage> = makeCache(megabytes: 48)
 
-    /// The card-sized rendition: the item's thumbnail, else (legacy items awaiting backfill, or a
-    /// failed thumbnail) the original.
+    /// The card-sized rendition: the item's thumbnail, else (a failed thumbnail, or an image kept by
+    /// v1.1.x, before thumbnails existed) the original.
     static func thumbnail(for item: Clip, in files: ClipFiles) -> NSImage? {
         if let url = files.thumbnailURL(for: item) {
             return cached(url, in: thumbnails)
