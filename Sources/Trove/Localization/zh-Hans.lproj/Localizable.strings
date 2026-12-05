@@ -12,16 +12,18 @@
 
 /* Menu bar */
 "Show Trove" = "显示 Trove";
+"Show Trove (%@)" = "显示 Trove（%@）";
 "Link Previews" = "链接预览";
 "Run in Background" = "后台运行";
 "Quit" = "退出";
 "Check for Updates" = "检查更新";
-"Needs %@ permission" = "需要「%@」权限";
+"Update" = "更新";
+"Update to v%@" = "更新到 v%@";
+"Needs %@" = "需要「%@」权限";
 "Allow Clipboard Access" = "允许访问剪贴板";
 "Allow Trove in Paste from Other Apps" = "在「从其他App粘贴」里允许 Trove";
 "1 clip kept" = "已存 1 条";
 "%lld clips kept" = "已存 %lld 条";
-"Local · MIT" = "本地 · MIT";
 
 /* Panel */
 "Nothing here yet" = "还没有内容";

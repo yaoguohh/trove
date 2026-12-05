@@ -36,6 +36,13 @@ struct RGB: Equatable {
         return (hi + 0.05) / (lo + 0.05)
     }
 
+    /// This color with `color` (translucent) laid on it, blended per channel as the screen does.
+    func overlaid(with color: NSColor) -> RGB {
+        let top = RGB(color.withAlphaComponent(1))
+        let a = Double((color.usingColorSpace(.sRGB) ?? color).alphaComponent)
+        return RGB(r: r * (1 - a) + top.r * a, g: g * (1 - a) + top.g * a, b: b * (1 - a) + top.b * a)
+    }
+
     var hex: String { String(format: "#%02X%02X%02X", Int(r.rounded()), Int(g.rounded()), Int(b.rounded())) }
 
     /// The largest per-channel difference.

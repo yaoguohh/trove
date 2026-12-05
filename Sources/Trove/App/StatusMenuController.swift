@@ -70,6 +70,9 @@ final class StatusMenuController {
             clipboardAccessNeedsAction: ClipboardAccessPermission.needsUserAction,
             shortcutRegistered: hotKeys.isRegistered,
             canCheckForUpdates: updater.canCheckForUpdates,
+            // Read once, like the permissions: a reminder that comes or goes while the menu is open
+            // shows the next time it opens.
+            updateVersion: updater.reminder.version,
             onShow: { [weak self] in self?.close(); self?.showPanel() },
             onClearHistory: { [weak self] in
                 self?.close()

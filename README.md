@@ -63,8 +63,8 @@ macOS Gatekeeper will block it. This is a **one-time** step:
 
 (Terminal alternative: `xattr -dr com.apple.quarantine /Applications/Trove.app`.)
 
-After that one approval, **every future update installs silently** — Sparkle downloads updates over
-its own connection and they never get quarantined, so Gatekeeper won't prompt again.
+After that one approval, **Gatekeeper won't block future updates** — Sparkle downloads them over its
+own connection and they never get quarantined.
 
 Trove asks for two permissions. On first launch a welcome window lists both with their status, and
 the menu-bar menu shows a warning row while either is missing:
@@ -100,7 +100,9 @@ Everything stays on your Mac.
 ## Updates
 
 Trove checks for updates automatically in the background and via **menu bar → “Check for
-Updates”**, using Sparkle with EdDSA-signed appcasts (independent of Apple notarization).
+Updates”**, using Sparkle with EdDSA-signed appcasts (independent of Apple notarization). When a
+background check finds a new version, no window pops up: an **↑ Update** button appears at the top of
+the menu-bar menu (right-click the icon), and clicking it shows the update.
 
 ## Build (from source)
 

@@ -44,7 +44,7 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | `SourceApp/` | 来源应用的图标与配色 | `SourceAppIconProvider`、`SourceAppStyle` |
 | `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`PinboardColor`、`ImageUnavailableView`、`AppIconImage` |
 | `Welcome/` | 欢迎窗口与权限引导 | `WelcomeController`、`WelcomeView`、`PermissionStatus`、`PermissionGuide` |
-| `App/` | 组合根、状态菜单、自动更新 | `AppDelegate`、`StatusMenuController`、`StatusMenuView`、`UpdaterController` |
+| `App/` | 组合根、状态菜单、自动更新 | `AppDelegate`、`StatusMenuController`、`StatusMenuView`、`UpdaterController`、`UpdateReminder` |
 
 ### 依赖方向
 
@@ -78,6 +78,7 @@ Welcome ──────────▶ Design
 | 粘贴目标 | `ClipPasteboard` | 唤出面板前记下，用一次即清 |
 | 用户设置 | `AppSettings.shared` | 视图直接绑定；`AppDelegate` 订阅快捷键与后台运行的变化 |
 | 快捷键是否注册成功 | `HotKeyManager` | 状态菜单打开时读取 |
+| 有没有新版本等着用户（「↑ 更新」） | `UpdaterController`（`UpdateReminder`） | 只有 Sparkle 经用户驱动委托改它；状态菜单打开时读一次，没人订阅（ADR 0023） |
 | 两项权限的实时状态 | `PermissionStatus`（由 `WelcomeController` 持有） | 欢迎窗口打开期间每秒读一次；状态菜单打开时自己读一次 |
 | 授权引导浮窗 | `PermissionGuide` | 引导期间每秒检查是否已授权，授权后收起浮窗 |
 
@@ -109,6 +110,17 @@ Welcome ──────────▶ Design
    时先用辅助功能接口插入并读回核对，没写进去再走 ⌘V（ADR 0013）。
 6. 没有辅助功能权限时只复制，`ClipPasteboard.onAccessibilityMissing` 通知 `AppDelegate` 打开欢迎窗口
    （每次启动最多一次），由那里进入授权引导（ADR 0014）。
+
+### 发现新版本 → 更新
+
+1. Sparkle 按默认间隔在后台检查 appcast（`SUEnableAutomaticChecks`）。开发构建没有 appcast 配置，这条流程
+   不会发生。
+2. 定时检查发现新版本时，Sparkle 的标准用户驱动问委托要不要自己显示。`UpdaterController` 一律不要（温和
+   提醒），把版本号记进 `UpdateReminder`；Sparkle 不弹窗，这次更新会话挂着等用户。
+3. 状态菜单打开时读这份提醒，页头出现「↑ 更新」。点它或页脚「检查更新」都调用 Sparkle 的
+   `checkForUpdates`：有更新在等时，Sparkle 把这次更新的窗口调到最前；否则做一次手动检查。
+4. 更新窗口到了最前（用户看到了），或这次更新结束（装好、跳过、以后再说、出错），提醒清掉。用户手动检查
+   发现的新版本由 Sparkle 直接显示，不记提醒。
 
 ## 并发
 
@@ -152,6 +164,6 @@ Welcome ──────────▶ Design
 纯判断都抽成了纯函数并有单元测试：`PanelKeyboard.intent`、`PanelKeyEvent.decode`、`PanelScrollAxis`、
 `PanelWheel.forwardNotches`、`PasteboardIngest.decide`、`ClipSearch.filter`、`LinkCardText.make`、`InspectorRenderer`、
 `EditingShortcuts`、`ImageFit`、`LinkAddressGuard`、`HTMLHead`、`PasteExecutor.triesAccessibilityFirst`、
-`WelcomeController.showsAtLaunch`。存储相关测试用 `TestSupport` 里的
+`WelcomeController.showsAtLaunch`、`UpdateReminder`。存储相关测试用 `TestSupport` 里的
 `makeTempStore()`，每个 store 有自己的临时根目录，sidecar、启动清理、缩略图回填、淘汰删文件都真实
 运行，不会碰到用户数据。

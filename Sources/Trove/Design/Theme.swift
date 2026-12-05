@@ -74,8 +74,6 @@ enum Theme {
     /// only the placeholder behind a source app or site that has no icon of its own.
     enum Tint {
         static let fill = 0.16
-        /// Status menu only, until it is redone.
-        static let hairline = 0.22
         /// The source app's color glowing from a card's top-left corner (Tern's accent glow on its glass),
         /// at the corner; it fades out across the card.
         static let sourceGlow = 0.22
@@ -92,13 +90,9 @@ enum Theme {
         /// under the pointer. Only for button labels.
         static let label = Color(hex: 0xFC8A62)
         static let highlight = Theme.accent.opacity(0.28)          // search-match highlight
-        /// Status menu only, until it is redone: warm fills are retired (ADR 0022).
-        static let fill = Theme.accent.opacity(Tint.fill)
-        static let hairline = Theme.accent.opacity(Tint.hairline)
     }
 
-    /// Semantic colors are independent of the accent and only color icons (the status menu's warning
-    /// text and fill go when it is redone).
+    /// Semantic colors are independent of the accent and only color icons.
     enum Semantic {
         /// Amber, toward yellow so it can't pass for ember (OKLCH hue 78 against ember's 40).
         static let warn = Color(hex: 0xEFB146)

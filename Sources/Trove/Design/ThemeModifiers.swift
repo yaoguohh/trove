@@ -113,34 +113,45 @@ extension View {
 
 /// Every text button: a neutral pane of the line ladder (`Theme.Control`) with a hairline, one step up
 /// under the pointer, pressed to `Motion.scale`. `isPrimary` — the window's one primary action — colors
-/// the label and its icon ember (`Accent.label`); nothing else changes.
+/// the label and its icon ember (`Accent.label`); nothing else changes. `shape` only changes the
+/// pane's outline.
 struct ControlButtonStyle: ButtonStyle {
     static let height: CGFloat = 28
     static let padding: CGFloat = 12
 
     let isPrimary: Bool
+    var shape: ControlButtonShape = .roundedRectangle
 
     func makeBody(configuration: Configuration) -> some View {
-        ControlButtonFace(configuration: configuration, isPrimary: isPrimary)
+        ControlButtonFace(configuration: configuration, isPrimary: isPrimary, shape: shape)
     }
+}
+
+/// The outline of a `ControlButtonStyle` pane.
+enum ControlButtonShape {
+    /// `Radius.control`: buttons in a window's content.
+    case roundedRectangle
+    /// A button that stands alone among icon buttons: the status menu's update pill.
+    case capsule
 }
 
 private struct ControlButtonFace: View {
     let configuration: ButtonStyleConfiguration
     let isPrimary: Bool
+    let shape: ControlButtonShape
     @State private var hovering = false
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+        let outline = ControlButtonOutline(shape: shape)
         configuration.label
             .font(.system(size: Theme.FontSize.callout, weight: .semibold))
             .foregroundStyle(!isEnabled ? Theme.Text.t3 : isPrimary ? Theme.Control.primaryLabel : Theme.Control.label)
             .padding(.horizontal, ControlButtonStyle.padding)
             .frame(height: ControlButtonStyle.height)
-            .background(hovering && isEnabled ? Theme.Control.hoverFill : Theme.Control.fill, in: shape)
-            .overlay { shape.strokeBorder(Theme.Control.hairline, lineWidth: 1) }
-            .contentShape(shape)
+            .background(hovering && isEnabled ? Theme.Control.hoverFill : Theme.Control.fill, in: outline)
+            .overlay { outline.strokeBorder(Theme.Control.hairline, lineWidth: 1) }
+            .contentShape(outline)
             .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
             .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
             .onHover { hovering = $0 }
@@ -148,8 +159,32 @@ private struct ControlButtonFace: View {
     }
 }
 
+/// A `ControlButtonShape` as a shape the hairline can be stroked inside of.
+private struct ControlButtonOutline: InsettableShape {
+    let shape: ControlButtonShape
+    var inset: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let rect = rect.insetBy(dx: inset, dy: inset)
+        switch shape {
+        case .roundedRectangle:
+            return RoundedRectangle(cornerRadius: max(Theme.Radius.control - inset, 0), style: .continuous).path(in: rect)
+        case .capsule:
+            return Capsule().path(in: rect)
+        }
+    }
+
+    func inset(by amount: CGFloat) -> ControlButtonOutline {
+        var outline = self
+        outline.inset += amount
+        return outline
+    }
+}
+
 extension ButtonStyle where Self == ControlButtonStyle {
-    static func control(isPrimary: Bool = false) -> ControlButtonStyle { ControlButtonStyle(isPrimary: isPrimary) }
+    static func control(isPrimary: Bool = false, shape: ControlButtonShape = .roundedRectangle) -> ControlButtonStyle {
+        ControlButtonStyle(isPrimary: isPrimary, shape: shape)
+    }
 }
 
 extension NSTextView {

@@ -35,12 +35,20 @@ struct LayoutAuditTests {
             ?? NSScreen.screens.first { $0.backingScaleFactor >= 2 }
     }
 
+    /// The test process's own icon is a folder; with `TROVE_AUDIT_ICON` the app icon is Trove's.
+    /// Returns whether it is.
+    private static func useTroveIcon() -> Bool {
+        guard let trove = ProcessInfo.processInfo.environment["TROVE_AUDIT_ICON"].flatMap(NSImage.init(contentsOfFile:)) else { return false }
+        NSApp.applicationIconImage = trove
+        return true
+    }
+
     /// The glass renders as flat gray off-screen; hiding it leaves the dark backdrop, which is close to
-    /// what the glass looks like on screen.
-    private static func hideGlass(in view: NSView) {
+    /// what the glass looks like on screen. `hidden: false` shows it again.
+    private static func hideGlass(in view: NSView, _ hidden: Bool = true) {
         for sub in view.subviews {
-            if sub is NSVisualEffectView { sub.isHidden = true }
-            hideGlass(in: sub)
+            if sub is NSVisualEffectView { sub.isHidden = hidden }
+            hideGlass(in: sub, hidden)
         }
     }
 
@@ -324,19 +332,22 @@ struct LayoutAuditTests {
 
     // MARK: Status menu
 
-    @Test func statusMenu() async throws {
-        guard let output = try Self.prepare() else { return }
+    /// The status menu as Trove shows it, on screen. `missing`: both permissions missing, and a shortcut
+    /// another app owns that isn't the default, so the shortcut row has its second line and its reset
+    /// button. Otherwise everything is granted and the shortcut is the default: the menu at rest.
+    /// `updateVersion`: a scheduled check found that version, so the header offers it.
+    private static func showStatusMenu(missing: Bool, updateVersion: String? = nil) async throws -> (window: KeyablePanel, settings: AppSettings) {
         let settings = AppSettings(defaults: UserDefaults(suiteName: "TroveAudit-\(UUID().uuidString)")!)
-        // Every optional part shows, so every row end is measured: both permission warnings, and a
-        // shortcut other than the default (⌥⌘V), so the shortcut row ends in its reset button.
-        settings.shortcut = HotKeyShortcut(
-            keyCode: HotKeyShortcut.defaultShowPanel.keyCode,
-            carbonModifiers: UInt32(cmdKey | optionKey)
-        )
+        if missing {
+            settings.shortcut = HotKeyShortcut(
+                keyCode: HotKeyShortcut.defaultShowPanel.keyCode,
+                carbonModifiers: UInt32(cmdKey | optionKey)
+            )
+        }
         let view = StatusMenuView(
-            settings: settings, clipCount: 3, version: "1.3.0", accessibilityTrusted: false,
-            clipboardAccessNeedsAction: true, shortcutRegistered: true, canCheckForUpdates: true,
-            onShow: {}, onClearHistory: {}, onCheckUpdates: {}, onClose: {}, onGrantAccessibility: {},
+            settings: settings, clipCount: 3, version: "1.3.0", accessibilityTrusted: !missing,
+            clipboardAccessNeedsAction: missing, shortcutRegistered: !missing, canCheckForUpdates: true,
+            updateVersion: updateVersion, onShow: {}, onClearHistory: {}, onCheckUpdates: {}, onClose: {}, onGrantAccessibility: {},
             onAllowClipboardAccess: {}, onQuit: {}
         )
         let hosting = NSHostingController(rootView: view)
@@ -345,77 +356,227 @@ struct LayoutAuditTests {
         window.contentViewController = hosting
         window.isOpaque = false
         window.backgroundColor = .clear
+        window.level = .popUpMenu
+        // A panel hides while its app is inactive, and the test process never is active.
+        window.hidesOnDeactivate = false
         window.orderFront(nil)
         try await Task.sleep(for: .milliseconds(700))
+        return (window, settings)
+    }
+
+    /// The status menu's group cards, top to bottom. Found down a column 7pt inside their left edge,
+    /// where the 8pt corner has curved to within 0.1pt of straight and the row icons haven't started;
+    /// then each is widened to its full extent. The header's app icon crosses the column too, but it
+    /// is narrow.
+    private static func statusMenuGroups(_ canvas: AuditCanvas) -> [Box] {
+        let x = StatusMenuView.Layout.groupInset + 7
+        let outside = canvas.backdrop
+        return canvas.segments(in: CGRect(x: x - 0.5, y: 0, width: 1, height: canvas.size.height), axis: .vertical, bg: outside, minDiff: 4, gap: 2)
+            .compactMap { band in
+                let h = canvas.extent(seed: CGPoint(x: x, y: band.midY), outside: outside)
+                guard band.height > 20, h.width > canvas.size.width / 2 else { return nil }
+                return Box(minX: h.minX, minY: band.minY, maxX: h.maxX, maxY: band.maxY)
+            }
+    }
+
+    /// The header's parts, left to right: the app icon, "Trove" over the clip count, the update pill when
+    /// there is one, the show button's glyph. `group` is the first group card, under the header.
+    private static func statusMenuHeader(_ canvas: AuditCanvas, above group: Box) -> [Box] {
+        canvas.segments(in: CGRect(x: 3, y: 3, width: canvas.size.width - 6, height: group.minY - 4), bg: canvas.backdrop, minDiff: 25, gap: 5)
+    }
+
+    /// The version the menu offers when measured with an update waiting.
+    private static let auditUpdateVersion = "1.3.1"
+
+    @Test func statusMenu() async throws {
+        guard let output = try Self.prepare() else { return }
+        let trove = Self.useTroveIcon()
+        for (missing, update) in [(true, false), (false, false), (false, true)] {
+            try await Self.measureStatusMenu(missing: missing, update: update, troveIcon: trove, output: output)
+        }
+    }
+
+    private static func measureStatusMenu(missing: Bool, update: Bool, troveIcon: Bool, output: URL) async throws {
+        let (window, _) = try await Self.showStatusMenu(missing: missing, updateVersion: update ? Self.auditUpdateVersion : nil)
         let content = try #require(window.contentView)
         Self.hideGlass(in: content)
-        let canvas = AuditCanvas(name: "status-menu", view: content, backdrop: NSColor(Theme.Surface.coal))
+        let canvas = AuditCanvas(name: missing ? "status-menu" : update ? "status-menu-update" : "status-menu-ready", view: content, backdrop: NSColor(Theme.Surface.coal))
         let report = Self.report
         let W = canvas.size.width
+        let H = canvas.size.height
         let outside = canvas.backdrop
-        report.section("状态菜单", String(format: "宽 %.0f，高 %.1f。行按从上到下编号。", W, canvas.size.height))
-        let rows = Self.rows(canvas, in: CGRect(x: 3, y: 2, width: W - 6, height: canvas.size.height - 4), outside: outside)
-        for row in rows {
-            canvas.mark(row.container, .systemTeal)
-            row.parts.forEach { canvas.mark($0) }
-        }
-        Self.describe(rows, in: report)
-
-        // Rows with an icon at the left, top to bottom; hairlines are one point tall.
-        let content_ = rows.filter { $0.band.height > 3 && !$0.parts.isEmpty }
-        let header = content_.first
-        let footer = content_.last
-        let body = Array(content_.dropFirst().dropLast())
         let grid = StatusMenuView.Layout.self
-        var icons: [(String, Double?)] = [("页头标志", header?.parts.first?.midX)]
-        var texts: [(String, Double?)] = [("页头 Trove", header.flatMap { $0.parts.count > 1 ? $0.parts[1].minX : nil })]
-        var rights: [(String, Double?)] = [("页头版本号", header?.parts.last.map { W - $0.maxX })]
-        for (i, row) in body.enumerated() {
-            let icon = row.parts.first
-            let text = row.parts.count > 1 ? row.parts[1] : nil
-            let label = "第 \(i + 1) 行"
-            icons.append((label, icon?.midX))
-            texts.append((label, text?.minX))
-            if let text, let icon {
-                let line = canvas.textLine(text, bg: row.bg, han: AuditReport.hanCopy)
-                if text.height < 16 {
+        let textStart = grid.inset + grid.iconColumn + grid.iconGap
+        report.section(
+            missing ? "状态菜单 · 缺权限" : update ? "状态菜单 · 有更新" : "状态菜单 · 权限齐全",
+            String(format: "宽 %.0f，高 %.1f。", W, H)
+                + (missing ? "两项权限都缺，快捷键被占用且不是默认值。"
+                   : update ? "权限齐全，快捷键是默认值，定时检查发现了 \(Self.auditUpdateVersion)：页头出现「↑ 更新」。"
+                   : "权限齐全，快捷键是默认值：平时打开的样子。")
+                + (troveIcon ? "" : "没有设 TROVE_AUDIT_ICON，页头是测试进程的文件夹图标，不量它。")
+        )
+
+        let groups = Self.statusMenuGroups(canvas)
+        groups.forEach { canvas.mark($0, .systemTeal) }
+        report.check("分组卡片数", Double(groups.count), missing ? 2 : 1, tolerance: 0)
+        guard let first = groups.first, let last = groups.last else {
+            window.orderOut(nil)
+            return
+        }
+        report.line("分组卡片 左右边（距菜单边）", groups.flatMap { [("左", $0.minX), ("右", W - $0.maxX)] }, at: grid.groupInset)
+        for (above, below) in zip(groups, groups.dropFirst()) {
+            report.check("分组之间的间隔", below.minY - above.maxY, grid.groupGap)
+        }
+
+        // Header: the app icon, "Trove" over the clip count, the update pill, the show button's glyph.
+        let header = Self.statusMenuHeader(canvas, above: first)
+        header.forEach { canvas.mark($0) }
+        var icons: [(String, Double?)] = []
+        var texts: [(String, Double?)] = [("页头 Trove", header.count > 2 ? header[1].minX : nil)]
+        var rights: [(String, Double?)] = [("页头 显示按钮", header.last.map { W - $0.maxX })]
+        if troveIcon, let logo = header.first {
+            icons.append(("页头 应用图标", logo.midX))
+            report.check("页头 应用图标 可见宽", logo.width, grid.appIcon)
+            report.check("页头 应用图标 可见高", logo.height, grid.appIcon)
+            if let button = header.last, header.count > 2 {
+                report.check("页头 显示按钮符号中心 y（应用图标中线）", button.midY, logo.midY, tolerance: AuditReport.glyphCenterTolerance)
+            }
+            report.info("页头 应用图标上边", String(format: "%.1f（左边 %.1f）", logo.minY, logo.minX))
+        }
+        // The update pill: a control button's height, centered on the header's line, one `iconGap` left
+        // of the show button's square, whose glyph is inset in it by the button's overhang. It is a
+        // filled shape with a faint edge and bright text in it, so its edges are measured as flat.
+        let pill = (update && header.count > 3 ? header[header.count - 2] : nil).flatMap {
+            canvas.ink(in: $0.rect.insetBy(dx: -1, dy: -1), bg: outside, minDiff: 25, relative: 0, flatEdges: true)
+        }
+        if update {
+            report.check("页头 更新胶囊 高", pill?.height, ControlButtonStyle.height)
+            if let pill, let button = header.last {
+                report.check("页头 更新胶囊右缘到显示按钮符号", button.minX - pill.maxX, grid.iconGap + grid.showButtonOverhang, tolerance: AuditReport.glyphTolerance)
+                report.check("页头 更新胶囊中心 y（显示按钮符号中线）", pill.midY, button.midY, tolerance: AuditReport.glyphCenterTolerance)
+            }
+            if troveIcon, let logo = header.first {
+                report.check("页头 更新胶囊中心 y（应用图标中线）", pill?.midY, logo.midY)
+            }
+        }
+
+        // Rows: split each card at its hairlines, inside the corner radius so the corners' curves don't
+        // read as content.
+        let rowLabels = (missing ? ["开启自动粘贴", "允许访问剪贴板"] : []) + ["快捷键", "链接预览", "后台运行", "清空历史"]
+        var rowIndex = 0
+        for card in groups {
+            let fill = canvas.color(at: CGPoint(x: grid.groupInset + 7, y: card.midY))
+            let inner = CGRect(x: card.minX + 7.5, y: card.minY + 1.5, width: card.width - 15, height: card.height - 3)
+            // Lines of one row's text are closer than 5pt; its content keeps `rowPadding` from a hairline.
+            let bands = canvas.segments(in: inner, axis: .vertical, bg: fill, minDiff: 4, gap: 5)
+            let hairlines = bands.filter { $0.height <= 2 }
+            let edges = [card.minY] + hairlines.flatMap { [$0.minY, $0.maxY] } + [card.maxY]
+            for line in hairlines {
+                let ink = canvas.ink(in: CGRect(x: card.minX + 1.5, y: line.minY - 0.5, width: card.width - 3, height: line.height + 1), bg: fill, minDiff: 4)
+                canvas.mark(ink, .systemOrange)
+                report.check(String(format: "行间发丝线 y %.1f 左端", line.midY), ink?.minX, textStart)
+                report.check(String(format: "行间发丝线 y %.1f 右端（距菜单右缘）", line.midY), ink.map { W - $0.maxX }, grid.inset)
+            }
+            for band in bands where band.height > 2 {
+                let label = rowIndex < rowLabels.count ? rowLabels[rowIndex] : "第 \(rowIndex + 1) 行"
+                rowIndex += 1
+                // The row's frame: from the hairline (or card edge) above its content to the one below.
+                let top = edges.filter { $0 <= band.minY }.max() ?? card.minY
+                let bottom = edges.filter { $0 >= band.maxY }.min() ?? card.maxY
+                let parts = canvas.segments(in: CGRect(x: inner.minX, y: band.minY - 1, width: inner.width, height: band.height + 2), bg: fill, minDiff: 25, gap: 5)
+                parts.forEach { canvas.mark($0) }
+                guard parts.count >= 2 else {
+                    report.check("\(label) 内容", nil, 0)
+                    continue
+                }
+                let (icon, text) = (parts[0], parts[1])
+                icons.append((label, icon.midX))
+                texts.append((label, text.minX))
+                let twoLines = text.height > 16
+                if twoLines {
+                    report.info("\(label) 行高（两行）", String(format: "%.1f", bottom - top))
+                    // A title over one line of detail: the detail doesn't wrap. Lines of 11pt text keep
+                    // over 2pt between them, more than the gap allowed here.
+                    let lines = canvas.segments(in: text.rect.insetBy(dx: 0, dy: -0.5), axis: .vertical, bg: fill, minDiff: 25, gap: 1.5)
+                    report.check("\(label) 文字行数（说明不折行）", Double(lines.count), 2, tolerance: 0)
+                    report.check("\(label) 图标中心 y（行中线）", icon.midY, (top + bottom) / 2, tolerance: AuditReport.glyphCenterTolerance)
+                } else {
+                    report.check("\(label) 行高", bottom - top, grid.rowHeight)
+                    let line = canvas.textLine(text, bg: fill, han: AuditReport.hanCopy)
                     report.check("\(label) 图标中心 y（文字字身中线）", icon.midY, line.center, tolerance: AuditReport.glyphCenterTolerance)
+                    report.check("\(label) 文字字身中线 y（行中线）", line.center, (top + bottom) / 2, tolerance: AuditReport.glyphCenterTolerance)
+                }
+                // The trailing control ends on the content edge: the chevron, the switch, the shortcut's
+                // key caps. The caps' edge is a shape's, not a glyph's, so it gets the plain tolerance;
+                // with a shortcut that isn't the default, the reset button is left of them.
+                if parts.count > 2, let end = parts.last {
+                    rights.append((label, W - end.maxX))
+                    if label == "快捷键" {
+                        report.check("快捷键 键帽右缘（距菜单右缘）", W - end.maxX, grid.inset)
+                        if missing, parts.count > 3 {
+                            let reset = parts[parts.count - 2]
+                            report.info("快捷键 恢复默认 ↺ 到键帽", String(format: "%.1f", end.minX - reset.maxX))
+                        }
+                    }
                 }
             }
-            if let container = row.container {
-                report.check("\(label) 内容 中线 y（底色中线）", row.parts.map { $0.midY }.reduce(0, +) / Double(max(1, row.parts.count)), container.midY, tolerance: 1)
-            }
-            if row.parts.count > 2, let last = row.parts.last {
-                rights.append((label, W - last.maxX))
-            }
         }
-        rights.append(("页脚 退出", footer?.parts.last.map { W - $0.maxX }))
+        report.check("行数", Double(rowIndex), Double(rowLabels.count), tolerance: 0)
+
+        // Footer: a full-width hairline, then the two text buttons on the content edges.
+        let below = canvas.segments(in: CGRect(x: 3, y: last.maxY + 1, width: W - 6, height: H - last.maxY - 3), axis: .vertical, bg: outside, minDiff: 4, gap: 2)
+        if let hairline = below.first(where: { $0.height <= 2 }) {
+            let ink = canvas.ink(in: CGRect(x: 1, y: hairline.minY - 0.5, width: W - 2, height: hairline.height + 1), bg: outside, minDiff: 4)
+            report.info("页脚 发丝线", (ink?.minX ?? W) < 4 && (ink?.maxX ?? 0) > W - 4 ? "通栏" : "不通栏")
+            report.check("最后一组到页脚发丝线", hairline.minY - last.maxY, grid.groupGap)
+            report.check("页脚 高（发丝线到菜单底）", H - hairline.minY, grid.footerHeight)
+            let footer = canvas.segments(in: CGRect(x: 3, y: hairline.maxY + 1, width: W - 6, height: H - hairline.maxY - 3), bg: outside, minDiff: 25, gap: 5)
+            footer.forEach { canvas.mark($0) }
+            report.check("页脚 左侧文字起点", footer.first?.minX, grid.inset, tolerance: AuditReport.glyphTolerance)
+            rights.append(("页脚 退出", footer.last.map { W - $0.maxX }))
+            if let text = footer.first {
+                let line = canvas.textLine(text, bg: outside, han: AuditReport.hanCopy)
+                report.check("页脚 文字字身中线 y（页脚中线）", line.center, hairline.minY + grid.footerHeight / 2, tolerance: AuditReport.glyphCenterTolerance)
+            }
+        } else {
+            report.check("页脚 发丝线", nil, 0)
+        }
+
         report.line("左侧图标 中线 x", icons, at: grid.inset + grid.iconColumn / 2)
-        report.line("文字起点 x", texts, at: grid.inset + grid.iconColumn + grid.iconGap, tolerance: AuditReport.glyphTolerance)
+        report.line("文字起点 x", texts, at: textStart, tolerance: AuditReport.glyphTolerance)
         report.line("右侧可见边（距菜单右缘）", rights, at: grid.inset, tolerance: AuditReport.glyphTolerance)
-        report.check("页脚 左侧文字起点", footer?.parts.first?.minX, grid.inset, tolerance: AuditReport.glyphTolerance)
-        // Hairlines: the header's and footer's run edge to edge; the separators between groups span
-        // the content.
-        for line in rows where line.band.height <= 3 {
-            guard let ink = canvas.ink(in: CGRect(x: 1, y: line.band.minY - 0.5, width: W - 2, height: line.band.height + 1), bg: outside, minDiff: 4) else { continue }
-            let name = String(format: "分隔线 y %.1f", line.band.midY)
-            if ink.minX < 4 {
-                report.info(name, "通栏")
-            } else {
-                report.line(name + " 两端（距菜单边）", [("左", ink.minX), ("右", W - ink.maxX)], at: grid.inset)
+
+        // At rest the menu has no color but Trove's icon: ember is only for "now" (ADR 0022). With a new
+        // version waiting, the update pill's label is the one ember.
+        if !missing {
+            let iconBox = troveIcon ? header.first?.rect.insetBy(dx: -2, dy: -2) : nil
+            let pillBox = pill?.rect.insetBy(dx: -1, dy: -1)
+            var colored = 0
+            var pillColored = 0
+            for py in 0..<Int(H * canvas.scale) {
+                for px in 0..<Int(W * canvas.scale) {
+                    let point = CGPoint(x: Double(px) / canvas.scale, y: Double(py) / canvas.scale)
+                    if let iconBox, iconBox.contains(point) { continue }
+                    let p = canvas.pixel(px, py)
+                    let (hi, lo) = (max(p.r, p.g, p.b), min(p.r, p.g, p.b))
+                    guard hi > 80, hi - lo > 40 else { continue }
+                    if let pillBox, pillBox.contains(point) {
+                        pillColored += 1
+                    } else {
+                        colored += 1
+                    }
+                }
+            }
+            report.check(update ? "应用图标和更新胶囊以外的彩色像素" : "应用图标以外的彩色像素", Double(colored), 0, tolerance: 0)
+            if update {
+                report.atLeast("更新胶囊里的彩色像素（ember 字）", Double(pillColored), 1)
             }
         }
-        if let header, let logo = header.parts.first {
-            let fill = canvas.color(at: CGPoint(x: logo.minX + 2, y: logo.midY))
-            let glyph = canvas.ink(in: logo.rect.insetBy(dx: 1.5, dy: 1.5), bg: fill, relative: 0.3)
-            canvas.mark(glyph, .systemYellow)
-            report.check("页头标志 字形中心 x", glyph?.midX, logo.midX)
-            report.check("页头标志 字形中心 y", glyph?.midY, logo.midY)
-        }
-        let gaps = zip(rows, rows.dropFirst()).map { String(format: "%.1f", $1.band.minY - $0.band.maxY) }.joined(separator: "，")
-        report.info("相邻行的可见间隔（从上到下）", gaps)
-        canvas.crop(CGRect(x: 0, y: 0, width: W, height: canvas.size.height / 2), "top")
-        canvas.crop(CGRect(x: 0, y: canvas.size.height / 2, width: W, height: canvas.size.height / 2), "bottom")
+
+        let gaps = zip(groups, groups.dropFirst()).map { String(format: "%.1f", $1.minY - $0.maxY) }
+        report.info("页头底到第一组", String(format: "%.1f", first.minY - (header.map(\.maxY).max() ?? 0)) + (gaps.isEmpty ? "" : "；组间 " + gaps.joined(separator: "，")))
+        canvas.crop(CGRect(x: 0, y: 0, width: W, height: H / 2), "top")
+        canvas.crop(CGRect(x: 0, y: H / 2, width: W, height: H / 2), "bottom")
         try canvas.write(to: output)
         try report.write(to: output.appendingPathComponent("report.md"))
         window.orderOut(nil)
@@ -427,9 +588,7 @@ struct LayoutAuditTests {
     func welcome(_ reason: WelcomeController.Reason) async throws {
         guard let output = try Self.prepare() else { return }
         let settings = AppSettings(defaults: UserDefaults(suiteName: "TroveAudit-\(UUID().uuidString)")!)
-        // The test process's own icon is a folder; with `TROVE_AUDIT_ICON` the window shows Trove's.
-        let trove = ProcessInfo.processInfo.environment["TROVE_AUDIT_ICON"].flatMap(NSImage.init(contentsOfFile:))
-        if let trove { NSApp.applicationIconImage = trove }
+        let trove = Self.useTroveIcon()
         let controller = WelcomeController(guide: PermissionGuide(), settings: settings)
         let before = Set(NSApp.windows.map(ObjectIdentifier.init))
         controller.show(reason)
@@ -442,7 +601,7 @@ struct LayoutAuditTests {
         let W = canvas.size.width
         let outside = canvas.backdrop
         let grid = WelcomeView.Layout.self
-        report.section(reason == .firstLaunch ? "欢迎窗口 · 首次启动" : "欢迎窗口 · 粘贴缺权限", String(format: "宽 %.0f，高 %.1f；内边距 %.0f。", W, canvas.size.height, grid.inset) + (trove == nil ? "没有设 TROVE_AUDIT_ICON，页头是测试进程的文件夹图标，不量它的上边。" : ""))
+        report.section(reason == .firstLaunch ? "欢迎窗口 · 首次启动" : "欢迎窗口 · 粘贴缺权限", String(format: "宽 %.0f，高 %.1f；内边距 %.0f。", W, canvas.size.height, grid.inset) + (!trove ? "没有设 TROVE_AUDIT_ICON，页头是测试进程的文件夹图标，不量它的上边。" : ""))
         let rows = Self.rows(canvas, in: CGRect(x: 2, y: 2, width: W - 4, height: canvas.size.height - 4), outside: outside, rowGap: 3, gap: 6)
         for row in rows {
             canvas.mark(row.container, .systemTeal)
@@ -460,7 +619,7 @@ struct LayoutAuditTests {
         }
         let gaps = zip(rows, rows.dropFirst()).map { String(format: "%.1f", $1.band.minY - $0.band.maxY) }.joined(separator: "，")
         report.info("相邻行的可见间隔（从上到下）", gaps)
-        if trove != nil {
+        if trove {
             // The view starts under the transparent title bar.
             let titleBar = window.frame.height - window.contentLayoutRect.height
             report.check("图标 顶（标题栏下）", rows.first.map { $0.band.minY - titleBar }, grid.top)
@@ -689,6 +848,7 @@ struct LayoutAuditTests {
             try await photograph(window, name, area: area, probes: [probe]).map { ($0.0, $0.1[0]) }
         }
         let t1 = RGB(NSColor(Theme.Text.t1)), t2 = RGB(NSColor(Theme.Text.t2)), t3 = RGB(NSColor(Theme.Text.t3))
+        let lineL1 = NSColor(Theme.Line.l1)
         // Warn colors only icons, so it needs the 3:1 of a graphic, not the 4.5:1 of text.
         let warn = RGB(NSColor(Theme.Semantic.warn))
 
@@ -730,32 +890,67 @@ struct LayoutAuditTests {
             controller.hide()
         }
 
-        // The status menu: menu glass. Read in the header, between the clip count and the version.
+        // The status menu: the menu glass, read in the header between the clip count and the show
+        // button; and a group card on it, read in the card's left padding, left of the icons. Both
+        // permissions are missing, so the card has warn icons.
         do {
-            let settings = AppSettings(defaults: UserDefaults(suiteName: "TroveAudit-\(UUID().uuidString)")!)
-            let view = StatusMenuView(
-                settings: settings, clipCount: 3, version: "1.3.0", accessibilityTrusted: true,
-                clipboardAccessNeedsAction: false, shortcutRegistered: true, canCheckForUpdates: true,
-                onShow: {}, onClearHistory: {}, onCheckUpdates: {}, onClose: {}, onGrantAccessibility: {},
-                onAllowClipboardAccess: {}, onQuit: {}
-            )
-            let hosting = NSHostingController(rootView: view)
-            let size = hosting.view.fittingSize
-            let menu = KeyablePanel(contentRect: NSRect(x: 300, y: 300, width: size.width, height: size.height), styleMask: [.borderless], backing: .buffered, defer: false)
-            menu.contentViewController = hosting
-            menu.isOpaque = false
-            menu.backgroundColor = .clear
-            menu.level = .popUpMenu
-            // A panel hides while its app is inactive, and the test process never is active.
-            menu.hidesOnDeactivate = false
-            menu.orderFront(nil)
-            try await Task.sleep(for: .milliseconds(700))
-            let probe = CGRect(x: 130, y: 16, width: 90, height: 20)
-            for (backdrop, glass) in try await photograph(menu, "状态菜单", area: CGRect(origin: .zero, size: size), probe: probe) {
-                report.info("状态菜单 \(backdrop)色桌面前的玻璃", glass.hex)
+            let (menu, _) = try await Self.showStatusMenu(missing: true)
+            let content = try #require(menu.contentView)
+            // Where the cards are, from a render without the glass; then the glass shows again.
+            Self.hideGlass(in: content)
+            let groups = Self.statusMenuGroups(AuditCanvas(name: "status-menu-groups", view: content, backdrop: NSColor(Theme.Surface.coal)))
+            Self.hideGlass(in: content, false)
+            try await Task.sleep(for: .milliseconds(300))
+            let card = try #require(groups.first)
+            let edge = StatusMenuView.Layout.groupInset
+            let probes = [
+                CGRect(x: 130, y: 16, width: 90, height: 20),
+                CGRect(x: edge + 2, y: card.minY + edge + 1, width: 5, height: card.height - 2 * edge - 2)
+            ]
+            for (backdrop, colors) in try await photograph(menu, "状态菜单", area: CGRect(origin: .zero, size: menu.frame.size), probes: probes) {
+                let (glass, group) = (colors[0], colors[1])
+                report.info("状态菜单 \(backdrop)色桌面前", "玻璃 \(glass.hex)，分组卡片 \(group.hex)；t3 在分组卡片上 \(String(format: "%.1f", t3.contrast(with: group)))，所以卡片上的图标用 t2")
                 report.atLeast("状态菜单 \(backdrop)色桌面 t1 对比度", t1.contrast(with: glass), 4.5)
-                report.atLeast("状态菜单 \(backdrop)色桌面 t2 对比度", t2.contrast(with: glass), 4.5)
+                report.atLeast("状态菜单 \(backdrop)色桌面 t2 对比度（页头数量、页脚）", t2.contrast(with: glass), 4.5)
                 report.atLeast("状态菜单 \(backdrop)色桌面 t3 对比度", t3.contrast(with: glass), 3)
+                report.atLeast("分组卡片 \(backdrop)色桌面 t1 对比度（标题、开关打开的轨道）", t1.contrast(with: group), 4.5)
+                report.atLeast("分组卡片 \(backdrop)色桌面 t2 对比度（说明、图标、箭头）", t2.contrast(with: group), 4.5)
+                report.atLeast("分组卡片 \(backdrop)色桌面 warn 对比度（缺权限的图标）", warn.contrast(with: group), 3)
+                // A row under the pointer adds `l1` to the card and lifts its gray parts to t1. The
+                // pointer can't be put there, so the pane is the photographed card with `l1` laid on it.
+                let lifted = group.overlaid(with: lineL1)
+                report.info("分组卡片 \(backdrop)色桌面 悬停的行", "\(lifted.hex)（按 l1 叠加计算）；t2 在上面 \(String(format: "%.1f", t2.contrast(with: lifted)))，所以悬停时升到 t1")
+                report.atLeast("分组卡片 \(backdrop)色桌面 悬停的行 t1 对比度", t1.contrast(with: lifted), 4.5)
+            }
+            menu.orderOut(nil)
+        }
+
+        // The update pill in the status menu's header: its ember label (`Accent.label`) on its pane
+        // (`Control.fill` on the menu glass), read in the pill's left end, clear of the arrow and the
+        // hairline. Under the pointer the pane steps up to `Control.hoverFill`; the pointer can't be put
+        // there, so that pane is the glass beside the pill with `hoverFill` laid on it.
+        do {
+            let (menu, _) = try await Self.showStatusMenu(missing: false, updateVersion: Self.auditUpdateVersion)
+            let content = try #require(menu.contentView)
+            Self.hideGlass(in: content)
+            let canvas = AuditCanvas(name: "status-menu-update-header", view: content, backdrop: NSColor(Theme.Surface.coal))
+            let header = Self.statusMenuHeader(canvas, above: try #require(Self.statusMenuGroups(canvas).first))
+            Self.hideGlass(in: content, false)
+            try await Task.sleep(for: .milliseconds(300))
+            let pill = try #require(header.count > 3 ? header[header.count - 2] : nil)
+            let text = header[1]
+            let probes = [
+                CGRect(x: pill.minX + 5, y: pill.midY - 4, width: 4, height: 8),
+                CGRect(x: text.maxX + 4, y: pill.midY - 6, width: pill.minX - text.maxX - 8, height: 12)
+            ]
+            let label = RGB(NSColor(Theme.Control.primaryLabel))
+            let hoverFill = NSColor(Theme.Control.hoverFill)
+            for (backdrop, colors) in try await photograph(menu, "状态菜单-有更新", area: CGRect(origin: .zero, size: menu.frame.size), probes: probes) {
+                let (pane, glass) = (colors[0], colors[1])
+                let hover = glass.overlaid(with: hoverFill)
+                report.info("更新胶囊 \(backdrop)色桌面前", "胶囊底 \(pane.hex)（旁边的玻璃 \(glass.hex)），悬停 \(hover.hex)（按 hoverFill 叠加计算）")
+                report.atLeast("更新胶囊 \(backdrop)色桌面 ember 字对比度", label.contrast(with: pane), 4.5)
+                report.atLeast("更新胶囊 \(backdrop)色桌面 ember 字对比度（悬停）", label.contrast(with: hover), 4.5)
             }
             menu.orderOut(nil)
         }
@@ -776,7 +971,7 @@ struct LayoutAuditTests {
             let hosting = NSHostingView(rootView: ControlButtonProbe(surface: GlassTint(opacity: Theme.Glass.menuOpacity)))
             let size = ControlButtonProbe<Color>.size
             let window = KeyablePanel(contentRect: NSRect(x: 300, y: 300, width: size.width, height: size.height), styleMask: [.borderless], backing: .buffered, defer: false)
-            window.contentView = PanelChrome.makeGlassContainer(content: hosting, cornerRadius: Theme.Radius.card)
+            window.contentView = PanelChrome.makeGlassContainer(content: hosting, cornerRadius: Theme.Radius.panel)
             window.isOpaque = false
             window.backgroundColor = .clear
             window.level = .popUpMenu
@@ -833,6 +1028,55 @@ struct LayoutAuditTests {
             report.info("画面 到底板四边", String(format: "左 %.1f，右 %.1f，上 %.1f，下 %.1f", (art?.minX ?? 0) - base.minX, base.maxX - (art?.maxX ?? 0), (art?.minY ?? 0) - base.minY, base.maxY - (art?.maxY ?? 0)))
         }
         try canvas.write(to: output)
+        try report.write(to: output.appendingPathComponent("report.md"))
+    }
+
+    // MARK: Status menu switches
+
+    /// The status menu's switch rows read as switches to assistive technologies, with the setting as
+    /// their value. SwiftUI builds its accessibility tree only once an assistive client asks for it, so
+    /// this asks first, as one; that needs the Accessibility permission for whatever runs the audit.
+    /// Last in the suite: asking makes the test process a launched, active app, and when another app
+    /// becomes active after it a panel shown by a later test would hide.
+    @Test func statusMenuSwitches() async throws {
+        guard let output = try Self.prepare() else { return }
+        let report = Self.report
+        report.section("状态菜单 · 开关的辅助功能", "开关所在的行对辅助功能是一个开关，值是设置的开或关。")
+        guard AXIsProcessTrusted() else {
+            report.info("开关的辅助功能状态", "运行测量的终端没有辅助功能权限，没量")
+            try report.write(to: output.appendingPathComponent("report.md"))
+            return
+        }
+        let (window, settings) = try await Self.showStatusMenu(missing: false)
+        defer { window.orderOut(nil) }
+        let content = try #require(window.contentView)
+        // The query is answered on the main thread, so it is made from another one; and only by an app
+        // that has finished launching and may have windows.
+        NSApp.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let pid = getpid()
+        let error = await Task.detached {
+            var windows: CFTypeRef?
+            return AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &windows)
+        }.value
+        try await Task.sleep(for: .milliseconds(300))
+        func call(_ element: NSObject, _ name: String) -> Any? {
+            let selector = NSSelectorFromString(name)
+            return element.responds(to: selector) ? element.perform(selector)?.takeUnretainedValue() : nil
+        }
+        func elements(under element: NSObject) -> [NSObject] {
+            let children = call(element, "accessibilityChildren") as? [NSObject] ?? []
+            return children + children.flatMap { elements(under: $0) }
+        }
+        let all = elements(under: content)
+        for (title, isOn) in [(String(localized: "Link Previews", bundle: .module), settings.linkPreviews),
+                              (String(localized: "Run in Background", bundle: .module), settings.runInBackground)] {
+            let element = all.first { call($0, "accessibilityLabel") as? String == title }
+            let role = element.flatMap { call($0, "accessibilityRole") as? String } ?? "—"
+            let value = element.flatMap { call($0, "accessibilityValue") as? NSNumber }?.doubleValue
+            report.info("开关「\(title)」辅助功能角色", role + (error == .success ? "" : "（查询出错 \(error.rawValue)）"))
+            report.check("开关「\(title)」辅助功能值（\(isOn ? "开" : "关")）", role == NSAccessibility.Role.checkBox.rawValue ? value : nil, isOn ? 1 : 0, tolerance: 0)
+        }
         try report.write(to: output.appendingPathComponent("report.md"))
     }
 }

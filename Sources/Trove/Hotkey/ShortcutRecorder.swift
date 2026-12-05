@@ -25,14 +25,38 @@ struct ShortcutRecorder: View {
     @ObservedObject var settings: AppSettings
 
     @State private var isRecording = false
+    @State private var hovering = false
     @State private var liveModifiers: NSEvent.ModifierFlags = []
     @State private var monitor: Any?
 
-    /// The cancel / reset button's square.
-    private static let trailingSlot: CGFloat = 18
+    /// The cancel / reset button's square, left of the pill.
+    private static let slot: CGFloat = 18
+    /// The pill's room around its key caps, for its outline.
+    private static let pillPadding: CGFloat = 5
 
     var body: some View {
         HStack(spacing: 6) {
+            // One affordance left of the pill: cancel while recording, otherwise reset, offered only when
+            // the shortcut isn't the default already. An empty slot of the same size stands in for it, so
+            // the row's title keeps its room when it comes and goes. It is on the left so the key caps
+            // never move: they stay on the row's content edge, in line with the switches.
+            if isRecording || settings.shortcut != .defaultShowPanel {
+                Button {
+                    isRecording ? stopRecording() : (settings.shortcut = .defaultShowPanel)
+                } label: {
+                    // The glyph sits on the frame's trailing edge, next to the pill; the frame keeps the
+                    // click target.
+                    Image(systemName: isRecording ? "xmark.circle.fill" : "arrow.counterclockwise")
+                        .font(.system(size: isRecording ? Theme.FontSize.callout : Theme.FontSize.subheadline, weight: .medium))
+                        .frame(width: Self.slot, height: Self.slot, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(RecorderGlyphButtonStyle())
+                .help(isRecording ? String(localized: "Cancel", bundle: .module) : String(localized: "Reset to default", bundle: .module))
+            } else {
+                Color.clear.frame(width: Self.slot, height: Self.slot)
+            }
+
             // The shortcut shown as a compact pill of key caps; click to (re)record. While recording it
             // shows the live-held modifiers, or "Recording" until the first modifier goes down.
             Button {
@@ -56,39 +80,25 @@ struct ShortcutRecorder: View {
                     }
                 }
                 // Fixed min size so the pill doesn't jump between the idle chips and the recording
-                // prompt; a clean accent border (no filled blob) marks the active state.
-                .frame(minWidth: 58, minHeight: 25)
-                .padding(.horizontal, 5)
+                // prompt; the key caps keep to its trailing edge. At rest only the key caps show; the
+                // pill's outline comes up the line ladder under the pointer (`l3`) and turns ember while
+                // recording, the one "now" in the menu.
+                .frame(minWidth: 58, minHeight: 25, alignment: .trailing)
+                .padding(.horizontal, Self.pillPadding)
                 .overlay {
                     RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)
-                        .strokeBorder(isRecording ? Theme.accent : Theme.Line.l3,
+                        .strokeBorder(isRecording ? Theme.accent : hovering ? Theme.Line.l3 : Color.clear,
                                       lineWidth: isRecording ? 1.5 : 1)
                 }
                 .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
             }
             .buttonStyle(.pressable)
-
-            // One trailing affordance: cancel while recording, otherwise reset, offered only when the
-            // shortcut isn't the default already. An empty slot of the same size stands in for it, so
-            // the recorder doesn't shift when it comes and goes.
-            if isRecording || settings.shortcut != .defaultShowPanel {
-                Button {
-                    isRecording ? stopRecording() : (settings.shortcut = .defaultShowPanel)
-                } label: {
-                    // The glyph sits on the frame's trailing edge, so its visible edge lines up with the
-                    // other controls at the end of a row; the frame keeps the click target.
-                    Image(systemName: isRecording ? "xmark.circle.fill" : "arrow.counterclockwise")
-                        .font(.system(size: isRecording ? Theme.FontSize.callout : Theme.FontSize.subheadline, weight: .medium))
-                        .foregroundStyle(Theme.Text.t3)
-                        .frame(width: Self.trailingSlot, height: Self.trailingSlot, alignment: .trailing)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.pressable)
-                .help(isRecording ? String(localized: "Cancel", bundle: .module) : String(localized: "Reset to default", bundle: .module))
-            } else {
-                Color.clear.frame(width: Self.trailingSlot, height: Self.trailingSlot)
-            }
+            .onHover { hovering = $0 }
+            .animation(Theme.Motion.ease, value: hovering)
         }
+        // The recorder ends where its key caps do (ADR 0017): the pill's padding and outline hang past
+        // that edge, so the caps sit on a row's content edge like a switch.
+        .padding(.trailing, -Self.pillPadding)
         .onDisappear {
             stopRecording()
         }
@@ -129,5 +139,27 @@ struct ShortcutRecorder: View {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil
         }
+    }
+}
+
+/// The recorder's cancel / reset glyph: `t2`, which keeps 3:1 on the status menu's group card where
+/// `t3` doesn't, stepping up to `t1` under the pointer (docs/DESIGN.md "悬停").
+private struct RecorderGlyphButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        RecorderGlyphFace(configuration: configuration)
+    }
+}
+
+private struct RecorderGlyphFace: View {
+    let configuration: ButtonStyleConfiguration
+    @State private var hovering = false
+
+    var body: some View {
+        configuration.label
+            .foregroundStyle(hovering ? Theme.Text.t1 : Theme.Text.t2)
+            .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
+            .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
+            .onHover { hovering = $0 }
+            .animation(Theme.Motion.ease, value: hovering)
     }
 }

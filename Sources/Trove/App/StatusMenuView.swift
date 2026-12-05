@@ -1,9 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// The status menu's content: an app-icon header, permission warnings, sectioned rows with inline
-/// switches bound straight to `AppSettings`, and a footer. `StatusMenuController` presents it in a
-/// borderless drop-down under the menu-bar icon and supplies the snapshot values and actions.
+/// The status menu's content, laid out like a grouped settings list: a header (Trove's icon, the clip
+/// count, the update pill when a new version waits, and a gray icon button that shows the panel), the
+/// missing permissions and the settings each in a grouped card, and a footer of two gray text buttons.
+/// Nothing in it is ember at rest; ember is only for "now" (docs/DESIGN.md "强调色与着色"), here a new
+/// version or a shortcut being recorded.
+/// `StatusMenuController` presents it in a borderless drop-down under the menu-bar icon and supplies
+/// the snapshot values and actions.
 struct StatusMenuView: View {
     @ObservedObject var settings: AppSettings
     let clipCount: Int
@@ -12,9 +16,14 @@ struct StatusMenuView: View {
     let clipboardAccessNeedsAction: Bool
     let shortcutRegistered: Bool
     let canCheckForUpdates: Bool
+    /// The new version a scheduled check found (`UpdateReminder`), offered as "↑ 更新" in the header;
+    /// nil when there's none.
+    let updateVersion: String?
 
     var onShow: () -> Void
     var onClearHistory: () -> Void
+    /// Sparkle's check for updates: from the footer, and from the update pill, where it brings the
+    /// waiting update's window to the front.
     var onCheckUpdates: () -> Void
     /// Dismiss the status menu (Esc).
     var onClose: () -> Void
@@ -22,71 +31,65 @@ struct StatusMenuView: View {
     var onAllowClipboardAccess: () -> Void
     var onQuit: () -> Void
 
-    /// One grid for every row (docs/DESIGN.md "对齐"): content keeps `inset` from both menu edges, row
-    /// backgrounds (hover, tinted buttons) keep `rowInset`; icons center on one column and text starts
-    /// on one line after it, from the header down to the last row.
+    /// One grid for the whole menu (docs/DESIGN.md "对齐"): content keeps `inset` from both menu edges,
+    /// group cards keep `groupInset`; icons center on one column and text starts on one line after it,
+    /// from the header down to the last row.
     enum Layout {
         static let width: CGFloat = 300
-        /// Menu edge to content, on both sides; the header and footer use it too.
+        /// Menu edge to content, on both sides: the header, the rows in the groups, the footer.
         static let inset: CGFloat = 16
-        /// Menu edge to a row's background, and the body's top and bottom padding.
-        static let rowInset: CGFloat = 8
-        /// A row's background to its content.
-        static let rowPadding: CGFloat = inset - rowInset
+        /// Menu edge to a group card. The card's radius (`Radius.control`) is the menu's
+        /// (`Radius.panel`) less this, so the two corners are concentric.
+        static let groupInset: CGFloat = 8
+        /// A group card's edge to its rows' content.
+        static let groupPadding: CGFloat = inset - groupInset
+        /// Between the groups, and from the last group to the footer.
+        static let groupGap: CGFloat = 8
         /// Icons center in this column; text starts `iconGap` after it.
         static let iconColumn: CGFloat = 20
         static let iconGap: CGFloat = 8
-        static let rowHeight: CGFloat = 28
-        static let buttonHeight: CGFloat = 32
-        /// Between the tinted buttons and the rows, and around a separator.
-        static let groupGap: CGFloat = 8
+        /// A group card's edge to where its rows' text starts, and its hairlines with it.
+        static let textStart: CGFloat = groupPadding + iconColumn + iconGap
+        /// A one-line row. A row's height comes from its text and this padding above and below it, so a
+        /// second line makes it 44; the controls at its end fit inside it.
+        static let rowHeight: CGFloat = 36
+        static let rowPadding: CGFloat = 7
+        /// The header's app icon: its visible rounded square, centered on the icon column.
+        static let appIcon: CGFloat = 24
+        static let headerPadding: CGFloat = 12
+        /// The show button's square (`ToolbarIconButtonStyle`, as tall as the panel's toolbar) is wider
+        /// than its glyph: `dock.rectangle` at `title3` inks 18pt of the 28. The square hangs past the
+        /// content edge by half the difference, so the glyph's visible edge sits on it (ADR 0017).
+        static let showButtonOverhang: CGFloat = 5
+        /// The update pill's arrow to its label.
+        static let pillIconGap: CGFloat = 4
+        static let footerHeight: CGFloat = 36
+        /// A footer button's hover pane reaches this far past its text on each side; the text stays on
+        /// the content edges.
+        static let footerButtonPadding: CGFloat = 6
+        static let footerButtonHeight: CGFloat = 24
     }
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            hairline
 
-            VStack(spacing: 0) {
-                VStack(spacing: 4) {
-                    if !accessibilityTrusted {
-                        warningRow(
-                            icon: "lock.shield.fill",
-                            title: String(localized: "Turn On Auto-Paste", bundle: .module),
-                            detail: String(localized: "Needs \(PermissionGuide.accessibilityName) permission", bundle: .module),
-                            action: onGrantAccessibility
-                        )
-                    }
-                    if clipboardAccessNeedsAction {
-                        warningRow(
-                            icon: "doc.on.clipboard.fill",
-                            title: String(localized: "Allow Clipboard Access", bundle: .module),
-                            detail: String(localized: "Allow Trove in Paste from Other Apps", bundle: .module),
-                            action: onAllowClipboardAccess
-                        )
-                    }
-                    showButton
+            VStack(spacing: Layout.groupGap) {
+                if !accessibilityTrusted || clipboardAccessNeedsAction {
+                    permissions
                 }
-                .padding(.bottom, Layout.groupGap)
-
-                toggleRow(icon: "link", title: String(localized: "Link Previews", bundle: .module), isOn: $settings.linkPreviews)
-                toggleRow(icon: "menubar.rectangle", title: String(localized: "Run in Background", bundle: .module), isOn: $settings.runInBackground)
-
-                separator
-
-                shortcutRow
-
-                separator
-
-                actionRow(icon: "trash", title: String(localized: "Clear History", bundle: .module), action: onClearHistory)
-                actionRow(icon: "arrow.down.circle", title: String(localized: "Check for Updates", bundle: .module),
-                          isEnabled: canCheckForUpdates, action: onCheckUpdates)
+                settingsGroup
             }
-            .padding(Layout.rowInset)
+            .padding(.horizontal, Layout.groupInset)
 
             footer
+                .padding(.top, Layout.groupGap)
         }
         .frame(width: Layout.width)
+        // As tall as the content wants: the controller sizes the window to the view's fitting size,
+        // which is otherwise the smallest it can be, and a row with a second line would be squeezed
+        // back to `rowHeight`.
+        .fixedSize(horizontal: false, vertical: true)
         // Tern's `popIn` for the content; the window only fades (`NSWindow.fadeIn`).
         .popIn()
         // The clipboard panel's material under the menu-strength tint, as Tern's menus.
@@ -94,9 +97,9 @@ struct StatusMenuView: View {
         .background(GlassBackground())
         // Round the whole thing (glass + content): the borderless panel has no chrome of its own, and
         // its window shadow follows this rounded opaque shape.
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
                 .strokeBorder(Theme.Line.l2, lineWidth: 1)
         }
         // Esc dismisses the menu. A borderless panel doesn't close on Esc for free; this routes the cancel
@@ -105,186 +108,266 @@ struct StatusMenuView: View {
         .onExitCommand { onClose() }
     }
 
-    /// Full width: it sets the header and footer apart from the body.
-    private var hairline: some View {
-        Rectangle().fill(Theme.Line.l2).frame(height: 1)
-    }
-
-    /// Between groups of rows: as wide as the content.
-    private var separator: some View {
-        hairline
-            .padding(.horizontal, Layout.rowPadding)
-            .padding(.vertical, Layout.groupGap / 2)
-    }
-
-    // MARK: Inline settings (Shortcut)
-
-    private var shortcutRow: some View {
-        HStack(spacing: Layout.iconGap) {
-            rowIcon("command")
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Shortcut", bundle: .module).font(.system(size: 12)).foregroundStyle(Theme.Text.t1)
-                if !shortcutRegistered {
-                    // Another app already owns this combination; the panel can't be summoned with it.
-                    Text("In use by another app", bundle: .module).font(.system(size: 10)).foregroundStyle(Theme.Semantic.warn)
-                }
-            }
-            Spacer(minLength: Layout.iconGap)
-            ShortcutRecorder(settings: settings)
-        }
-        .padding(.horizontal, Layout.rowPadding)
-        .frame(minHeight: Layout.rowHeight)
-    }
-
     // MARK: Header
+
+    /// The summon shortcut as key-cap symbols, e.g. "⇧⌘V".
+    private var shortcutKeys: String { settings.shortcut.symbols.joined() }
 
     private var header: some View {
         HStack(spacing: Layout.iconGap) {
             // Wider than the icon column; centered on it like every row icon below.
-            RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)
-                .fill(Theme.accent)
-                .frame(width: 24, height: 24)
-                .overlay(
-                    Image(systemName: "doc.on.clipboard.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.Surface.coal)
-                )
+            AppIconImage(image: NSApp.applicationIconImage, size: Layout.appIcon)
                 .frame(width: Layout.iconColumn)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: "Trove").font(.system(size: 13.5, weight: .bold)).foregroundStyle(Theme.Text.t1)
+                Text(verbatim: "Trove")
+                    .font(.system(size: Theme.FontSize.body, weight: .semibold))
+                    .foregroundStyle(Theme.Text.t1)
                 Text(clipCount == 1
                      ? String(localized: "1 clip kept", bundle: .module)
                      : String(format: String(localized: "%lld clips kept", bundle: .module), clipCount))
-                    .font(.system(size: 10))
+                    .font(.system(size: Theme.FontSize.subheadline))
                     .foregroundStyle(Theme.Text.t2)
             }
-            Spacer()
-            Text(verbatim: "v\(version)")
-                .font(.system(size: 9.5, design: .monospaced))
-                .foregroundStyle(Theme.Text.t3)
+            Spacer(minLength: Layout.iconGap)
+            // The header's trailing controls, right to left: showing the panel, then (when a new version
+            // waits) the update pill, the menu's one ember (ADR 0023).
+            if let updateVersion {
+                Button(action: onCheckUpdates) {
+                    HStack(spacing: Layout.pillIconGap) {
+                        Image(systemName: "arrow.up")
+                        Text("Update", bundle: .module)
+                    }
+                }
+                .buttonStyle(.control(isPrimary: true, shape: .capsule))
+                .help(String(localized: "Update to v\(updateVersion)", bundle: .module))
+            }
+            Button(action: onShow) {
+                Image(systemName: "dock.rectangle")
+            }
+            .buttonStyle(.toolbarIcon)
+            .help(String(localized: "Show Trove (\(shortcutKeys))", bundle: .module))
+            .accessibilityLabel(String(localized: "Show Trove", bundle: .module))
+            .padding(.trailing, -Layout.showButtonOverhang)
         }
         .padding(.horizontal, Layout.inset)
-        .padding(.vertical, 12)
+        .padding(.vertical, Layout.headerPadding)
     }
 
-    // MARK: Primary action
+    // MARK: Permissions
 
-    private var showButton: some View {
-        Button(action: onShow) {
-            HStack(spacing: Layout.iconGap) {
-                Image(systemName: "rectangle.stack.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .frame(width: Layout.iconColumn)
-                Text("Show Trove", bundle: .module).font(.system(size: 12, weight: .semibold))
-                Spacer()
-            }
-            .foregroundStyle(Theme.accent)
-            .padding(.horizontal, Layout.rowPadding)
-            .frame(height: Layout.buttonHeight)
-            .frame(maxWidth: .infinity)
-            .background(Theme.Accent.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).strokeBorder(Theme.Accent.hairline, lineWidth: 1))
-        }
-        .buttonStyle(.pressable)
-    }
-
-    /// A missing permission: what it unlocks, and on a second line what to do in System Settings.
-    private func warningRow(icon: String, title: String, detail: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: Layout.iconGap) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .semibold))
-                    .frame(width: Layout.iconColumn)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 11.5, weight: .medium))
-                    Text(detail).font(.system(size: 10)).foregroundStyle(Theme.Text.t2)
+    /// Each missing permission on its own row, straight to where it is granted. Only the icon carries
+    /// `warn` (docs/DESIGN.md "语义色").
+    private var permissions: some View {
+        MenuGroup {
+            if !accessibilityTrusted {
+                MenuRow(action: onGrantAccessibility) {
+                    RowLabel(
+                        icon: "lock.shield.fill", warn: true,
+                        title: String(localized: "Turn On Auto-Paste", bundle: .module),
+                        detail: String(localized: "Needs \(PermissionGuide.accessibilityName)", bundle: .module)
+                    )
+                    Spacer(minLength: Layout.iconGap)
+                    RowChevron()
                 }
-                .lineLimit(1).minimumScaleFactor(0.85)
-                Spacer()
             }
-            .foregroundStyle(Theme.Semantic.warn)
-            .padding(.horizontal, Layout.rowPadding)
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity)
-            .background(Theme.Semantic.warn.opacity(Theme.Tint.fill), in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).strokeBorder(Theme.Semantic.warn.opacity(Theme.Tint.hairline), lineWidth: 1))
+            if !accessibilityTrusted && clipboardAccessNeedsAction {
+                rowHairline
+            }
+            if clipboardAccessNeedsAction {
+                MenuRow(action: onAllowClipboardAccess) {
+                    RowLabel(
+                        icon: "doc.on.clipboard.fill", warn: true,
+                        title: String(localized: "Allow Clipboard Access", bundle: .module),
+                        detail: String(localized: "Allow Trove in Paste from Other Apps", bundle: .module)
+                    )
+                    Spacer(minLength: Layout.iconGap)
+                    RowChevron()
+                }
+            }
         }
-        .buttonStyle(.pressable)
     }
 
-    // MARK: Rows
+    // MARK: Settings
 
-    /// A disabled row dims its title to t3, the color its icon already has.
-    private func actionRow(icon: String, title: String, isEnabled: Bool = true, action: @escaping () -> Void) -> some View {
-        HoverRow {
-            HStack(spacing: Layout.iconGap) {
-                rowLabel(icon: icon, title: title, isEnabled: isEnabled)
-                Spacer()
+    private var settingsGroup: some View {
+        MenuGroup {
+            shortcutRow
+            rowHairline
+            toggleRow(icon: "link", title: String(localized: "Link Previews", bundle: .module), isOn: $settings.linkPreviews)
+            rowHairline
+            toggleRow(icon: "menubar.rectangle", title: String(localized: "Run in Background", bundle: .module), isOn: $settings.runInBackground)
+            rowHairline
+            MenuRow(action: onClearHistory) {
+                RowLabel(icon: "trash", title: String(localized: "Clear History", bundle: .module))
+                Spacer(minLength: Layout.iconGap)
             }
-        } action: { action() }
-        .disabled(!isEnabled)
+        }
     }
 
+    private var shortcutRow: some View {
+        HStack(spacing: Layout.iconGap) {
+            RowLabel(
+                icon: "command", warn: !shortcutRegistered,
+                title: String(localized: "Shortcut", bundle: .module),
+                // Another app already owns this combination; the panel can't be summoned with it.
+                detail: shortcutRegistered ? nil : String(localized: "In use by another app", bundle: .module)
+            )
+            Spacer(minLength: Layout.iconGap)
+            ShortcutRecorder(settings: settings)
+        }
+        .menuRowFrame()
+    }
+
+    /// The whole row flips the setting. It reads as a switch to assistive technologies: its value is
+    /// whether it is on.
     private func toggleRow(icon: String, title: String, isOn: Binding<Bool>) -> some View {
-        HoverRow {
-            HStack(spacing: Layout.iconGap) {
-                rowLabel(icon: icon, title: title)
-                Spacer()
-                MiniSwitch(isOn: isOn.wrappedValue)
-            }
-        } action: {
+        MenuRow {
             isOn.wrappedValue.toggle()
+        } content: {
+            RowLabel(icon: icon, title: title)
+            Spacer(minLength: Layout.iconGap)
+            MiniSwitch(isOn: isOn.wrappedValue)
+        }
+        // Assistive technologies get a standard switch: its title, on or off, and flipping it flips
+        // the setting.
+        .accessibilityRepresentation {
+            Toggle(title, isOn: isOn)
         }
     }
 
-    private func rowIcon(_ name: String) -> some View {
-        Image(systemName: name).font(.system(size: 12)).frame(width: Layout.iconColumn).foregroundStyle(Theme.Text.t3)
-    }
-
-    @ViewBuilder
-    private func rowLabel(icon: String, title: String, isEnabled: Bool = true) -> some View {
-        rowIcon(icon)
-        Text(title).font(.system(size: 12)).foregroundStyle(isEnabled ? Theme.Text.t1 : Theme.Text.t3)
+    /// Between two rows of a group: from where the text starts to where the content ends, as in the
+    /// welcome window's permission card.
+    private var rowHairline: some View {
+        Rectangle().fill(Theme.Line.l2).frame(height: 1)
+            .padding(.leading, Layout.textStart)
+            .padding(.trailing, Layout.groupPadding)
     }
 
     // MARK: Footer
 
     private var footer: some View {
-        HStack(spacing: 12) {
-            Text("Local · MIT", bundle: .module).font(.system(size: 10)).foregroundStyle(Theme.Text.t3)
-            Spacer()
-            Button(action: onQuit) {
-                HStack(spacing: 4) {
-                    Image(systemName: "power").font(.system(size: 11, weight: .medium))
-                    Text("Quit", bundle: .module).font(.system(size: 11))
+        HStack(spacing: 0) {
+            if canCheckForUpdates {
+                Button(action: onCheckUpdates) {
+                    Text(verbatim: "v\(version) · ") + Text("Check for Updates", bundle: .module)
                 }
-                .foregroundStyle(Theme.Text.t2)
+                .buttonStyle(FooterButtonStyle())
+            } else {
+                // A development build can't check for updates: only the version.
+                Text(verbatim: "v\(version)")
+                    .modifier(FooterText(hovering: false))
             }
-            .buttonStyle(.pressable)
+            Spacer(minLength: Layout.iconGap)
+            Button(action: onQuit) {
+                Text("Quit", bundle: .module)
+            }
+            .buttonStyle(FooterButtonStyle())
         }
-        .padding(.horizontal, Layout.inset)
-        .padding(.vertical, 8)
-        .overlay(hairline, alignment: .top)
+        .padding(.horizontal, Layout.inset - Layout.footerButtonPadding)
+        .frame(height: Layout.footerHeight)
+        .overlay(alignment: .top) {
+            // Full width: it sets the footer apart from the groups.
+            Rectangle().fill(Theme.Line.l2).frame(height: 1)
+        }
     }
 }
 
-/// A menu row with a hover highlight, matching the feel of a native menu item.
-private struct HoverRow<Content: View>: View {
+/// A grouped card on the menu's glass: the clip cards' glass pane (`glassCard`) with a hairline. Its
+/// rows' hover fills are clipped to its corners.
+private struct MenuGroup<Content: View>: View {
     @ViewBuilder var content: Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+        VStack(spacing: 0) { content }
+            .background(Theme.Surface.glassCard)
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(Theme.Line.l2, lineWidth: 1) }
+    }
+}
+
+private extension View {
+    /// A row in a group: content on the menu's grid, at least `rowHeight` tall (the text column adds
+    /// `rowPadding` above and below itself).
+    func menuRowFrame() -> some View {
+        padding(.horizontal, StatusMenuView.Layout.groupPadding)
+            .frame(maxWidth: .infinity, minHeight: StatusMenuView.Layout.rowHeight, alignment: .leading)
+    }
+}
+
+/// The icon column and the text after it: a title, and under it a detail line when there is one.
+/// Under the pointer (`MenuRow`) the gray parts step up to `t1` (docs/DESIGN.md "悬停"); a `warn` icon
+/// keeps its color, since only icons carry it.
+private struct RowLabel: View {
+    let icon: String
+    var warn = false
+    let title: String
+    var detail: String?
+    @Environment(\.menuRowLifted) private var lifted
+
+    var body: some View {
+        HStack(spacing: StatusMenuView.Layout.iconGap) {
+            Image(systemName: icon)
+                .font(.system(size: Theme.FontSize.body))
+                .foregroundStyle(warn ? Theme.Semantic.warn : lifted ? Theme.Text.t1 : Theme.Text.t2)
+                .frame(width: StatusMenuView.Layout.iconColumn)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.system(size: Theme.FontSize.body))
+                    .foregroundStyle(Theme.Text.t1)
+                if let detail {
+                    Text(detail)
+                        .font(.system(size: Theme.FontSize.subheadline))
+                        .foregroundStyle(lifted ? Theme.Text.t1 : Theme.Text.t2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.vertical, StatusMenuView.Layout.rowPadding)
+        }
+        // The text takes the room it needs before the spacer; it wraps only when the row has none left.
+        .layoutPriority(1)
+    }
+}
+
+/// The trailing mark of a row that leads somewhere else; `t1` under the pointer, like the row's label.
+private struct RowChevron: View {
+    @Environment(\.menuRowLifted) private var lifted
+
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: Theme.FontSize.subheadline, weight: .semibold))
+            .foregroundStyle(lifted ? Theme.Text.t1 : Theme.Text.t2)
+    }
+}
+
+/// Whether the pointer is over the `MenuRow` a view is in.
+private struct MenuRowLiftedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private extension EnvironmentValues {
+    var menuRowLifted: Bool {
+        get { self[MenuRowLiftedKey.self] }
+        set { self[MenuRowLiftedKey.self] = newValue }
+    }
+}
+
+/// A row in a group that does something when clicked. It has no pane of its own, so under the pointer
+/// an `l1` one appears and its gray parts step up to `t1` (docs/DESIGN.md "悬停"): on the pane, `t2`
+/// would fall under 4.5:1 over a white desktop.
+private struct MenuRow<Content: View>: View {
     var action: () -> Void
+    @ViewBuilder var content: Content
     @State private var hovering = false
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
-            content
-                .padding(.horizontal, StatusMenuView.Layout.rowPadding)
-                .frame(height: StatusMenuView.Layout.rowHeight)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)
-                        .fill(hovering && isEnabled ? Theme.Line.l1 : Color.clear)
-                )
+            HStack(spacing: StatusMenuView.Layout.iconGap) { content }
+                .environment(\.menuRowLifted, hovering)
+                .menuRowFrame()
+                .background(hovering ? Theme.Line.l1 : Color.clear)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
@@ -293,12 +376,52 @@ private struct HoverRow<Content: View>: View {
     }
 }
 
-/// A small non-interactive switch indicator (the row owns the tap), drawn to read as a settings toggle.
+/// A footer button: gray text with no pane. Under the pointer an `l1` pane appears and the text steps
+/// up to `t1` (docs/DESIGN.md "悬停").
+private struct FooterButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        FooterButtonFace(configuration: configuration)
+    }
+}
+
+private struct FooterButtonFace: View {
+    let configuration: ButtonStyleConfiguration
+    @State private var hovering = false
+
+    var body: some View {
+        configuration.label
+            .modifier(FooterText(hovering: hovering))
+            .background(hovering ? Theme.Line.l1 : Color.clear,
+                        in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
+            .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
+            .onHover { hovering = $0 }
+            .animation(Theme.Motion.ease, value: hovering)
+    }
+}
+
+/// The footer's type, and the room for a hover pane around it.
+private struct FooterText: ViewModifier {
+    let hovering: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: Theme.FontSize.callout).monospacedDigit())
+            .foregroundStyle(hovering ? Theme.Text.t1 : Theme.Text.t2)
+            .padding(.horizontal, StatusMenuView.Layout.footerButtonPadding)
+            .frame(height: StatusMenuView.Layout.footerButtonHeight)
+    }
+}
+
+/// A small switch drawn on the row (the row owns the click). On is the bright end of the neutral
+/// ladder, not ember: a `t1` track under a `coal` knob (docs/DESIGN.md "强调色与着色").
 private struct MiniSwitch: View {
     let isOn: Bool
+
     var body: some View {
         Capsule()
-            .fill(isOn ? Theme.accent : Theme.Line.l4)
+            .fill(isOn ? Theme.Text.t1 : Theme.Line.l4)
             .frame(width: 26, height: 15)
             .overlay(
                 Circle().fill(isOn ? Theme.Surface.coal : Theme.Text.t1).padding(2),

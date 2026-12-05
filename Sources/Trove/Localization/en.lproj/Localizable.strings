@@ -12,16 +12,18 @@
 
 /* Menu bar */
 "Show Trove" = "Show Trove";
+"Show Trove (%@)" = "Show Trove (%@)";
 "Link Previews" = "Link Previews";
 "Run in Background" = "Run in Background";
 "Quit" = "Quit";
 "Check for Updates" = "Check for Updates";
-"Needs %@ permission" = "Needs %@ permission";
+"Update" = "Update";
+"Update to v%@" = "Update to v%@";
+"Needs %@" = "Needs %@";
 "Allow Clipboard Access" = "Allow Clipboard Access";
 "Allow Trove in Paste from Other Apps" = "Allow Trove in Paste from Other Apps";
 "1 clip kept" = "1 clip kept";
 "%lld clips kept" = "%lld clips kept";
-"Local · MIT" = "Local · MIT";
 
 /* Panel */
 "Nothing here yet" = "Nothing here yet";
