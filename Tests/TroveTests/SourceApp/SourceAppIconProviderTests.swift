@@ -18,8 +18,8 @@ struct SourceAppIconProviderTests {
     @Test func takesTheIconsStrongestHue() throws {
         let finder = Clip(text: "a", sourceApp: "Finder", sourceAppPath: "/System/Library/CoreServices/Finder.app")
         let color = SourceAppIconProvider.sourceColor(for: finder, fallback: .red)
-        let hue = try #require(hue(color))
-        #expect((0.5...0.7).contains(hue), "hue \(hue)")
+        let measured = try #require(hue(color))
+        #expect((0.5...0.7).contains(measured), "hue \(measured)")
         #expect(SourceAppIconProvider.sourceColor(for: finder, fallback: .red) == color)
     }
 
