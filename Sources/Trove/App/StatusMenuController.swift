@@ -129,7 +129,7 @@ final class StatusMenuController {
         panel.contentViewController = hosting
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true                    // follows the rounded glass content -> a rounded shadow
+        panel.hasShadow = true                    // follows the rounded opaque content -> a rounded shadow
         panel.level = .popUpMenu
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isReleasedWhenClosed = false

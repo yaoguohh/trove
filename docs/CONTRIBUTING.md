@@ -25,7 +25,7 @@ ad-hoc 签名，designated requirement 固定为 bundle id，所以重复打包�
 swift test                                  # 全部
 swift test --skip PanelControllerTests      # 跳过会在屏幕上弹出面板的那组
 bash scripts/check-localization.sh          # 文案键检查（CI 也会跑）
-bash scripts/audit-layout.sh                # 布局测量，改了界面就跑（见 DESIGN.md"对齐"）
+bash scripts/audit-layout.sh                # 布局测量，改了布局才跑，只改颜色不用（见 DESIGN.md"对齐"）
 ```
 
 - `PanelControllerTests` 会真实显示面板窗口，跑的时候屏幕上会闪一下。

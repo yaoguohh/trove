@@ -11,21 +11,27 @@ enum Theme {
     enum Surface {
         /// Ground: inspector background.
         static let coal = Color(hex: 0x121419)
-        /// Opaque panes: the peek bubble, the welcome window's permission card, a dragged card's image.
+        /// Opaque panes: the peek bubble, the welcome window's permission card, a dragged card's image,
+        /// the status menu's ground (ADR 0035).
         static let card = Color(hex: 0x1A1E25)
-        /// A small control laid over content: the rename button's disc on a card.
+        /// A small control laid over content (`FloatingDisc`): the rename button on a card, the peek
+        /// bubble's expand hint.
         static let raise = Color(hex: 0x252932)
         /// A clip card on the panel's glass, as Tern's dark cards: the text color at 6%, so the glass
         /// shows through and the card reads as a lighter pane of it rather than a dark hole.
         static let glassCard = Text.t1.opacity(0.06)
         /// A hovered or selected clip card: one step up.
         static let glassCardRaised = Text.t1.opacity(0.09)
+        /// A group sunk into the status menu's `card` ground: `coal` at 60%, five steps darker, edged
+        /// with an `l1` hairline (ADR 0035). The menu is opaque, so its groups can sink where a clip
+        /// card on glass would read as a hole.
+        static let sunken = coal.opacity(0.6)
         /// The plate behind a link's favicon. Favicons are drawn for light browser chrome, so a dark
         /// one would vanish on `card`; this is the only light surface in the app.
         static let faviconPlate = Color.white.opacity(0.92)
     }
 
-    /// The glass behind the panel and the status menu, as Tern's: the material blurs what is behind
+    /// The glass behind the panel and the copied notice, as Tern's: the material blurs what is behind
     /// the window, and the ground color covers it. The material alone turns light over a light desktop
     /// (#A7A2AB over white), where the text ladder, made for a dark ground, washes out. Tern has two
     /// strengths and so does Trove; `GlassTint` draws them, opaque when the system asks for less
@@ -36,8 +42,10 @@ enum Theme {
         /// material, 64% looks the same as Tern's window glass at its default settings (measured over
         /// white, gray and black: #47484C, #2F3136, #13151B).
         static let windowOpacity = 0.64
-        /// The status menu, as Tern's menus and popovers (`--pop-glass`).
-        static let menuOpacity = 0.88
+        /// The copied notice, as Tern's menus and popovers (`--pop-glass`). The status menu had it too
+        /// until it turned opaque (ADR 0035): its lighter ground, with a light desktop showing through,
+        /// left the update pill's ember under 4.5:1.
+        static let popOpacity = 0.88
     }
 
     /// Three text tiers.
@@ -95,19 +103,21 @@ enum Theme {
         static let warn = Color(hex: 0xEFB146)
     }
 
-    /// The identity hues: anthracite's bright terminal set, balanced against the dark card surface.
-    /// Pinboards pick one by name; a source app without a readable icon gets one by its name's hash.
+    /// The identity hues: anthracite's bright terminal hues with their chroma raised to 0.125–0.16 in
+    /// OKLCH (ADR 0036). As the terminal set, blue, teal and purple were half as vivid as red and read
+    /// as gray on an 11pt dot. Pinboards pick one by name; a source app without a readable icon gets
+    /// one by its name's hash.
     /// Never used for chrome or state — that is the accent's job. There is no orange: it was the
     /// accent itself, so an orange pinboard read as selected (pinboards stored as "orange" show yellow).
     enum Hue {
-        static let red = Color(hex: 0xEF7A72)
-        static let yellow = Color(hex: 0xF0D88A)
-        static let green = Color(hex: 0x9CC98A)
-        static let teal = Color(hex: 0x8CD0C2)
-        static let blue = Color(hex: 0x9CC2E8)
-        static let purple = Color(hex: 0xD0AADE)
+        static let red = Color(hex: 0xF27169)
+        static let yellow = Color(hex: 0xF3CE4B)
+        static let green = Color(hex: 0x82C764)
+        static let teal = Color(hex: 0x38CBB4)
+        static let blue = Color(hex: 0x50A4F1)
+        static let purple = Color(hex: 0xCA85E2)
         /// Only for pinboards created before v1.2.0, whose stored color name is "pink".
-        static let pink = Color(hex: 0xE2A3C0)
+        static let pink = Color(hex: 0xF080B8)
 
         static let all = [red, yellow, green, teal, blue, purple]
     }

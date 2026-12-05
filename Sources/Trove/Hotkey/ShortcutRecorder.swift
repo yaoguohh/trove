@@ -1,27 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// A compact rounded key-cap badge, e.g. ⇧ ⌘ V — sized to sit inline on a menu row.
-struct KeyCapView: View {
-    let symbol: String
-
-    var body: some View {
-        Text(symbol)
-            .font(.system(size: Theme.FontSize.subheadline, weight: .medium, design: .rounded))
-            .frame(minWidth: 15, minHeight: 19)
-            .padding(.horizontal, 3)
-            .foregroundStyle(Theme.Text.t1)
-            .background(Theme.Line.l1, in: RoundedRectangle(cornerRadius: Theme.Radius.keycap, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.keycap, style: .continuous)
-                    .strokeBorder(Theme.Line.l2, lineWidth: 1)
-            }
-    }
-}
-
-/// Records a global shortcut, showing key-cap badges and the live-held modifiers
-/// while recording (Escape cancels). A combo it can't take beeps and shakes the pill; a recorded one
-/// lands in place.
+/// Records a global shortcut, written as the system's menus write one ("⇧⌘V"), with the live-held
+/// modifiers while recording (Escape cancels). A combo it can't take beeps and shakes the pill; a
+/// recorded one lands in place.
 struct ShortcutRecorder: View {
     @ObservedObject var settings: AppSettings
 
@@ -33,20 +15,20 @@ struct ShortcutRecorder: View {
     @State private var refusals = 0
     /// The ember line dimmed down the ladder for a moment, with a refusal.
     @State private var refused = false
-    /// The new key caps just recorded, still above their place.
+    /// The shortcut just recorded, still above its place.
     @State private var landing = false
 
     /// The cancel / reset button's square, left of the pill.
     private static let slot: CGFloat = 18
-    /// The pill's room around its key caps, for its outline.
+    /// The pill's room around its text, for its outline.
     private static let pillPadding: CGFloat = 5
 
     var body: some View {
         HStack(spacing: 6) {
             // One affordance left of the pill: cancel while recording, otherwise reset, offered only when
             // the shortcut isn't the default already. An empty slot of the same size stands in for it, so
-            // the row's title keeps its room when it comes and goes. It is on the left so the key caps
-            // never move: they stay on the row's content edge, in line with the switches.
+            // the row's title keeps its room when it comes and goes. It is on the left so the shortcut
+            // never moves: it stays on the row's content edge, in line with the switches.
             if isRecording || settings.shortcut != .defaultShowPanel {
                 Button {
                     isRecording ? stopRecording() : (settings.shortcut = .defaultShowPanel)
@@ -64,8 +46,8 @@ struct ShortcutRecorder: View {
                 Color.clear.frame(width: Self.slot, height: Self.slot)
             }
 
-            // The shortcut shown as a compact pill of key caps; click to (re)record. While recording it
-            // shows the live-held modifiers, or "Recording" until the first modifier goes down.
+            // The shortcut in gray, as a menu writes one (ADR 0035); click to (re)record. While recording
+            // it shows the live-held modifiers, or "Recording" until the first modifier goes down.
             Button {
                 isRecording ? stopRecording() : startRecording()
             } label: {
@@ -79,26 +61,20 @@ struct ShortcutRecorder: View {
                                 .foregroundStyle(Theme.accent)
                                 .inkCentered(recording, font: font)
                         } else {
-                            ForEach(Array(liveModifierSymbols.enumerated()), id: \.offset) { _, symbol in
-                                KeyCapView(symbol: symbol)
-                            }
+                            ShortcutText(symbols: liveModifierSymbols, lifted: true)
                         }
                     } else {
-                        HStack(spacing: 3) {
-                            ForEach(Array(settings.shortcut.symbols.enumerated()), id: \.offset) { _, symbol in
-                                KeyCapView(symbol: symbol)
-                            }
-                        }
+                        ShortcutText(symbols: settings.shortcut.symbols, lifted: hovering)
                         // Recorded: from `Motion.scale` and a nudge above, as `popIn`; not on reduced motion.
                         .scaleEffect(landing && !Theme.Motion.reduce ? Theme.Motion.scale : 1)
                         .offset(y: landing && !Theme.Motion.reduce ? -Theme.Motion.Nudge.small : 0)
                     }
                 }
-                // Fixed min size so the pill doesn't jump between the idle chips and the recording
-                // prompt; the key caps keep to its trailing edge. At rest only the key caps show; the
-                // pill's outline comes up the line ladder under the pointer (`l3`) and turns ember while
-                // recording, the one "now" in the menu.
-                .frame(minWidth: 58, minHeight: 25, alignment: .trailing)
+                // As wide as what it shows, so the reset glyph stays next to the shortcut; it grows
+                // leftward for the recording prompt, the text kept to its trailing edge. At rest only the
+                // text shows; the pill's outline comes up the line ladder under the pointer (`l3`) and
+                // turns ember while recording, the one "now" in the menu.
+                .frame(minHeight: 25, alignment: .trailing)
                 .padding(.horizontal, Self.pillPadding)
                 .overlay {
                     RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)
@@ -112,8 +88,8 @@ struct ShortcutRecorder: View {
             .onHover { hovering = $0 }
             .animation(Theme.Motion.ease, value: hovering)
         }
-        // The recorder ends where its key caps do (ADR 0017): the pill's padding and outline hang past
-        // that edge, so the caps sit on a row's content edge like a switch.
+        // The recorder ends where its text does (ADR 0017): the pill's padding and outline hang past
+        // that edge, so the shortcut sits on a row's content edge like a switch.
         .padding(.trailing, -Self.pillPadding)
         .onDisappear {
             stopRecording()
@@ -173,6 +149,19 @@ struct ShortcutRecorder: View {
     }
 }
 
+/// The shortcut as the system's menus write it, e.g. "⇧⌘V": the row's type, `t2` at rest so it stays
+/// back with the row's other gray parts, `t1` under the pointer and while recording (docs/DESIGN.md "悬停").
+private struct ShortcutText: View {
+    let symbols: [String]
+    let lifted: Bool
+
+    var body: some View {
+        Text(verbatim: symbols.joined())
+            .font(.system(size: Theme.FontSize.body))
+            .foregroundStyle(lifted ? Theme.Text.t1 : Theme.Text.t2)
+    }
+}
+
 /// The recorder's pill shaking its head (`Theme.Motion.Shake`): each refusal moves `refusals` up by one,
 /// and the fraction on the way there is how far into that shake it is, so at rest it is still.
 struct RecorderShake: GeometryEffect {
@@ -190,8 +179,8 @@ struct RecorderShake: GeometryEffect {
     }
 }
 
-/// The recorder's cancel / reset glyph: `t2`, which keeps 3:1 on the status menu's group card where
-/// `t3` doesn't, stepping up to `t1` under the pointer (docs/DESIGN.md "悬停").
+/// The recorder's cancel / reset glyph: `t2`, as the row's other gray parts, stepping up to `t1` under
+/// the pointer (docs/DESIGN.md "悬停").
 private struct RecorderGlyphButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         RecorderGlyphFace(configuration: configuration)

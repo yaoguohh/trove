@@ -29,7 +29,8 @@ final class PanelController {
     let model: PanelViewModel
     private lazy var inspector = InspectorController(files: store.files)
     private lazy var noticeWindow = NoticeWindow()
-    private lazy var peek = PeekController(files: store.files)
+    /// Readable for the layout audit, which shows the peek's expand hint.
+    private(set) lazy var peek = PeekController(files: store.files)
     /// True while the animated fade-out is in flight, so a second dismissal can't re-arm its
     /// completion and order out a panel the user just re-summoned.
     private var isHiding = false

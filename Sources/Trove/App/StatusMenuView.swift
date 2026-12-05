@@ -92,11 +92,12 @@ struct StatusMenuView: View {
         .fixedSize(horizontal: false, vertical: true)
         // Tern's `popIn` for the content; the window only fades (`NSWindow.fadeIn`).
         .popIn(nudge: -Theme.Motion.Nudge.small)
-        // The clipboard panel's material under the menu-strength tint, as Tern's menus.
-        .background(GlassTint(opacity: Theme.Glass.menuOpacity))
-        .background(GlassBackground())
-        // Round the whole thing (glass + content): the borderless panel has no chrome of its own, and
-        // its window shadow follows this rounded opaque shape.
+        // Opaque `card`, not glass (ADR 0035): the same before every desktop, with its groups sunk into
+        // it. Glass lightened to match would let a light desktop push it lighter still, past what the
+        // ember of the update pill can stand out on.
+        .background(Theme.Surface.card)
+        // Round the whole thing: the borderless panel has no chrome of its own, and its window shadow
+        // follows this rounded opaque shape.
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
@@ -282,7 +283,7 @@ struct StatusMenuView: View {
     /// Between two rows of a group: from where the text starts to where the content ends, as in the
     /// welcome window's permission card.
     private var rowHairline: some View {
-        Rectangle().fill(Theme.Line.l2).frame(height: 1)
+        Rectangle().fill(Theme.Line.l1).frame(height: 1)
             .padding(.leading, Layout.textStart)
             .padding(.trailing, Layout.groupPadding)
     }
@@ -316,22 +317,22 @@ struct StatusMenuView: View {
         .frame(height: Layout.footerHeight)
         .overlay(alignment: .top) {
             // Full width: it sets the footer apart from the groups.
-            Rectangle().fill(Theme.Line.l2).frame(height: 1)
+            Rectangle().fill(Theme.Line.l1).frame(height: 1)
         }
     }
 }
 
-/// A grouped card on the menu's glass: the clip cards' glass pane (`glassCard`) with a hairline. Its
-/// rows' hover fills are clipped to its corners.
+/// A group sunk into the menu's ground (`sunken`) with an `l1` hairline, as the lines between its rows
+/// (ADR 0035). Its rows' hover fills are clipped to its corners.
 private struct MenuGroup<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
         VStack(spacing: 0) { content }
-            .background(Theme.Surface.glassCard)
+            .background(Theme.Surface.sunken)
             .clipShape(shape)
-            .overlay { shape.strokeBorder(Theme.Line.l2, lineWidth: 1) }
+            .overlay { shape.strokeBorder(Theme.Line.l1, lineWidth: 1) }
     }
 }
 
@@ -435,7 +436,8 @@ private struct MenuRow<Content: View>: View {
 }
 
 /// A small switch drawn on the row (the row owns the click). On is the bright end of the neutral
-/// ladder, not ember: a `t1` track under a `coal` knob (docs/DESIGN.md "强调色与着色").
+/// ladder, not ember: a `t1` track under a `coal` knob (docs/DESIGN.md "强调色与着色"). Off stays back
+/// with the row's other gray parts: an `l3` track under a `t2` knob (ADR 0035).
 private struct MiniSwitch: View {
     let isOn: Bool
 
@@ -443,11 +445,11 @@ private struct MiniSwitch: View {
         // The colors ease and the knob slides: under reduced motion the knob lands at once while the
         // colors still fade.
         Capsule()
-            .fill(isOn ? Theme.Text.t1 : Theme.Line.l4)
+            .fill(isOn ? Theme.Text.t1 : Theme.Line.l3)
             .animation(Theme.Motion.ease, value: isOn)
             .frame(width: 26, height: 15)
             .overlay(
-                Circle().fill(isOn ? Theme.Surface.coal : Theme.Text.t1)
+                Circle().fill(isOn ? Theme.Surface.coal : Theme.Text.t2)
                     .animation(Theme.Motion.ease, value: isOn)
                     .padding(2),
                 alignment: isOn ? .trailing : .leading

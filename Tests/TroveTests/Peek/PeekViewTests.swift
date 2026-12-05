@@ -70,7 +70,7 @@ struct PeekBubbleSizeTests {
     func isAsTallAsTheTextIsDrawn(text: String) {
         let item = Clip(text: text, sourceApp: "X")
         let size = PeekController.bubbleSize(for: item, files: files, maxContentW: 600, maxContentH: 2000)
-        let width = size.width - PeekController.hintGap - PeekController.hintWidth - PeekController.contentInset * 2
+        let width = size.width - PeekController.contentInset * 2
         let renderer = ImageRenderer(content: PeekController.bubbleText(for: item)
             .frame(width: width, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true))

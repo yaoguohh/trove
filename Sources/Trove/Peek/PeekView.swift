@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// Presentation counter the controller bumps on each show so the bubble view replays its entrance.
+/// The bubble's presentation state, kept by the controller: a counter it bumps on each show so the
+/// bubble view replays its entrance, and whether the pointer is over the bubble, which it clears on
+/// each show because a window ordered out gets no hover exit.
 @MainActor
 final class PeekPopState: ObservableObject {
     @Published var generation = 0
+    @Published var hovering = false
 }
 
 /// The bubble's SwiftUI content: the selected clip in a rounded card with a tail. The controller
@@ -32,12 +35,16 @@ struct PeekView: View {
         return ZStack {
             BubbleTailShape(tailHeight: tail).fill(Theme.Surface.card)
             BubbleTailShape(tailHeight: tail).stroke(Theme.Line.l2, lineWidth: 1)
-            HStack(alignment: .top, spacing: PeekController.hintGap) {
-                content(for: item)
-                expandHint(item)
-            }
-            .padding(PeekController.contentInset)
-            .padding(.bottom, tail) // keep content clear of the tail notch
+            content(for: item)
+                .padding(PeekController.contentInset)
+                .padding(.bottom, tail) // keep content clear of the tail notch
+        }
+        // Over the content's top-right corner, only while the pointer is over the bubble: at rest the
+        // content has the bubble's whole width (ADR 0033).
+        .overlay(alignment: .topTrailing) {
+            expandHint(item)
+                .opacity(pop.hovering ? 1 : 0)
+                .animation(Theme.Motion.ease, value: pop.hovering)
         }
         .compositingGroup()
         .shadow(Theme.Shadow.floating)
@@ -49,12 +56,13 @@ struct PeekView: View {
                 .buttonStyle(.plain)
                 .help(String(localized: "Open Full Preview", bundle: .module))
         }
+        .onHover { pop.hovering = $0 }
     }
 
     /// A small ↗/⤢ glyph hinting the peek is clickable-to-expand. ↗ for a single URL (opens the
     /// browser), the in-place expand glyph otherwise (opens the inspector) — mirroring what the
-    /// tap will actually do via `PanelController.showInspector`. Tiny and tertiary so it never
-    /// dominates the bubble; it ends on the content's right edge and centers on the first text line.
+    /// tap will actually do via `PanelController.showInspector`. On a `FloatingDisc` concentric with
+    /// the bubble's top-right corner; the click itself goes to the bubble.
     private func expandHint(_ item: Clip) -> some View {
         let opensInBrowser: Bool
         if case .openURL = InspectorRenderer.expandAction(for: item.text, kind: item.kind) {
@@ -64,8 +72,8 @@ struct PeekView: View {
         }
         return Image(systemName: opensInBrowser ? "arrow.up.right" : "arrow.up.left.and.arrow.down.right")
             .font(.system(size: Theme.FontSize.subheadline, weight: .semibold))
-            .foregroundStyle(Theme.Text.t3)
-            .frame(width: PeekController.hintWidth, height: PeekController.textLines.lineHeight, alignment: .trailing)
+            .floatingDisc()
+            .padding([.top, .trailing], PeekController.hintInset)
             .allowsHitTesting(false)
     }
 

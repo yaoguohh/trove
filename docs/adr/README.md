@@ -37,6 +37,10 @@
 | [0030](0030-copied-notice.md) | 面板关闭以后的「已复制」提示，按时间消失 |
 | [0031](0031-latin-x-height-centering.md) | 以小写为主的西文按 x 高那一带居中，整行上移；按显示的文字判定，判定只有一处 |
 | [0032](0032-cap-counts-plain-history.md) | 历史上限只算普通历史，置顶的和收藏板里的不计入 |
+| [0033](0033-peek-hint-on-hover.md) | Peek 气泡的展开提示悬停时才出现，浮在右上角，不占一列 |
+| [0034](0034-login-item-not-found-is-off.md) | 登录项报 `notFound` 时按「关」显示，开发版改看是不是在 `.app` 里运行 |
+| [0035](0035-status-menu-opaque-card.md) | 状态菜单改成不透明的 card：分组凹进，线条和行尾控件压暗 |
+| [0036](0036-vivid-identity-hues.md) | 身份色提高彩度：色相照旧，彩度拉到 0.125–0.16 |
 
 ## 新增一篇
 

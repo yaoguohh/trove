@@ -864,8 +864,8 @@ struct LayoutAuditTests {
         let (window, _) = try await Self.showStatusMenu(missing: missing, updateVersion: update ? Self.auditUpdateVersion : nil,
                                                         openAtLogin: missing ? .needsApproval : update ? .on : .off)
         let content = try #require(window.contentView)
-        Self.hideGlass(in: content)
-        let canvas = AuditCanvas(name: missing ? "status-menu" : update ? "status-menu-update" : "status-menu-ready", view: content, backdrop: NSColor(Theme.Surface.coal))
+        // The menu's ground is opaque `card` (ADR 0035): no glass to hide, and it is what's outside the groups.
+        let canvas = AuditCanvas(name: missing ? "status-menu" : update ? "status-menu-update" : "status-menu-ready", view: content, backdrop: NSColor(Theme.Surface.card))
         let report = Self.report
         let W = canvas.size.width
         let H = canvas.size.height
@@ -983,16 +983,16 @@ struct LayoutAuditTests {
                     let middle = Self.checkTextMiddle(canvas, "\(label) 文字", box: text, bg: fill, text: title, font: .systemFont(ofSize: Theme.FontSize.body), reference: icon.midY, against: "行图标中心")
                     report.check("\(label) 文字中线 y（行中线）", middle, (top + bottom) / 2, tolerance: AuditReport.glyphCenterTolerance)
                 }
-                // The trailing control ends on the content edge: the chevron, the switch, the shortcut's
-                // key caps. The caps' edge is a shape's, not a glyph's, so it gets the plain tolerance;
-                // with a shortcut that isn't the default, the reset button is left of them.
+                // The trailing control ends on the content edge: the chevron, the switch, the shortcut
+                // (gray text, so a glyph's edge); with a shortcut that isn't the default, the reset
+                // button is left of it.
                 if parts.count > 2, let end = parts.last {
                     rights.append((label, W - end.maxX))
                     if label == "快捷键" {
-                        report.check("快捷键 键帽右缘（距菜单右缘）", W - end.maxX, grid.inset)
+                        report.check("快捷键 文字右缘（距菜单右缘）", W - end.maxX, grid.inset, tolerance: AuditReport.glyphTolerance)
                         if missing, parts.count > 3 {
                             let reset = parts[parts.count - 2]
-                            report.info("快捷键 恢复默认 ↺ 到键帽", String(format: "%.1f", end.minX - reset.maxX))
+                            report.info("快捷键 恢复默认 ↺ 到快捷键", String(format: "%.1f", end.minX - reset.maxX))
                         }
                     }
                 }
@@ -1255,7 +1255,7 @@ struct LayoutAuditTests {
     // MARK: Copied notice
 
     /// The notice after the panel has gone (docs/DESIGN.md "轻提示"): the toast's capsule, without an
-    /// action, on the menu glass, centered where the panel was, with nothing in color.
+    /// action, on the pop glass, centered where the panel was, with nothing in color.
     @Test func copiedNotice() async throws {
         guard let output = try Self.prepare() else { return }
         let report = Self.report
@@ -1424,35 +1424,62 @@ struct LayoutAuditTests {
             try await Task.sleep(for: .milliseconds(700))
             // On black: the bubble's dark shadow then can't pass for part of the bubble.
             let peek = PeekController.self
-            report.section("预览气泡（空格）", String(format: "内边距 %.0f，提示列宽 %.0f、与内容相隔 %.0f。", peek.contentInset, peek.hintWidth, peek.hintGap))
-            /// The bubble, its text and its hint; the hint has its own column at the top-right.
-            func measure(_ canvas: AuditCanvas, _ name: String) -> (bubble: Box, text: Box?, hint: Box?, lines: [Box], fill: RGB) {
+            report.section("预览气泡（空格）", String(format: "内边距 %.0f。展开提示只在悬停时出现，%.0f 的圆底和气泡圆角同心，离上边和右边各 %.0f。", peek.contentInset, FloatingDisc.size, peek.hintInset))
+            /// The bubble's outline, whose hairline straddles it so the visible edge is half a point
+            /// outside, and the center of the hint's disc, concentric with the outline's top-right corner.
+            func hintDisc(_ bubble: Box) -> (outline: CGRect, center: CGPoint) {
+                let outline = CGRect(x: bubble.minX + 0.5, y: bubble.minY + 0.5, width: bubble.width - 1, height: bubble.height - 1)
+                return (outline, CGPoint(x: outline.maxX - Theme.Radius.panel, y: outline.minY + Theme.Radius.panel))
+            }
+            /// The bubble and its text at rest: no hint, so the text has the bubble's whole width.
+            func measure(_ canvas: AuditCanvas, _ name: String) -> (bubble: Box, text: Box?, lines: [Box], fill: RGB) {
                 let margin = peek.shadowMargin
                 let bubble = Self.shape(canvas, row: CGPoint(x: margin + 3, y: margin + 24), column: CGPoint(x: canvas.size.width / 2, y: margin + 3), outside: canvas.backdrop)
                 canvas.mark(bubble, .systemTeal)
                 let fill = canvas.color(at: CGPoint(x: bubble.minX + 4, y: bubble.minY + 24))
-                // Regions kept clear of the rounded corners, whose edge line would read as content.
-                let column = bubble.maxX - peek.contentInset - peek.hintWidth - peek.hintGap / 2
-                let body = CGRect(x: bubble.minX + 10, y: bubble.minY + 3, width: column - bubble.minX - 10, height: bubble.height - peek.tailHeight - 6)
+                // A region kept clear of the rounded corners, whose edge line would read as content.
+                let body = CGRect(x: bubble.minX + 10, y: bubble.minY + 3, width: bubble.width - 20, height: bubble.height - peek.tailHeight - 6)
                 let lines = canvas.segments(in: body, axis: .vertical, bg: fill, minDiff: 25, gap: 2)
                 let text = canvas.ink(in: body, bg: fill, minDiff: 25)
-                let hint = canvas.ink(in: CGRect(x: column, y: bubble.minY + 8, width: bubble.maxX - 6 - column, height: peek.contentInset + peek.textLines.lineHeight - 4), bg: fill, minDiff: 25)
                 canvas.mark(text)
-                canvas.mark(hint, .systemYellow)
                 report.info("\(name) 气泡", String(format: "%.1f×%.1f，%d 行", bubble.width, bubble.height, lines.count))
-                report.line("\(name) 文字左边距 / 提示右边距（可见）", [("文字", text.map { $0.minX - bubble.minX }), ("提示", hint.map { bubble.maxX - $0.maxX })], tolerance: AuditReport.glyphTolerance)
-                if let first = lines.first {
-                    report.check("\(name) 提示 中心 y（首行字身中线）", hint?.midY, canvas.textLine(first, bg: fill).center)
-                }
-                return (bubble, text, hint, lines, fill)
+                report.check("\(name) 文字左边距（可见）", text.map { $0.minX - bubble.minX }, peek.contentInset, tolerance: AuditReport.glyphTolerance)
+                // Nothing where the hint's disc shows on hover: the part of the disc above the content.
+                let (outline, center) = hintDisc(bubble)
+                let discTop = CGRect(x: center.x - FloatingDisc.size / 2, y: outline.minY + 1, width: FloatingDisc.size, height: peek.contentInset - 2)
+                let inDisc = { (point: CGPoint) in hypot(point.x - center.x, point.y - center.y) <= FloatingDisc.size / 2 }
+                report.check("\(name) 静止时 提示圆底处的墨迹宽（不出现）", canvas.ink(in: discTop, bg: fill, within: inDisc, minDiff: 10)?.width ?? 0, 0)
+                return (bubble, text, lines, fill)
             }
             if let long = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel && $0 !== panel && $0.frame.minY >= panel.frame.maxY - 30 }) {
                 let canvas = AuditCanvas(name: "peek-long", view: try #require(long.contentView), backdrop: .black)
                 let m = measure(canvas, "长文字")
-                // The text column ends where the hint column begins.
-                report.check("长文字 文字右缘到提示列", m.text.map { m.bubble.maxX - peek.contentInset - peek.hintWidth - peek.hintGap - $0.maxX }, 0, tolerance: 6)
+                // The text runs to the right inset; ragged, so the longest line ends within a few points of it.
+                report.check("长文字 文字右缘到右内边距", m.text.map { m.bubble.maxX - peek.contentInset - $0.maxX }, 0, tolerance: 6)
                 canvas.crop(CGRect(x: canvas.size.width - 160, y: 0, width: 160, height: 70), "corner")
                 try canvas.write(to: output)
+
+                // Hovered, set on the state rather than by moving the pointer.
+                controller.peek.popState.hovering = true
+                try await Task.sleep(for: .milliseconds(400))
+                let hovered = AuditCanvas(name: "peek-hover", view: try #require(long.contentView), backdrop: .black)
+                let (outline, center) = hintDisc(m.bubble)
+                // The disc's top and right edges, scanned from just inside the bubble's hairline to a
+                // little past them: the insets there hold no text, and the glyph starts further in.
+                let reach = peek.hintInset + 2
+                let top = hovered.ink(in: CGRect(x: center.x - 0.5, y: outline.minY + 1.5, width: 1, height: reach), bg: m.fill, minDiff: 10, flatEdges: true)
+                let right = hovered.ink(in: CGRect(x: outline.maxX - 1.5 - reach, y: center.y - 0.5, width: reach, height: 1), bg: m.fill, minDiff: 10, flatEdges: true)
+                report.check("悬停 提示圆底 上边距（到气泡轮廓）", top.map { $0.minY - outline.minY }, peek.hintInset)
+                report.check("悬停 提示圆底 右边距（到气泡轮廓）", right.map { outline.maxX - $0.maxX }, peek.hintInset)
+                // The glyph, inside the square the disc's hairline encloses.
+                let discFill = hovered.color(at: CGPoint(x: center.x - FloatingDisc.size / 2 + 2.5, y: center.y))
+                let half = (FloatingDisc.size / 2 - 1) / 2.squareRoot() - 0.5
+                let glyph = hovered.ink(in: CGRect(x: center.x - half, y: center.y - half, width: half * 2, height: half * 2), bg: discFill, minDiff: 25)
+                hovered.mark(glyph, .systemYellow)
+                report.check("悬停 提示符号 中心 x（圆底中心）", glyph?.midX, center.x, tolerance: AuditReport.glyphCenterTolerance)
+                report.check("悬停 提示符号 中心 y（圆底中心）", glyph?.midY, center.y, tolerance: AuditReport.glyphCenterTolerance)
+                hovered.crop(CGRect(x: hovered.size.width - 160, y: 0, width: 160, height: 70), "corner")
+                try hovered.write(to: output)
             }
             _ = controller.handleKey(.space, [])
             _ = controller.handleKey(.rightArrow, [])
@@ -1658,7 +1685,7 @@ struct LayoutAuditTests {
     @Test func glass() async throws {
         guard let output = try Self.prepare() else { return }
         let report = Self.report
-        report.section("玻璃", "真实屏幕截图：窗口放在纯色窗口前，读空白处的玻璃颜色，按 WCAG 算各级文字的对比度。面板对标 Tern 的窗口玻璃，状态菜单对标 Tern 的菜单玻璃。")
+        report.section("玻璃", "真实屏幕截图：窗口放在纯色窗口前，读空白处的玻璃颜色，按 WCAG 算各级文字的对比度。面板对标 Tern 的窗口玻璃；状态菜单不是玻璃，是不透明的 card（ADR 0035），同样实拍，量它的底和凹进的分组。")
         let screenHeight = try #require(NSScreen.screens.first).frame.height
         let backdrops = [("白", NSColor.white), ("中灰", NSColor(white: 0.5, alpha: 1)), ("黑", NSColor.black)]
 
@@ -1763,17 +1790,14 @@ struct LayoutAuditTests {
             controller.hide()
         }
 
-        // The status menu: the menu glass, read in the header between the clip count and the show
-        // button; and a group card on it, read in the card's left padding, left of the icons. Both
-        // permissions are missing, so the card has warn icons.
+        // The status menu: its opaque `card` ground (ADR 0035), read in the header between the clip
+        // count and the show button; and a group sunk into it, read in the group's left padding, left
+        // of the icons. Both permissions are missing, so the group has warn icons. Opaque, the menu
+        // reads the same before every desktop; it is photographed all the same, as it ships.
         do {
             let (menu, _) = try await Self.showStatusMenu(missing: true, openAtLogin: .needsApproval)
             let content = try #require(menu.contentView)
-            // Where the cards are, from a render without the glass; then the glass shows again.
-            Self.hideGlass(in: content)
-            let groups = Self.statusMenuGroups(AuditCanvas(name: "status-menu-groups", view: content, backdrop: NSColor(Theme.Surface.coal)))
-            Self.hideGlass(in: content, false)
-            try await Task.sleep(for: .milliseconds(300))
+            let groups = Self.statusMenuGroups(AuditCanvas(name: "status-menu-groups", view: content, backdrop: NSColor(Theme.Surface.card)))
             let card = try #require(groups.first)
             let edge = StatusMenuView.Layout.groupInset
             let probes = [
@@ -1782,7 +1806,7 @@ struct LayoutAuditTests {
             ]
             for (backdrop, colors) in try await photograph(menu, "状态菜单", area: CGRect(origin: .zero, size: menu.frame.size), probes: probes) {
                 let (glass, group) = (colors[0], colors[1])
-                report.info("状态菜单 \(backdrop)色桌面前", "玻璃 \(glass.hex)，分组卡片 \(group.hex)；t3 在分组卡片上 \(String(format: "%.1f", t3.contrast(with: group)))，所以卡片上的图标用 t2")
+                report.info("状态菜单 \(backdrop)色桌面前", "底 \(glass.hex)，分组卡片 \(group.hex)；t3 在分组卡片上 \(String(format: "%.1f", t3.contrast(with: group)))")
                 report.atLeast("状态菜单 \(backdrop)色桌面 t1 对比度", t1.contrast(with: glass), 4.5)
                 report.atLeast("状态菜单 \(backdrop)色桌面 t2 对比度（页头数量、页脚）", t2.contrast(with: glass), 4.5)
                 report.atLeast("状态菜单 \(backdrop)色桌面 t3 对比度", t3.contrast(with: glass), 3)
@@ -1799,17 +1823,14 @@ struct LayoutAuditTests {
         }
 
         // The update pill in the status menu's header: its ember label (`Accent.label`) on its pane
-        // (`Control.fill` on the menu glass), read in the pill's left end, clear of the arrow and the
+        // (`Control.fill` on the menu's ground), read in the pill's left end, clear of the arrow and the
         // hairline. Under the pointer the pane steps up to `Control.hoverFill`; the pointer can't be put
-        // there, so that pane is the glass beside the pill with `hoverFill` laid on it.
+        // there, so that pane is the ground beside the pill with `hoverFill` laid on it.
         do {
             let (menu, _) = try await Self.showStatusMenu(missing: false, updateVersion: Self.auditUpdateVersion, openAtLogin: .on)
             let content = try #require(menu.contentView)
-            Self.hideGlass(in: content)
-            let canvas = AuditCanvas(name: "status-menu-update-header", view: content, backdrop: NSColor(Theme.Surface.coal))
+            let canvas = AuditCanvas(name: "status-menu-update-header", view: content, backdrop: NSColor(Theme.Surface.card))
             let header = Self.statusMenuHeader(canvas, above: try #require(Self.statusMenuGroups(canvas).first))
-            Self.hideGlass(in: content, false)
-            try await Task.sleep(for: .milliseconds(300))
             let pill = try #require(header.count > 3 ? header[header.count - 2] : nil)
             let text = header[1]
             let probes = [
@@ -1821,7 +1842,7 @@ struct LayoutAuditTests {
             for (backdrop, colors) in try await photograph(menu, "状态菜单-有更新", area: CGRect(origin: .zero, size: menu.frame.size), probes: probes) {
                 let (pane, glass) = (colors[0], colors[1])
                 let hover = glass.overlaid(with: hoverFill)
-                report.info("更新胶囊 \(backdrop)色桌面前", "胶囊底 \(pane.hex)（旁边的玻璃 \(glass.hex)），悬停 \(hover.hex)（按 hoverFill 叠加计算）")
+                report.info("更新胶囊 \(backdrop)色桌面前", "胶囊底 \(pane.hex)（旁边的菜单底 \(glass.hex)），悬停 \(hover.hex)（按 hoverFill 叠加计算）")
                 report.atLeast("更新胶囊 \(backdrop)色桌面 ember 字对比度", label.contrast(with: pane), 4.5)
                 report.atLeast("更新胶囊 \(backdrop)色桌面 ember 字对比度（悬停）", label.contrast(with: hover), 4.5)
             }
@@ -1829,11 +1850,13 @@ struct LayoutAuditTests {
         }
 
         // Buttons (`ControlButtonStyle`): the primary button's ember label on its neutral pane, at rest
-        // and one step up under the pointer. On the menu glass (where the update pill goes) it is
-        // photographed like the glass; on the welcome window's opaque surfaces it is rendered.
+        // and one step up under the pointer, on the opaque surfaces they sit on: the welcome window's,
+        // and `card`, which is also the status menu's ground (where the update pill goes). Opaque, they
+        // are rendered.
         do {
             let ember = RGB(NSColor(Theme.Control.primaryLabel))
             let probes = ControlButtonProbe<Color>.probes
+            let size = ControlButtonProbe<Color>.size
             func record(_ place: String, _ colors: [RGB]) {
                 let (rest, hover, bare) = (colors[0], colors[1], colors[2])
                 report.info("主按钮 \(place) 按钮底", "\(rest.hex)，悬停 \(hover.hex)；直接放在底上 ember \(String(format: "%.1f", ember.contrast(with: bare)))（\(bare.hex)）")
@@ -1841,23 +1864,7 @@ struct LayoutAuditTests {
                 report.atLeast("主按钮 \(place) ember 字对比度（悬停）", ember.contrast(with: hover), 4.5)
             }
 
-            let hosting = NSHostingView(rootView: ControlButtonProbe(surface: GlassTint(opacity: Theme.Glass.menuOpacity)))
-            let size = ControlButtonProbe<Color>.size
-            let window = KeyablePanel(contentRect: NSRect(x: 300, y: 300, width: size.width, height: size.height), styleMask: [.borderless], backing: .buffered, defer: false)
-            window.contentView = PanelChrome.makeGlassContainer(content: hosting, cornerRadius: Theme.Radius.panel)
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            window.level = .popUpMenu
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            window.hidesOnDeactivate = false
-            window.orderFront(nil)
-            try await Task.sleep(for: .milliseconds(700))
-            for (backdrop, colors) in try await photograph(window, "按钮-状态菜单", area: CGRect(origin: .zero, size: size), probes: probes) {
-                record("状态菜单玻璃 \(backdrop)色桌面", colors)
-            }
-            window.orderOut(nil)
-
-            for (place, surface) in [("欢迎窗口 coal", Theme.Surface.coal), ("欢迎窗口权限卡 card", Theme.Surface.card)] {
+            for (place, surface) in [("欢迎窗口 coal", Theme.Surface.coal), ("欢迎窗口权限卡、状态菜单 card", Theme.Surface.card)] {
                 let renderer = ImageRenderer(content: ControlButtonProbe(surface: surface))
                 renderer.scale = 2
                 let image = try #require(renderer.nsImage)

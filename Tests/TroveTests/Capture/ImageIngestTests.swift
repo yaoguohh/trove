@@ -20,4 +20,16 @@ struct ImageIngestTests {
         // PNG magic bytes.
         #expect(converted.prefix(4) == Data([0x89, 0x50, 0x4E, 0x47]))
     }
+
+    /// A Retina screenshot has twice as many pixels as points (144 dpi). Converted without its
+    /// resolution, it came back as many points as pixels and the peek drew it twice as large.
+    @Test func tiffPayloadKeepsItsSizeInPoints() throws {
+        let rep = makeBitmap(width: 40, height: 30)
+        rep.size = NSSize(width: 20, height: 15)
+        let tiff = try #require(rep.tiffRepresentation)
+        let converted = try #require(ImageIngest.pngData(from: PasteboardImagePayload(data: tiff, type: .tiff)))
+        let image = try #require(NSImage(data: converted))
+        #expect(image.size == NSSize(width: 20, height: 15))
+        #expect(image.representations.first?.pixelsWide == 40)
+    }
 }

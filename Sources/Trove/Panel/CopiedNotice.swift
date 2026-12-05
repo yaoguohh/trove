@@ -28,7 +28,7 @@ enum CopiedNotice: Equatable {
 }
 
 /// A toast in a window of its own, for a notice after the panel has gone: the `Toast` capsule on the
-/// menu's glass, centered where the panel was. It takes no clicks and never becomes key, so the app the
+/// pop glass, centered where the panel was. It takes no clicks and never becomes key, so the app the
 /// person is in keeps everything. It comes in as the glass windows do (the window fades, the content pops
 /// in), stays `dwell` and fades out: with nothing to wait for, time is what takes it away.
 @MainActor
@@ -115,7 +115,7 @@ final class NoticeWindow {
     }
 }
 
-/// The notice's content: a `Toast` without an action on the menu's glass.
+/// The notice's content: a `Toast` without an action on the pop glass (`popOpacity`).
 struct NoticeView: View {
     let message: String
     /// Replays the entrance when a new notice comes while one is up.
@@ -123,7 +123,7 @@ struct NoticeView: View {
 
     var body: some View {
         Toast(message: message)
-            .background(GlassTint(opacity: Theme.Glass.menuOpacity))
+            .background(GlassTint(opacity: Theme.Glass.popOpacity))
             .background(GlassBackground())
             .clipShape(Capsule())
             .popIn(trigger: generation, nudge: Theme.Motion.Nudge.small)

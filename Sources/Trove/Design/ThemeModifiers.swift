@@ -223,6 +223,23 @@ extension View {
     }
 }
 
+/// The disc a small control floats on over content, shown while the pointer is over that content: a
+/// card's rename button and the peek bubble's expand hint. `Surface.raise` with a hairline, under a
+/// `t2` glyph.
+enum FloatingDisc {
+    static let size: CGFloat = 22
+}
+
+extension View {
+    /// Sets the glyph on a `FloatingDisc`.
+    func floatingDisc() -> some View {
+        foregroundStyle(Theme.Text.t2)
+            .frame(width: FloatingDisc.size, height: FloatingDisc.size)
+            .background(Theme.Surface.raise, in: Circle())
+            .overlay { Circle().strokeBorder(Theme.Line.l2, lineWidth: 1) }
+    }
+}
+
 /// A text button with no pane: gray `callout` text that steps up to `t1` on an `l1` pane under the
 /// pointer (docs/DESIGN.md "悬停"), pressed to `Motion.scale`. The status menu's footer and the empty
 /// panel's way back.

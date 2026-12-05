@@ -235,8 +235,7 @@ struct ClipCardMetaRow: View {
                     .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
             }
             if let number {
-                // A key cap, as the status menu shows a shortcut; a shape, so centered on the name's
-                // capitals like the marks.
+                // A key cap: a shape, so centered on the name's capitals like the marks.
                 KeyCapView(symbol: "⌘\(number)")
                     .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
                     .transition(.opacity)

@@ -8,8 +8,21 @@ enum LoginItemStatus: Equatable {
     case off
     /// Registered, but it won't open at login until the user allows it in System Settings.
     case needsApproval
-    /// The system can't find Trove as a login item. So it is outside an app bundle: `swift run`, tests.
+    /// Trove isn't running from an app bundle (`swift run`, tests), so it can't be a login item.
     case unavailable
+}
+
+extension LoginItemStatus {
+    /// The status the system reports for Trove running from its app bundle.
+    init(_ status: SMAppService.Status) {
+        switch status {
+        case .enabled: self = .on
+        // The system has never seen Trove as a login item: it hasn't been turned on yet.
+        case .notRegistered, .notFound: self = .off
+        case .requiresApproval: self = .needsApproval
+        @unknown default: self = .unavailable
+        }
+    }
 }
 
 /// Trove as a login item. `SystemLoginItem` is the system's; tests pass their own, so they never touch
@@ -28,15 +41,13 @@ protocol LoginItem {
 @MainActor
 final class SystemLoginItem: LoginItem {
     private let service = SMAppService.mainApp
+    /// Only an app can be a login item. The system's status can't tell: it reports `notFound` both
+    /// outside an app bundle and for an app it has never registered (ADR 0034).
+    private let inAppBundle = Bundle.main.bundleURL.pathExtension == "app"
 
     var status: LoginItemStatus {
-        switch service.status {
-        case .enabled: .on
-        case .notRegistered: .off
-        case .requiresApproval: .needsApproval
-        case .notFound: .unavailable
-        @unknown default: .unavailable
-        }
+        guard inAppBundle else { return .unavailable }
+        return LoginItemStatus(service.status)
     }
 
     func register() throws {
@@ -53,14 +64,14 @@ final class SystemLoginItem: LoginItem {
         SMAppService.openSystemSettingsLoginItems()
     }
 
-    /// Outside an app bundle the system reports `notFound`, and nothing is passed on to it: a development
-    /// build or a test process never changes this machine's login items.
+    /// Outside an app bundle nothing is passed on to the system: a development build or a test process
+    /// never changes this machine's login items.
     private func requireAvailable() throws {
         guard status != .unavailable else { throw LoginItemError.unavailable }
     }
 }
 
 enum LoginItemError: Error {
-    /// The system can't find Trove as a login item (`LoginItemStatus.unavailable`).
+    /// Trove isn't running from an app bundle (`LoginItemStatus.unavailable`).
     case unavailable
 }

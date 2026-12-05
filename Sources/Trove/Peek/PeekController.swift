@@ -11,8 +11,10 @@ import SwiftUI
 final class PeekController {
     private let files: ClipFiles
     private var window: NSPanel?
-    /// Bumped on every present so the (persistent) bubble view replays its popIn.
-    private let popState = PeekPopState()
+    /// The (persistent) bubble view's presentation state, renewed on every present: a new popIn, no
+    /// hover. Not private: the layout audit sets `hovering` to measure the expand hint without moving
+    /// the pointer.
+    let popState = PeekPopState()
     /// Invoked when the bubble is clicked — opens the inspector for the peeked item.
     /// Wired by PanelController.
     var onExpand: ((Clip) -> Void)?
@@ -28,12 +30,11 @@ final class PeekController {
     static let contentInset: CGFloat = 14
     /// Gap between the tail tip and the panel's top edge.
     static let gap: CGFloat = 6
-    /// The expand hint's column at the content's top-right. It is laid out beside the content rather
-    /// than over it, so a long first line or an image corner never runs under it.
-    static let hintWidth: CGFloat = 12
-    static let hintGap: CGFloat = 8
-    /// The bubble's lines, set solid: 16pt at 13pt. The hint centers on the first line, and a capped
-    /// bubble ends on a whole line.
+    /// How far the expand hint's disc sits in from the bubble's top and right edges: concentric with
+    /// the bubble's corner. It floats over the content and shows only while the pointer is over the
+    /// bubble, so the content keeps the bubble's whole width (ADR 0033).
+    static var hintInset: CGFloat { Theme.Radius.panel - FloatingDisc.size / 2 }
+    /// The bubble's lines, set solid: 16pt at 13pt. A capped bubble ends on a whole line.
     static let textLines = TextLines(font: .systemFont(ofSize: Theme.FontSize.body))
 
     /// The bubble's text, as `PeekView` draws it and `bubbleSize` measures it: one view for both, so the
@@ -85,6 +86,7 @@ final class PeekController {
         window.orderFront(nil)
         // Tern's popIn: the window fades while the bubble content scales up and rises 3pt — see
         // PeekView.
+        popState.hovering = false
         popState.generation &+= 1
         window.fadeIn()
     }
@@ -157,27 +159,25 @@ final class PeekController {
     /// padding used in `PeekView` so the rendered content fills it exactly.
     static func bubbleSize(for item: Clip, files: ClipFiles, maxContentW: CGFloat, maxContentH: CGFloat) -> NSSize {
         let inset = contentInset
-        let hintColumn = hintGap + hintWidth
-        let maxW = maxContentW - hintColumn
         func wrap(_ w: CGFloat, _ h: CGFloat) -> NSSize {
-            NSSize(width: w + hintColumn + inset * 2, height: h + inset * 2 + tailHeight)
+            NSSize(width: w + inset * 2, height: h + inset * 2 + tailHeight)
         }
 
         if item.kind == .image {
             if let image = ImageCache.image(for: item, in: files), image.size.width > 0, image.size.height > 0 {
                 let fitted = ImageFit.size(
                     of: image.size,
-                    within: CGSize(width: maxW, height: maxContentH),
+                    within: CGSize(width: maxContentW, height: maxContentH),
                     atLeast: CGSize(width: 200, height: 130)
                 )
                 return wrap(fitted.width, fitted.height)
             }
             // Image kind but the backing file is gone → size for the "Image unavailable" placeholder
             // (rendered in PeekView), not for the empty text, so it isn't clipped.
-            return wrap(min(180, maxW), min(72, maxContentH))
+            return wrap(min(180, maxContentW), min(72, maxContentH))
         }
 
-        let cw = min(maxW, 432)
+        let cw = min(maxContentW, 432)
         let lines = textLines
         // Laid out by SwiftUI at the bubble's width, as it will be drawn: TextKit wraps and spaces lines
         // a little differently, which left a part-line or a missing line at the bottom.

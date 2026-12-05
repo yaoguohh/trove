@@ -440,22 +440,18 @@ struct PanelView: View {
     /// Hover affordance: a square.and.pencil button at the end of the card's meta row, over the time,
     /// centered on the row.
     private func renamePencil(for item: Clip, metrics: CardMetrics) -> some View {
-        let size: CGFloat = 22
-        return Button {
+        Button {
             model.startRenaming(item)
         } label: {
             Image(systemName: "square.and.pencil")
                 .font(.system(size: metrics.detailSize, weight: .semibold))
-                .foregroundStyle(Theme.Text.t2)
-                .frame(width: size, height: size)
-                .background(Theme.Surface.raise, in: Circle())
-                .overlay { Circle().strokeBorder(Theme.Line.l2, lineWidth: 1) }
+                .floatingDisc()
                 .contentShape(Circle())
         }
         .buttonStyle(.pressable)
         .help(String(localized: "Rename", bundle: .module))
         .padding(.trailing, metrics.contentInset - 4)
-        .padding(.top, metrics.metaSpace + (metrics.iconSize - size) / 2)
+        .padding(.top, metrics.metaSpace + (metrics.iconSize - FloatingDisc.size) / 2)
     }
 
     /// A 1:1 snapshot of the on-screen card, used as the drag preview so the floating image

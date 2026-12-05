@@ -1,6 +1,7 @@
 # 0026 登录时打开直接读写系统登录项，Trove 不另存一份
 
-- 状态：已采纳
+- 状态：已采纳（"系统报 `notFound` 时整行不显示""判断只看系统报的状态"和"`SystemLoginItem` 遇到 `notFound` 时直接抛错"
+  三条已被 [0034](0034-login-item-not-found-is-off.md) 取代：`notFound` 按「关」显示，开发版改看是不是在 `.app` 里运行）
 - 日期：2026-12-04
 - 依据：用户 2026-12-04 新加的功能，显示和提示的方案同日确认；接口以 Apple 的 Service Management 文档为准
 

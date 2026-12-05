@@ -14,11 +14,12 @@ enum ImageIngest {
     static let maxImageBytes = 64 * 1024 * 1024
 
     /// PNG passes through verbatim (what the source app produced — no decode, no re-encode).
-    /// Anything else is decoded once and encoded to PNG.
+    /// Anything else is re-encoded to PNG with its metadata. Its resolution is what makes a Retina
+    /// screenshot half as many points as pixels: dropped, the peek and the inspector drew it at twice
+    /// its size and blurred it.
     static func pngData(from payload: PasteboardImagePayload) -> Data? {
         if payload.type == .png { return payload.data }
-        guard let source = CGImageSourceCreateWithData(payload.data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        return ImageFiles.encodePNG(image)
+        guard let source = CGImageSourceCreateWithData(payload.data as CFData, nil) else { return nil }
+        return ImageFiles.encodePNG(from: source)
     }
 }

@@ -95,7 +95,8 @@ Welcome ──────────▶ Design
    图片地址时才收图片）。
 3. 文本：`ClipStore.add(text:)` 计算内容身份；已有同样内容就把那张卡移到最前，否则新建。超过 2 万
    字符的文本把全文写进 `texts/` 下的 sidecar，`history.json` 只留前缀。
-4. 图片：在后台任务里转成 PNG（`ImageIngest`）、写文件并生成缩略图（`ImageFiles`），算出 PNG 字节的
+4. 图片：在后台任务里转成 PNG（`ImageIngest`：PNG 原样保留，TIFF 转码时带上分辨率、方向和色彩描述，
+   Retina 截图因此仍是像素数一半的点数）、写文件并生成缩略图（`ImageFiles`），算出 PNG 字节的
    哈希，再回到主线程交给 `ClipStore.addPreparedImage`。
 5. `ClipStore` 每次变更只发布一次 `items`，去抖 0.3 秒后由 `HistoryWriter` 在串行队列里写盘。
 

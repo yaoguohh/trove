@@ -66,13 +66,25 @@ enum ImageFiles {
         return StoredFiles(imageFileName: imageName, thumbnailFileName: thumbnailName)
     }
 
-    /// Encodes a decoded image as PNG (ImageIO, safe off the main thread).
+    /// Encodes a decoded image as PNG (ImageIO, safe off the main thread). It carries no resolution:
+    /// for a thumbnail, which the cards scale to fit.
     static func encodePNG(_ image: CGImage) -> Data? {
+        encodePNG { CGImageDestinationAddImage($0, image, nil) }
+    }
+
+    /// Re-encodes the source's first image as PNG with its metadata: resolution, orientation and
+    /// color profile, so it keeps its size in points and its way up.
+    static func encodePNG(from source: CGImageSource) -> Data? {
+        guard CGImageSourceGetCount(source) > 0 else { return nil }
+        return encodePNG { CGImageDestinationAddImageFromSource($0, source, 0, nil) }
+    }
+
+    private static func encodePNG(adding add: (CGImageDestination) -> Void) -> Data? {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data as CFMutableData, UTType.png.identifier as CFString, 1, nil) else {
             return nil
         }
-        CGImageDestinationAddImage(destination, image, nil)
+        add(destination)
         guard CGImageDestinationFinalize(destination) else { return nil }
         return data as Data
     }

@@ -7,7 +7,7 @@ import Foundation
 final class OpenAtLogin: ObservableObject {
     /// How the row shows the login item.
     enum Presentation: Equatable {
-        /// The system can't find Trove as a login item (a development build): no row.
+        /// Trove isn't running from an app bundle (a development build): no row.
         case hidden
         /// A switch, on when Trove opens at login.
         case toggle(isOn: Bool)
