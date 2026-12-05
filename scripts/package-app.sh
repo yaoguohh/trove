@@ -45,11 +45,15 @@ else
   echo "warning: Sparkle.framework not found in .build; auto-update will be unavailable in this build." >&2
 fi
 
-# PermissionFlow's resource bundle (the guide panel's localized copy). SwiftPM leaves it next to the
-# binary; the package looks for it in Contents/Resources.
+# SwiftPM's resource bundles: Trove's own (its interface copy, one .lproj per language) and
+# PermissionFlow's (the guide panel's copy). SwiftPM leaves them next to the binary; `Bundle.module`
+# looks for them in Contents/Resources.
+TROVE_BUNDLE="$BIN_DIR/Trove_Trove.bundle"
 PERMISSION_FLOW_BUNDLE="$BIN_DIR/PermissionFlow_PermissionFlow.bundle"
-[ -d "$PERMISSION_FLOW_BUNDLE" ] || { echo "error: $PERMISSION_FLOW_BUNDLE not found." >&2; exit 1; }
-cp -R "$PERMISSION_FLOW_BUNDLE" "$RESOURCES_DIR/"
+for bundle in "$TROVE_BUNDLE" "$PERMISSION_FLOW_BUNDLE"; do
+  [ -d "$bundle" ] || { echo "error: $bundle not found." >&2; exit 1; }
+  cp -R "$bundle" "$RESOURCES_DIR/"
+done
 
 swift "$ROOT_DIR/scripts/generate-app-icon.swift" "$ICON_FILE"
 
@@ -57,12 +61,12 @@ cp "$ROOT_DIR/scripts/Info.plist" "$CONTENTS_DIR/Info.plist"
 PLB=/usr/libexec/PlistBuddy
 BUNDLE_ID="$("$PLB" -c "Print :CFBundleIdentifier" "$CONTENTS_DIR/Info.plist")"
 
-# Localized resources (.lproj), declared in CFBundleLocalizations from the same directory list.
-# macOS picks the best match for the user's preferred languages at runtime.
+# The languages Trove's copy ships in, read from the .lproj directories in its resource bundle. The
+# app must declare them: macOS picks the app's language from this list, and the resource bundle follows
+# the app (with none declared, the copy stays English).
 "$PLB" -c "Add :CFBundleLocalizations array" "$CONTENTS_DIR/Info.plist"
-for lproj in "$ROOT_DIR"/Localization/*.lproj; do
+for lproj in "$TROVE_BUNDLE"/Contents/Resources/*.lproj; do
   [ -d "$lproj" ] || continue
-  cp -R "$lproj" "$RESOURCES_DIR/"
   "$PLB" -c "Add :CFBundleLocalizations: string $(basename "$lproj" .lproj)" "$CONTENTS_DIR/Info.plist"
 done
 

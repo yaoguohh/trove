@@ -123,12 +123,12 @@ struct PanelView: View {
     private var moreActionsMenu: some View {
         Menu {
             Picker(selection: $model.filter.kind) {
-                Text("All").tag(nil as ClipKind?)
+                Text("All", bundle: .module).tag(nil as ClipKind?)
                 ForEach(ClipKind.allCases) { kind in
                     Label(kind.title, systemImage: kind.symbolName).tag(kind as ClipKind?)
                 }
             } label: {
-                Text("Type")
+                Text("Type", bundle: .module)
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -297,10 +297,10 @@ struct PanelView: View {
                 .scaledToFit()
                 .frame(height: 54)
                 .foregroundStyle(Theme.Text.t3)
-            Text("Nothing here yet")
+            Text("Nothing here yet", bundle: .module)
                 .font(.headline)
                 .foregroundStyle(Theme.Text.t1)
-            Text("Copy something and it will appear in this tray.")
+            Text("Copy something and it will appear here.", bundle: .module)
                 .foregroundStyle(Theme.Text.t2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -314,21 +314,21 @@ struct PanelView: View {
         Button {
             actions.copy(item)
         } label: {
-            Label("Copy", systemImage: "doc.on.doc")
+            Label(String(localized: "Copy", bundle: .module), systemImage: "doc.on.doc")
         }
 
         // Open the inspector, a full-size content-adaptive window (panel stays open for comparison).
         Button {
             actions.inspect(item)
         } label: {
-            Label("Preview", systemImage: "eye.square")
+            Label(String(localized: "Preview", bundle: .module), systemImage: "eye.square")
         }
 
         // Rename inline in the card header (also searchable).
         Button {
             startRename(item)
         } label: {
-            Label("Rename", systemImage: "square.and.pencil")
+            Label(String(localized: "Rename", bundle: .module), systemImage: "square.and.pencil")
         }
 
         Divider()
@@ -337,11 +337,11 @@ struct PanelView: View {
         Button {
             store.togglePin(item)
         } label: {
-            Label(item.isPinned ? String(localized: "Unpin") : String(localized: "Pin"),
+            Label(item.isPinned ? String(localized: "Unpin", bundle: .module) : String(localized: "Pin", bundle: .module),
                   systemImage: item.isPinned ? "pin.slash" : "pin")
         }
         Menu {
-            Button("None") {
+            Button(String(localized: "None", bundle: .module)) {
                 store.move(item, to: nil)
             }
             ForEach(store.pinboards) { pinboard in
@@ -350,7 +350,7 @@ struct PanelView: View {
                 }
             }
         } label: {
-            Label("Move to Pinboard", systemImage: "tray.full")
+            Label(String(localized: "Move to Pinboard", bundle: .module), systemImage: "tray.full")
         }
 
         Divider()
@@ -359,7 +359,7 @@ struct PanelView: View {
         Button(role: .destructive) {
             model.delete(item)
         } label: {
-            Label("Delete", systemImage: "trash")
+            Label(String(localized: "Delete", bundle: .module), systemImage: "trash")
         }
     }
 
@@ -413,7 +413,7 @@ struct PanelView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.pressable)
-        .help(String(localized: "Rename"))
+        .help(String(localized: "Rename", bundle: .module))
         .padding(.trailing, metrics.contentInset - 4)
         .padding(.top, metrics.metaSpace + (metrics.iconSize - size) / 2)
     }

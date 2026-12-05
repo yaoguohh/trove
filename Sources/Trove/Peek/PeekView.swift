@@ -47,7 +47,7 @@ struct PeekView: View {
         .overlay {
             Button { expand(item) } label: { Color.clear.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
-                .help(String(localized: "Open Full Preview"))
+                .help(String(localized: "Open Full Preview", bundle: .module))
         }
     }
 

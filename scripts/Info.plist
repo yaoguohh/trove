@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Base Info.plist for Trove.app. package-app.sh copies it into the bundle, then adds the
      per-build keys: CFBundleShortVersionString, CFBundleVersion, CFBundleLocalizations (one per
-     Localization/*.lproj), SUFeedURL, SUEnableAutomaticChecks and (when set) SUPublicEDKey.
+     .lproj in Trove_Trove.bundle), SUFeedURL, SUEnableAutomaticChecks and (when set) SUPublicEDKey.
      CFBundleIdentifier here is the one source of the bundle id; the script's signing requirement
      reads it. -->
 <plist version="1.0">

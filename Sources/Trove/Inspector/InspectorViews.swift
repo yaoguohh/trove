@@ -59,8 +59,8 @@ struct JSONInspectorView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Picker("", selection: $showFormatted) {
-                Text("Formatted").tag(true)
-                Text("Raw Text").tag(false)
+                Text("Formatted", bundle: .module).tag(true)
+                Text("Raw Text", bundle: .module).tag(false)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -93,9 +93,9 @@ struct BoundedPlainText: View {
             if isTruncated {
                 // The content itself was lost at the ceiling — paste won't be complete. Be honest
                 // (matches the card's truncation mark) rather than promising full fidelity.
-                notice(String(localized: "This clip was too large and was shortened; pasting will not include the full content."))
+                notice(String(localized: "This clip was too large and was shortened; pasting will not include the full content.", bundle: .module))
             } else if bounded.isClipped {
-                notice(String(localized: "Preview shortened for performance; copy or paste delivers the full content."))
+                notice(String(localized: "Preview shortened for performance; copy or paste delivers the full content.", bundle: .module))
             }
             SelectableText(text: bounded.text)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -171,6 +171,6 @@ struct PinTitlebarButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
-        .help(isPinned ? String(localized: "Unpin") : String(localized: "Keep on Top"))
+        .help(isPinned ? String(localized: "Unpin", bundle: .module) : String(localized: "Keep on Top", bundle: .module))
     }
 }

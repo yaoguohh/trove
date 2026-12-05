@@ -41,7 +41,7 @@ struct WelcomeView: View {
                 // Return goes to whichever button looks primary: "Allow" while Accessibility is missing,
                 // then "Done". "Later" answers Esc.
                 Button(action: onDone) {
-                    Text(status.accessibilityGranted ? String(localized: "Done") : String(localized: "Later"))
+                    Text(status.accessibilityGranted ? String(localized: "Done", bundle: .module) : String(localized: "Later", bundle: .module))
                         .modifier(ButtonFace(prominent: status.accessibilityGranted))
                 }
                 .buttonStyle(.pressable)
@@ -61,12 +61,12 @@ struct WelcomeView: View {
         VStack(spacing: 6) {
             AppIconImage(image: NSApp.applicationIconImage, size: Layout.appIcon)
                 .padding(.bottom, 10)
-            Text(reason == .firstLaunch ? String(localized: "Welcome to Trove") : String(localized: "Turn On Auto-Paste"))
+            Text(reason == .firstLaunch ? String(localized: "Welcome to Trove", bundle: .module) : String(localized: "Turn On Auto-Paste", bundle: .module))
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(Theme.Text.t1)
             Text(reason == .firstLaunch
-                 ? String(localized: "Everything you copy, one shortcut away.")
-                 : String(localized: "This clip is on the clipboard, so ⌘V pastes it. Once Trove has access, choosing a card pastes it for you."))
+                 ? String(localized: "Everything you copy, one shortcut away.", bundle: .module)
+                 : String(localized: "This clip is on the clipboard, so ⌘V pastes it. Once Trove has access, choosing a card pastes it for you.", bundle: .module))
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.Text.t2)
                 .multilineTextAlignment(.center)
@@ -80,14 +80,14 @@ struct WelcomeView: View {
     private var features: some View {
         VStack(alignment: .leading, spacing: 16) {
             feature(icon: "keyboard",
-                    title: String(localized: "Press \(shortcut) in any app"),
-                    detail: String(localized: "Your clipboard history opens over the app you're in."))
+                    title: String(localized: "Press \(shortcut) in any app", bundle: .module),
+                    detail: String(localized: "Your clipboard history opens over the app you're in.", bundle: .module))
             feature(icon: "return",
-                    title: String(localized: "Choose a card to paste it"),
-                    detail: String(localized: "Return or a click puts it into the field you were typing in."))
+                    title: String(localized: "Choose a card to paste it", bundle: .module),
+                    detail: String(localized: "Return or a click puts it into the field you were typing in.", bundle: .module))
             feature(icon: "pin.fill",
-                    title: String(localized: "Pin what you reuse"),
-                    detail: String(localized: "Pinned clips are never cleared, and pinboards group them."))
+                    title: String(localized: "Pin what you reuse", bundle: .module),
+                    detail: String(localized: "Pinned clips are never cleared, and pinboards group them.", bundle: .module))
         }
     }
 
@@ -113,9 +113,9 @@ struct WelcomeView: View {
             permissionRow(
                 icon: "lock.shield.fill",
                 title: PermissionGuide.accessibilityName,
-                detail: String(localized: "Lets Trove paste into the app you were in."),
+                detail: String(localized: "Lets Trove paste into the app you were in.", bundle: .module),
                 granted: status.accessibilityGranted,
-                action: Text("Allow..."),
+                action: Text("Allow", bundle: .module),
                 prominent: true,
                 perform: onGrantAccessibility
             )
@@ -125,10 +125,10 @@ struct WelcomeView: View {
                     .padding(.leading, Layout.cardPadding + Layout.permissionIcon + Layout.iconGap)
                 permissionRow(
                     icon: "doc.on.clipboard.fill",
-                    title: String(localized: "Paste from Other Apps"),
-                    detail: String(localized: "Allow Trove here, or macOS asks before each copy is recorded."),
+                    title: String(localized: "Paste from Other Apps", bundle: .module),
+                    detail: String(localized: "Allow Trove here, or macOS asks before each copy is recorded.", bundle: .module),
                     granted: status.clipboardAllowed,
-                    action: Text("Open Settings..."),
+                    action: Text("Open Settings", bundle: .module),
                     prominent: false,
                     perform: onOpenClipboardSettings
                 )
@@ -162,7 +162,7 @@ struct WelcomeView: View {
             }
             Spacer(minLength: Layout.iconGap)
             if granted {
-                Label { Text("Allowed") } icon: { Image(systemName: "checkmark") }
+                Label { Text("Allowed", bundle: .module) } icon: { Image(systemName: "checkmark") }
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.Text.t2)
             } else {

@@ -24,7 +24,9 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 
 ## 模块
 
-源码在 `Sources/Trove/` 下按职责分为 15 个目录，测试在 `Tests/TroveTests/` 下用同样的目录。
+源码在 `Sources/Trove/` 下按职责分为 15 个目录，测试在 `Tests/TroveTests/` 下用同样的目录。界面文案在
+`Sources/Trove/Localization/`（每种语言一个 `.lproj`），SwiftPM 把它打成资源包 `Trove_Trove.bundle`，代码用
+`bundle: .module` 读取；`AppInfo.language` 是这个资源包选中的语言。
 
 | 目录 | 职责 | 主要类型 |
 |---|---|---|

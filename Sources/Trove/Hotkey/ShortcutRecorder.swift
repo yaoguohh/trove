@@ -34,14 +34,14 @@ struct ShortcutRecorder: View {
     var body: some View {
         HStack(spacing: 6) {
             // The shortcut shown as a compact pill of key caps; click to (re)record. While recording it
-            // shows the live-held modifiers, or "Recording…" until the first modifier goes down.
+            // shows the live-held modifiers, or "Recording" until the first modifier goes down.
             Button {
                 isRecording ? stopRecording() : startRecording()
             } label: {
                 HStack(spacing: 3) {
                     if isRecording {
                         if liveModifierSymbols.isEmpty {
-                            Text("Recording…")
+                            Text("Recording", bundle: .module)
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundStyle(Theme.accent)
                         } else {
@@ -84,7 +84,7 @@ struct ShortcutRecorder: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
-                .help(isRecording ? String(localized: "Cancel") : String(localized: "Reset to default"))
+                .help(isRecording ? String(localized: "Cancel", bundle: .module) : String(localized: "Reset to default", bundle: .module))
             } else {
                 Color.clear.frame(width: Self.trailingSlot, height: Self.trailingSlot)
             }

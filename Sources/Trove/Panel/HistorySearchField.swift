@@ -19,7 +19,7 @@ struct HistorySearchField: View {
 
                 // Placeholder always shows when empty; the field is always the text first
                 // responder so typing never loses its first character.
-                TextField("", text: $query, prompt: Text("Clipboard history"))
+                TextField("", text: $query, prompt: Text("Clipboard history", bundle: .module))
                     .textFieldStyle(.plain)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.Text.t1)

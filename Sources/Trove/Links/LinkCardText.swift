@@ -39,7 +39,7 @@ struct LinkCardText: Equatable {
         // fabricate a host out of garbage.
         guard let comps = URLComponents(string: trimmed) else {
             return LinkCardText(
-                primary: trimmed.isEmpty ? String(localized: "Link") : String(trimmed.prefix(120)),
+                primary: trimmed.isEmpty ? String(localized: "Link", bundle: .module) : String(trimmed.prefix(120)),
                 route: nil,
                 host: "",
                 primaryIsTitle: false
@@ -150,7 +150,7 @@ struct LinkCardText: Equatable {
             primary = host
         }
 
-        if primary.isEmpty { primary = host.isEmpty ? String(localized: "Link") : host }
+        if primary.isEmpty { primary = host.isEmpty ? String(localized: "Link", bundle: .module) : host }
         return (primary, false)
     }
 

@@ -473,9 +473,9 @@ final class ClipStore: ObservableObject {
     private func ensureDefaultPinboards() {
         guard pinboards.isEmpty else { return }
         pinboards = [
-            Pinboard(name: String(localized: "Favorites"), colorName: "orange"),
-            Pinboard(name: String(localized: "Work"), colorName: "blue"),
-            Pinboard(name: String(localized: "Code"), colorName: "purple")
+            Pinboard(name: String(localized: "Favorites", bundle: .module), colorName: "orange"),
+            Pinboard(name: String(localized: "Work", bundle: .module), colorName: "blue"),
+            Pinboard(name: String(localized: "Code", bundle: .module), colorName: "purple")
         ]
         scheduleSave()
     }

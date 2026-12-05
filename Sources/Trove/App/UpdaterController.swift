@@ -1,7 +1,7 @@
 import AppKit
 import Sparkle
 
-/// Wraps Sparkle's standard updater so the menu bar can offer "Check for Updates…" and run
+/// Wraps Sparkle's standard updater so the menu bar can offer "Check for Updates" and run
 /// scheduled background checks. Sparkle verifies updates with its OWN EdDSA key (`SUPublicEDKey`
 /// in Info.plist + `sparkle:edSignature` in the appcast), independent of Apple notarization — so
 /// this works on Trove's free, ad-hoc-signed distribution path. See RELEASE.md for the key setup

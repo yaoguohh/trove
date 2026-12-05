@@ -190,7 +190,7 @@ private struct ClipCardMetaRow: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: metrics.detailSize - 1, weight: .semibold))
                     .foregroundStyle(Theme.Semantic.warn)
-                    .help(String(localized: "This clip was too large and was shortened; pasting will not include the full content."))
+                    .help(String(localized: "This clip was too large and was shortened; pasting will not include the full content.", bundle: .module))
                     .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
             }
             // Fixed at the time the panel was shown. A live `Text(_, style: .relative)` ticks every

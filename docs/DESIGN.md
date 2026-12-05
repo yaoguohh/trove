@@ -170,6 +170,7 @@ anthracite 的七个终端亮色。只用来**区分对象**，不表示状态�
 
 ## 文案
 
-- 界面文案都有中英两种，键在 `Localization/*/Localizable.strings`；CI 用 `scripts/check-localization.sh`
-  检查两种语言的键一致、每个键都被用到、代码里的文案都有键。
+- 界面文案都有中英两种，键在 `Sources/Trove/Localization/*/Localizable.strings`；CI 用
+  `scripts/check-localization.sh` 检查两种语言的键一致、每个键都被用到、代码里的文案都有键并从资源包读取。
+- 按钮、菜单项、右键菜单和 ⋯ 菜单的文案不带省略号（「…」「...」），中英文一样。
 - 品牌名、版本号这类不翻译的文字用 `Text(verbatim:)`。

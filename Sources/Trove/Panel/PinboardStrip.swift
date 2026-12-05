@@ -26,7 +26,7 @@ struct PinboardStrip: View {
 
             Button {
                 store.createPinboard(
-                    named: String(localized: "Pinboard \(store.pinboards.count + 1)"),
+                    named: String(localized: "Pinboard \(store.pinboards.count + 1)", bundle: .module),
                     colorName: PinboardColor.nextColorName(forExistingCount: store.pinboards.count)
                 )
             } label: {
@@ -68,7 +68,7 @@ struct PinboardStrip: View {
         }
         .frame(height: itemHeight)
         .contextMenu {
-            Button("Delete Pinboard", role: .destructive) {
+            Button(String(localized: "Delete Pinboard", bundle: .module), role: .destructive) {
                 // Its clips stay pinned; an empty pinboard goes without asking.
                 let count = store.clipCount(in: pinboard)
                 guard count == 0 || ConfirmAlert.deletePinboard(named: pinboard.name, clipCount: count) else { return }

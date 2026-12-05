@@ -52,16 +52,16 @@ struct StatusMenuView: View {
                     if !accessibilityTrusted {
                         warningRow(
                             icon: "lock.shield.fill",
-                            title: String(localized: "Turn On Auto-Paste..."),
-                            detail: String(localized: "Needs \(PermissionGuide.accessibilityName) permission"),
+                            title: String(localized: "Turn On Auto-Paste", bundle: .module),
+                            detail: String(localized: "Needs \(PermissionGuide.accessibilityName) permission", bundle: .module),
                             action: onGrantAccessibility
                         )
                     }
                     if clipboardAccessNeedsAction {
                         warningRow(
                             icon: "doc.on.clipboard.fill",
-                            title: String(localized: "Allow Clipboard Access..."),
-                            detail: String(localized: "Allow Trove in Paste from Other Apps"),
+                            title: String(localized: "Allow Clipboard Access", bundle: .module),
+                            detail: String(localized: "Allow Trove in Paste from Other Apps", bundle: .module),
                             action: onAllowClipboardAccess
                         )
                     }
@@ -69,8 +69,8 @@ struct StatusMenuView: View {
                 }
                 .padding(.bottom, Layout.groupGap)
 
-                toggleRow(icon: "link", title: String(localized: "Link Previews"), isOn: $settings.linkPreviews)
-                toggleRow(icon: "menubar.rectangle", title: String(localized: "Run in Background"), isOn: $settings.runInBackground)
+                toggleRow(icon: "link", title: String(localized: "Link Previews", bundle: .module), isOn: $settings.linkPreviews)
+                toggleRow(icon: "menubar.rectangle", title: String(localized: "Run in Background", bundle: .module), isOn: $settings.runInBackground)
 
                 separator
 
@@ -78,8 +78,8 @@ struct StatusMenuView: View {
 
                 separator
 
-                actionRow(icon: "trash", title: String(localized: "Clear History..."), action: onClearHistory)
-                actionRow(icon: "arrow.down.circle", title: String(localized: "Check for Updates..."),
+                actionRow(icon: "trash", title: String(localized: "Clear History", bundle: .module), action: onClearHistory)
+                actionRow(icon: "arrow.down.circle", title: String(localized: "Check for Updates", bundle: .module),
                           isEnabled: canCheckForUpdates, action: onCheckUpdates)
             }
             .padding(Layout.rowInset)
@@ -123,10 +123,10 @@ struct StatusMenuView: View {
         HStack(spacing: Layout.iconGap) {
             rowIcon("command")
             VStack(alignment: .leading, spacing: 1) {
-                Text("Shortcut").font(.system(size: 12)).foregroundStyle(Theme.Text.t1)
+                Text("Shortcut", bundle: .module).font(.system(size: 12)).foregroundStyle(Theme.Text.t1)
                 if !shortcutRegistered {
                     // Another app already owns this combination; the panel can't be summoned with it.
-                    Text("In use by another app").font(.system(size: 10)).foregroundStyle(Theme.Semantic.warn)
+                    Text("In use by another app", bundle: .module).font(.system(size: 10)).foregroundStyle(Theme.Semantic.warn)
                 }
             }
             Spacer(minLength: Layout.iconGap)
@@ -153,8 +153,8 @@ struct StatusMenuView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: "Trove").font(.system(size: 13.5, weight: .bold)).foregroundStyle(Theme.Text.t1)
                 Text(clipCount == 1
-                     ? String(localized: "1 clip kept")
-                     : String(format: String(localized: "%lld clips kept"), clipCount))
+                     ? String(localized: "1 clip kept", bundle: .module)
+                     : String(format: String(localized: "%lld clips kept", bundle: .module), clipCount))
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.Text.t2)
             }
@@ -175,7 +175,7 @@ struct StatusMenuView: View {
                 Image(systemName: "rectangle.stack.fill")
                     .font(.system(size: 12, weight: .semibold))
                     .frame(width: Layout.iconColumn)
-                Text("Show Trove").font(.system(size: 12, weight: .semibold))
+                Text("Show Trove", bundle: .module).font(.system(size: 12, weight: .semibold))
                 Spacer()
             }
             .foregroundStyle(Theme.accent)
@@ -251,12 +251,12 @@ struct StatusMenuView: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            Text("Local · MIT").font(.system(size: 10)).foregroundStyle(Theme.Text.t3)
+            Text("Local · MIT", bundle: .module).font(.system(size: 10)).foregroundStyle(Theme.Text.t3)
             Spacer()
             Button(action: onQuit) {
                 HStack(spacing: 4) {
                     Image(systemName: "power").font(.system(size: 11, weight: .medium))
-                    Text("Quit").font(.system(size: 11))
+                    Text("Quit", bundle: .module).font(.system(size: 11))
                 }
                 .foregroundStyle(Theme.Text.t2)
             }

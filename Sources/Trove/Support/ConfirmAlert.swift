@@ -7,9 +7,9 @@ enum ConfirmAlert {
     @MainActor
     static func clearHistory() -> Bool {
         run(
-            message: String(localized: "Clear History?"),
-            detail: String(localized: "Removes every clip that isn't pinned. This can't be undone."),
-            action: String(localized: "Clear History")
+            message: String(localized: "Clear History?", bundle: .module),
+            detail: String(localized: "Removes every clip that isn't pinned. This can't be undone.", bundle: .module),
+            action: String(localized: "Clear History", bundle: .module)
         )
     }
 
@@ -18,11 +18,11 @@ enum ConfirmAlert {
     @MainActor
     static func deletePinboard(named name: String, clipCount: Int) -> Bool {
         run(
-            message: String(localized: "Delete Pinboard “\(name)”?"),
+            message: String(localized: "Delete Pinboard “\(name)”?", bundle: .module),
             detail: clipCount == 1
-                ? String(localized: "1 clip in it stays in your history, still pinned.")
-                : String(localized: "\(clipCount) clips in it stay in your history, still pinned."),
-            action: String(localized: "Delete Pinboard")
+                ? String(localized: "1 clip in it stays in your history, still pinned.", bundle: .module)
+                : String(localized: "\(clipCount) clips in it stay in your history, still pinned.", bundle: .module),
+            action: String(localized: "Delete Pinboard", bundle: .module)
         )
     }
 
@@ -35,7 +35,7 @@ enum ConfirmAlert {
         let confirm = alert.addButton(withTitle: action)
         confirm.hasDestructiveAction = true
         confirm.keyEquivalent = ""
-        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\r"
+        alert.addButton(withTitle: String(localized: "Cancel", bundle: .module)).keyEquivalent = "\r"
         NSApp.activate()
         return alert.runModal() == .alertFirstButtonReturn
     }

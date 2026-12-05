@@ -4,6 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "Trove",
+    defaultLocalization: "en",
     platforms: [
         .macOS(.v14)
     ],
@@ -25,7 +26,10 @@ let package = Package(
             dependencies: [
                 .product(name: "Sparkle", package: "Sparkle"),
                 .product(name: "PermissionFlow", package: "PermissionFlow")
-            ]
+            ],
+            // Interface copy, one .lproj per language. SwiftPM builds it into Trove_Trove.bundle;
+            // code reads it through `Bundle.module` (scripts/package-app.sh copies the bundle in).
+            resources: [.process("Localization")]
         ),
         .testTarget(
             name: "TroveTests",

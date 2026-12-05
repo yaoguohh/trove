@@ -5,17 +5,23 @@ import Testing
 @testable import Trove
 
 /// Renders each surface and measures it (see `AuditCanvas`). Opt-in: runs only with
-/// `TROVE_LAYOUT_AUDIT=<output directory>`, and writes `report.md` plus the renders there.
+/// `TROVE_LAYOUT_AUDIT=<output directory>`, and writes `report.md` plus the renders there. The copy is
+/// in whatever language Trove's string bundle resolves to; `scripts/audit-layout.sh` hands it a bundle
+/// with one language and names that language in `TROVE_AUDIT_LANGUAGE`, which is checked.
 @MainActor
 @Suite(.serialized)
 struct LayoutAuditTests {
     private static let output = ProcessInfo.processInfo.environment["TROVE_LAYOUT_AUDIT"].map {
         URL(fileURLWithPath: $0, isDirectory: true)
     }
+    private static let language = ProcessInfo.processInfo.environment["TROVE_AUDIT_LANGUAGE"]
     private static let report = AuditReport()
 
     private static func prepare() throws -> URL? {
         guard let output else { return nil }
+        if let language, AppInfo.language != language {
+            throw AuditError.language(requested: language, resolved: AppInfo.language)
+        }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         _ = NSApplication.shared
         NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -758,5 +764,17 @@ struct LayoutAuditTests {
         }
         try canvas.write(to: output)
         try report.write(to: output.appendingPathComponent("report.md"))
+    }
+}
+
+enum AuditError: Error, CustomStringConvertible {
+    /// Trove's strings came out in another language than the audit asked for.
+    case language(requested: String, resolved: String)
+
+    var description: String {
+        switch self {
+        case let .language(requested, resolved):
+            "asked for \(requested) copy, Trove's string bundle resolved to \(resolved)"
+        }
     }
 }

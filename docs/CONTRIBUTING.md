@@ -31,7 +31,8 @@ bash scripts/audit-layout.sh                # 布局测量，改了界面就跑�
 - `PanelControllerTests` 会真实显示面板窗口，跑的时候屏幕上会闪一下。
 - `LayoutAuditTests` 平时跳过，只在 `scripts/audit-layout.sh` 设了 `TROVE_LAYOUT_AUDIT` 时运行；它要
   在屏幕上显示窗口，所以屏幕要解锁。玻璃对比度那项用 `screencapture` 拍真实屏幕，运行它的终端需要
-  "录屏与系统录音"权限。报告和渲染图默认写到 `.build/layout-audit/`。
+  "录屏与系统录音"权限。每种语言跑一遍，报告和渲染图默认写到 `.build/layout-audit/en/`、
+  `.build/layout-audit/zh-Hans/`。
 - 存储相关测试用 `Tests/TroveTests/TestSupport.swift` 里的 `makeTempStore()`、`makeTempDirectory()`。
   每个 store 有自己的临时根目录，测试不会读写 `~/Library/Application Support/Trove/`。
 - 有判断逻辑的地方先抽成纯函数再测（参考 `PanelKeyboard.intent`、`PasteboardIngest.decide`），
@@ -54,8 +55,10 @@ bash scripts/audit-layout.sh                # 布局测量，改了界面就跑�
 
 ### 文案
 
-新增界面文案时，两个 `Localizable.strings` 都要加；不翻译的文字用 `Text(verbatim:)`。提交前跑
-`scripts/check-localization.sh`。
+新增界面文案时，`Sources/Trove/Localization/` 下两个 `Localizable.strings` 都要加。代码从 Trove 的资源包
+读文案：`Text("…", bundle: .module)` 或 `String(localized: "…", bundle: .module)`；`Label`、`Button`、`.help`
+这些没有 bundle 参数的，传 `String(localized:bundle:)`。漏写 `bundle: .module` 会去主 bundle 找，界面
+只显示英文键。不翻译的文字用 `Text(verbatim:)`。提交前跑 `scripts/check-localization.sh`。
 
 ### 并发
 

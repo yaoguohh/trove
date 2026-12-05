@@ -12,11 +12,11 @@ enum ClipKind: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .text: String(localized: "Text")
-        case .link: String(localized: "Link")
-        case .code: String(localized: "Code")
-        case .email: String(localized: "Email")
-        case .image: String(localized: "Image")
+        case .text: String(localized: "Text", bundle: .module)
+        case .link: String(localized: "Link", bundle: .module)
+        case .code: String(localized: "Code", bundle: .module)
+        case .email: String(localized: "Email", bundle: .module)
+        case .image: String(localized: "Image", bundle: .module)
         }
     }
 
