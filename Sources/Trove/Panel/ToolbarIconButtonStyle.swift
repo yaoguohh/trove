@@ -24,7 +24,7 @@ private struct ToolbarIconFace: View {
             .background(lifted ? Theme.Line.l1 : Color.clear, in: Circle())
             .contentShape(Circle())
             .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
-            .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
+            .animation(Theme.Motion.press, value: configuration.isPressed)
             .onHover { hovering = $0 }
             .animation(Theme.Motion.ease, value: hovering)
     }

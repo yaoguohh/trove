@@ -51,7 +51,7 @@ struct PanelEmptyState: View {
         // Only an empty history rises into place, slowly: it is the panel's first sight. The rest change
         // with a search or a filter, and only fade in.
         if reason == .noHistory {
-            group.popIn(duration: Theme.Motion.Duration.slow, fade: true, nudge: 6)
+            group.popIn(duration: Theme.Motion.Duration.slow, fade: true, nudge: Theme.Motion.Nudge.large)
         } else {
             group.fadeIn()
         }

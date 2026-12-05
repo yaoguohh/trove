@@ -20,7 +20,8 @@ struct KeyCapView: View {
 }
 
 /// Records a global shortcut, showing key-cap badges and the live-held modifiers
-/// while recording (Escape cancels, an invalid combo beeps).
+/// while recording (Escape cancels). A combo it can't take beeps and shakes the pill; a recorded one
+/// lands in place.
 struct ShortcutRecorder: View {
     @ObservedObject var settings: AppSettings
 
@@ -28,6 +29,12 @@ struct ShortcutRecorder: View {
     @State private var hovering = false
     @State private var liveModifiers: NSEvent.ModifierFlags = []
     @State private var monitor: Any?
+    /// Counts the combos turned down; each one is a shake (`RecorderShake`).
+    @State private var refusals = 0
+    /// The ember line dimmed down the ladder for a moment, with a refusal.
+    @State private var refused = false
+    /// The new key caps just recorded, still above their place.
+    @State private var landing = false
 
     /// The cancel / reset button's square, left of the pill.
     private static let slot: CGFloat = 18
@@ -74,9 +81,14 @@ struct ShortcutRecorder: View {
                             }
                         }
                     } else {
-                        ForEach(Array(settings.shortcut.symbols.enumerated()), id: \.offset) { _, symbol in
-                            KeyCapView(symbol: symbol)
+                        HStack(spacing: 3) {
+                            ForEach(Array(settings.shortcut.symbols.enumerated()), id: \.offset) { _, symbol in
+                                KeyCapView(symbol: symbol)
+                            }
                         }
+                        // Recorded: from `Motion.scale` and a nudge above, as `popIn`; not on reduced motion.
+                        .scaleEffect(landing && !Theme.Motion.reduce ? Theme.Motion.scale : 1)
+                        .offset(y: landing && !Theme.Motion.reduce ? -Theme.Motion.Nudge.small : 0)
                     }
                 }
                 // Fixed min size so the pill doesn't jump between the idle chips and the recording
@@ -87,9 +99,10 @@ struct ShortcutRecorder: View {
                 .padding(.horizontal, Self.pillPadding)
                 .overlay {
                     RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)
-                        .strokeBorder(isRecording ? Theme.accent : hovering ? Theme.Line.l3 : Color.clear,
+                        .strokeBorder(isRecording ? (refused ? Theme.Line.l3 : Theme.accent) : hovering ? Theme.Line.l3 : Color.clear,
                                       lineWidth: isRecording ? 1.5 : 1)
                 }
+                .modifier(RecorderShake(refusals: CGFloat(refusals)))
                 .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
             }
             .buttonStyle(.pressable)
@@ -123,12 +136,27 @@ struct ShortcutRecorder: View {
             }
             if let shortcut = HotKeyShortcut(event: event) {
                 settings.shortcut = shortcut
+                landing = true
                 stopRecording()
+                DispatchQueue.main.async {
+                    withAnimation(Theme.Motion.out(Theme.Motion.Duration.appear)) { landing = false }
+                }
                 return nil
             }
-            // Needs at least one modifier — reject with the standard system beep.
+            // Needs at least one modifier: the standard system beep, and the pill shakes its head.
             NSSound.beep()
+            refuse()
             return nil
+        }
+    }
+
+    /// The shake (`slow`, `out`; none under reduced motion) and the ember line dimming to `l3` and back
+    /// over `linger`. The line stays on the ladder: `warn` is only for icons (docs/DESIGN.md "语义色").
+    private func refuse() {
+        withAnimation(Theme.Motion.out(Theme.Motion.Duration.slow)) { refusals += 1 }
+        withAnimation(Theme.Motion.ease) { refused = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Theme.Motion.Duration.fade) {
+            withAnimation(Theme.Motion.ease(Theme.Motion.Duration.linger)) { refused = false }
         }
     }
 
@@ -139,6 +167,23 @@ struct ShortcutRecorder: View {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil
         }
+    }
+}
+
+/// The recorder's pill shaking its head (`Theme.Motion.Shake`): each refusal moves `refusals` up by one,
+/// and the fraction on the way there is how far into that shake it is, so at rest it is still.
+struct RecorderShake: GeometryEffect {
+    var refusals: CGFloat
+
+    var animatableData: CGFloat {
+        get { refusals }
+        set { refusals = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let progress = refusals - refusals.rounded(.down)
+        let swing = sin(progress * .pi * 2 * Theme.Motion.Shake.swings) * (1 - progress)
+        return ProjectionTransform(CGAffineTransform(translationX: Theme.Motion.Shake.distance * swing, y: 0))
     }
 }
 
@@ -158,7 +203,7 @@ private struct RecorderGlyphFace: View {
         configuration.label
             .foregroundStyle(hovering ? Theme.Text.t1 : Theme.Text.t2)
             .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
-            .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
+            .animation(Theme.Motion.press, value: configuration.isPressed)
             .onHover { hovering = $0 }
             .animation(Theme.Motion.ease, value: hovering)
     }

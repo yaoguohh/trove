@@ -24,6 +24,8 @@ struct ClipCard: View {
     var now: Date = .now
     /// While ⌘ is held, the card's number for ⌘1–⌘9 (`CardNumbering`), shown in place of the time.
     var number: Int?
+    /// The panel pointing this card out once (`CardEcho`), or nil.
+    var echo: CardEcho?
 
     private var sourceStyle: SourceAppStyle {
         SourceAppStyle.resolve(for: item.sourceApp)
@@ -54,6 +56,9 @@ struct ClipCard: View {
                 onCancel: onCancelRename
             )
             .frame(height: metrics.iconSize)
+            // The pin and the pinboard dot fade in and out in place; the card's move is the row's.
+            .animation(Theme.Motion.ease, value: item.isPinned)
+            .animation(Theme.Motion.ease, value: pinboard?.id)
             cardBody
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .frame(height: metrics.contentHeight, alignment: .topLeading)
@@ -77,8 +82,13 @@ struct ClipCard: View {
             // Hairline (l2) at rest; the accent line when selected, inside the edge like the hairline.
             shape.strokeBorder(isSelected ? Theme.accent : Theme.Line.l2, lineWidth: isSelected ? Self.selectedLineWidth : 1)
         }
-        .animation(Theme.Motion.out(), value: isHovered)
-        .animation(Theme.Motion.out(), value: isSelected)
+        // Outside the card's clip: the echo spreads past its edge.
+        .overlay {
+            CardEchoRing(echo: echo, cornerRadius: metrics.cornerRadius, lineWidth: Self.selectedLineWidth)
+        }
+        // Hover and selection change colors (the glass step, the line), so they ease.
+        .animation(Theme.Motion.ease, value: isHovered)
+        .animation(Theme.Motion.ease, value: isSelected)
         // The number and the time fade into each other, in place.
         .animation(Theme.Motion.ease, value: number)
         .accessibilityElement(children: .ignore)
@@ -185,6 +195,7 @@ private struct ClipCardMetaRow: View {
                 PinMark(size: metrics.detailSize)
                     .foregroundStyle(Theme.Text.t2)
                     .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
+                    .transition(.opacity)
             }
             if let pinboard {
                 Circle()
@@ -192,6 +203,7 @@ private struct ClipCardMetaRow: View {
                     .frame(width: 7, height: 7)
                     .help(pinboard.name)
                     .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
+                    .transition(.opacity)
             }
             if item.isTruncated {
                 // Only the rare ceiling-hit clip: honest signal that paste won't include the tail.

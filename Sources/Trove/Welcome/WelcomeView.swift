@@ -2,12 +2,14 @@ import AppKit
 import SwiftUI
 
 /// The welcome window's content: Trove's icon and a headline, three lines on how Trove is used (fresh
-/// install only), then the two permissions with their live state and the action that fixes each.
+/// install only; once Accessibility is granted, two steps to try it in their place), then the two
+/// permissions with their live state and the action that fixes each.
 struct WelcomeView: View {
     let reason: WelcomeController.Reason
     /// The summon shortcut as key-cap symbols, e.g. "⇧⌘V".
     let shortcut: String
     @ObservedObject var status: PermissionStatus
+    @ObservedObject var tryIt: TryItProgress
     var onGrantAccessibility: () -> Void
     var onOpenClipboardSettings: () -> Void
     var onDone: () -> Void
@@ -27,13 +29,27 @@ struct WelcomeView: View {
         static let iconGap: CGFloat = 12
         static let cardPadding: CGFloat = 12
         static let permissionIcon: CGFloat = tile - cardPadding
+        /// Between the usage lines, and between the steps to try.
+        static let rowGap: CGFloat = 16
+        /// "Try It" to its first step.
+        static let tryItGap: CGFloat = 12
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Layout.sectionGap) {
             header
             if reason == .firstLaunch {
-                features
+                // The steps take the usage lines' place: both stay laid out, so the window keeps its height
+                // when one fades into the other.
+                ZStack(alignment: .topLeading) {
+                    features
+                        .opacity(showsTryIt ? 0 : 1)
+                        .accessibilityHidden(showsTryIt)
+                    tryItSteps
+                        .opacity(showsTryIt ? 1 : 0)
+                        .accessibilityHidden(!showsTryIt)
+                }
+                .animation(Theme.Motion.ease(Theme.Motion.Duration.appear), value: showsTryIt)
             }
             permissions
             HStack {
@@ -77,7 +93,7 @@ struct WelcomeView: View {
     // MARK: How Trove is used
 
     private var features: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Layout.rowGap) {
             feature(icon: "keyboard",
                     title: String(localized: "Press \(shortcut) in any app", bundle: .module),
                     detail: String(localized: "Your clipboard history opens over the app you're in.", bundle: .module))
@@ -104,6 +120,61 @@ struct WelcomeView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    // MARK: Try it
+
+    /// A fresh install, once Auto-Paste works: the moment to try the whole thing.
+    private var showsTryIt: Bool {
+        Self.showsTryIt(reason: reason, accessibilityGranted: status.accessibilityGranted)
+    }
+
+    static func showsTryIt(reason: WelcomeController.Reason, accessibilityGranted: Bool) -> Bool {
+        reason == .firstLaunch && accessibilityGranted
+    }
+
+    private var tryItSteps: some View {
+        VStack(alignment: .leading, spacing: Layout.tryItGap) {
+            Text("Try It", bundle: .module)
+                .font(.system(size: Theme.FontSize.callout, weight: .semibold))
+                .foregroundStyle(Theme.Text.t2)
+            VStack(alignment: .leading, spacing: Layout.rowGap) {
+                step(1, done: tryIt.copied,
+                     title: String(localized: "Copy some text in any app", bundle: .module),
+                     detail: String(localized: "It goes into your clipboard history on its own.", bundle: .module))
+                step(2, done: tryIt.summoned,
+                     title: String(localized: "Then press \(shortcut) there", bundle: .module),
+                     detail: String(localized: "What you copied is the first card. Return pastes it into that app.", bundle: .module))
+            }
+        }
+    }
+
+    /// A usage line's tile and type, numbered; done, the number gives way to a checkmark and the tile
+    /// steps up the ladder. Neutral like the usage lines: the window's one ember is its primary button.
+    private func step(_ number: Int, done: Bool, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: Layout.iconGap) {
+            ZStack {
+                if done {
+                    DrawnCheckmark()
+                        .foregroundStyle(Theme.Text.t1)
+                } else {
+                    Text(verbatim: "\(number)")
+                        .foregroundStyle(Theme.Text.t2)
+                        .transition(.opacity)
+                }
+            }
+            .font(.system(size: Theme.FontSize.body, weight: .semibold))
+            .frame(width: Layout.tile, height: Layout.tile)
+            .background(done ? Theme.Line.l2 : Theme.Line.l1, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+            .animation(Theme.Motion.ease, value: done)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: Theme.FontSize.body, weight: .semibold)).foregroundStyle(Theme.Text.t1)
+                Text(detail).font(.system(size: Theme.FontSize.callout)).foregroundStyle(Theme.Text.t2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(done ? Text("Done", bundle: .module) : Text(verbatim: ""))
     }
 
     // MARK: Permissions
@@ -163,7 +234,7 @@ struct WelcomeView: View {
             }
             Spacer(minLength: Layout.iconGap)
             if granted {
-                Label { Text("Allowed", bundle: .module) } icon: { Image(systemName: "checkmark") }
+                Label { Text("Allowed", bundle: .module) } icon: { DrawnCheckmark() }
                     .font(.system(size: Theme.FontSize.callout, weight: .medium))
                     .foregroundStyle(Theme.Text.t2)
             } else {
@@ -174,5 +245,34 @@ struct WelcomeView: View {
         }
         .padding(Layout.cardPadding)
         .animation(Theme.Motion.ease, value: granted)
+    }
+}
+
+/// A checkmark that draws itself in as it appears: SF Symbols' Draw On from macOS 26, a fade before that
+/// and under reduced motion. Its place is held from the start, so nothing around it moves.
+private struct DrawnCheckmark: View {
+    @State private var drawn = false
+
+    var body: some View {
+        ZStack {
+            Image(systemName: "checkmark").hidden()
+            if drawn {
+                mark
+            }
+        }
+        .onAppear {
+            // On the next turn, or the insertion lands with the view and nothing plays.
+            DispatchQueue.main.async {
+                withAnimation(Theme.Motion.ease(Theme.Motion.Duration.slow)) { drawn = true }
+            }
+        }
+    }
+
+    @ViewBuilder private var mark: some View {
+        if #available(macOS 26, *), !Theme.Motion.reduce {
+            Image(systemName: "checkmark").transition(.symbolEffect(.drawOn))
+        } else {
+            Image(systemName: "checkmark").transition(.opacity)
+        }
     }
 }

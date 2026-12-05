@@ -36,14 +36,14 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | `Capture/` | 监听系统剪贴板，决定收不收、收成什么 | `ClipboardMonitor`、`PasteboardIngest`、`ImageIngest` |
 | `Paste/` | 把 Clip 写回剪贴板并送进粘贴目标 | `ClipPasteboard`、`PasteExecutor`、`PasteTargetSnapshot`、`PasteDestination` |
 | `Hotkey/` | 全局快捷键的注册与录制 | `HotKeyManager`、`ShortcutRecorder` |
-| `Panel/` | 面板窗口、键盘路由、滚动方向、搜索与筛选、收藏板条、空状态 | `PanelController`、`PanelView`、`PanelViewModel`、`PanelKeyboard`、`PanelKeyEvent`、`PanelScrollAxis`、`PanelWheelScroller`、`PinboardStrip`、`PanelEmptyState`、`PanelLayout` |
-| `Card/` | 卡片及其内容、拖拽 | `ClipCard`、`CardMetrics`、`CardDragSurface` |
+| `Panel/` | 面板窗口、键盘路由、滚动方向、搜索与筛选、收藏板条、空状态、面板关闭以后的提示 | `PanelController`、`PanelView`、`PanelViewModel`、`PanelKeyboard`、`PanelKeyEvent`、`PanelScrollAxis`、`PanelWheelScroller`、`PinboardStrip`、`PanelEmptyState`、`PanelLayout`、`CopiedNotice`、`NoticeWindow` |
+| `Card/` | 卡片及其内容、拖拽、回声 | `ClipCard`、`CardMetrics`、`CardDragSurface`、`CardEcho` |
 | `Peek/` | 空格弹出的气泡 | `PeekController`、`PeekView` |
 | `Inspector/` | 独立的检查窗口及其内容判定 | `InspectorController`、`InspectorRenderer`、`InspectorViews`、`EditingShortcuts` |
 | `Links/` | 链接卡片的标题与图标 | `LinkMetadataProvider`、`LinkAddressGuard`、`HTMLHead`、`LinkCardText` |
 | `SourceApp/` | 来源应用的图标与配色 | `SourceAppIconProvider`、`SourceAppStyle` |
 | `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`Toast`、`TextLines`、`PinboardColor`、`ImageUnavailableView`、`AppIconImage`、`TroveMark`（应用图标和菜单栏图标共用的图形） |
-| `Welcome/` | 欢迎窗口与权限引导 | `WelcomeController`、`WelcomeView`、`PermissionStatus`、`PermissionGuide` |
+| `Welcome/` | 欢迎窗口与权限引导 | `WelcomeController`、`WelcomeView`、`PermissionStatus`、`PermissionGuide`、`TryItProgress` |
 | `App/` | 组合根、菜单栏图标、状态菜单、自动更新 | `AppDelegate`、`MenuBarIcon`、`StatusMenuController`、`StatusMenuView`、`OpenAtLogin`、`UpdaterController`、`UpdateReminder` |
 
 ### 依赖方向
@@ -73,7 +73,7 @@ Welcome ──────────▶ Design
 | 历史（全部 Clip 与收藏板） | `ClipStore` | 唯一来源；维护显示顺序；所有增删改都经过它。全新安装时建一个「收藏」（`seedDefaultPinboard`），建没建过记在 `AppSettings`，不写进 history.json |
 | 删除撤销栈 | `ClipStore` | 仅在内存，最多 25 条，不落盘 |
 | 文件位置、全文读取 | `ClipFiles`（由 `ClipStore` 持有并注入） | 视图经 `@Environment(\.clipFiles)` 拿到，AppKit 控制器经构造参数拿到 |
-| 搜索词、筛选（类型、收藏板）、选中、重命名中的卡片和收藏板、删除后的撤销提示 | `PanelViewModel` | 筛选结果和为什么为空（`emptyReason`）每次变化只算一次并缓存；面板隐藏期间不跟随历史，唤出时重算 |
+| 搜索词、筛选（类型、收藏板）、选中、重命名中的卡片和收藏板、删除后的撤销提示 | `PanelViewModel` | 筛选结果和为什么为空（`emptyReason`）每次变化只算一次并缓存；面板隐藏期间不跟随历史，唤出时重算。选中总是显示着的卡：选中的卡离开列表时，落到同一位置的卡；置顶和「收藏到」经它来做：置顶后列表跟着卡走，收到卡的收藏板标签接住它 |
 | 面板是否显示、Peek、Inspector 窗口 | `PanelController` | 面板上的窗口级动作（粘贴、复制、预览）也由它执行；面板内容隐藏时保留，不重建（ADR 0015） |
 | 粘贴目标 | `ClipPasteboard` | 唤出面板前记下，用一次即清 |
 | 用户设置 | `AppSettings.shared` | 视图直接绑定；`AppDelegate` 订阅快捷键与「在 Dock 显示图标」的变化 |
@@ -82,6 +82,7 @@ Welcome ──────────▶ Design
 | 快捷键是否注册成功 | `HotKeyManager` | 状态菜单打开时读取 |
 | 有没有新版本等着用户（「↑ 更新」、菜单栏图标的圆点） | `UpdaterController`（`UpdateReminder`） | 只有 Sparkle 经用户驱动委托改它；状态菜单打开时读一次；变了就通知 `AppDelegate`，给菜单栏图标加上或去掉圆点（ADR 0023） |
 | 两项权限的实时状态 | `PermissionStatus`（由 `WelcomeController` 持有） | 欢迎窗口打开期间每秒读一次；状态菜单打开时自己读一次 |
+| 欢迎窗口「试一试」两步的进度 | `TryItProgress`（由 `WelcomeController` 持有） | `AppDelegate` 报告历史是否为空、面板每次唤出；Welcome 不引用 Storage 和 Panel，也拿不到复制的内容 |
 | 授权引导浮窗 | `PermissionGuide` | 引导期间每秒检查是否已授权，授权后收起浮窗 |
 
 ## 主流程
@@ -114,8 +115,10 @@ Welcome ──────────▶ Design
 5. 回车或点击卡片：面板立即隐藏，`ClipPasteboard.paste` 把内容写回剪贴板（并告知 `ClipboardMonitor`
    这是自己写的），再由 `PasteExecutor` 送进粘贴目标：目标仍在前台时只抬它的前窗并合成 ⌘V；目标不在前台
    时先用辅助功能接口插入并读回核对，没写进去再走 ⌘V（ADR 0013）。
-6. 没有辅助功能权限时只复制，`ClipPasteboard.onAccessibilityMissing` 通知 `AppDelegate` 打开欢迎窗口
-   （每次启动最多一次），由那里进入授权引导（ADR 0014）。没有目标或目标应用已经退出时也只复制，不盲发 ⌘V。
+6. 没有辅助功能权限时只复制，`ClipPasteboard.onPasted` 把结果告诉 `AppDelegate`，由它打开欢迎窗口
+   （每次启动最多一次），从那里进入授权引导（ADR 0014）。没有目标或目标应用已经退出时也只复制，不盲发 ⌘V。
+   只复制而没有弹欢迎窗口时，面板原来的位置出现「已复制，按 ⌘V 粘贴」（`CopiedNotice`，ADR 0030）；⌘C 和
+   右键「复制」之后是「已复制」。
 
 ### 发现新版本 → 更新
 
@@ -173,8 +176,8 @@ Welcome ──────────▶ Design
 纯判断都抽成了纯函数并有单元测试：`PanelKeyboard.intent`、`PanelKeyEvent.decode`、`PanelScrollAxis`、
 `PanelWheel.forwardNotches`、`PasteboardIngest.decide`、`ClipSearch.filter`、`LinkCardText.make`、`InspectorRenderer`、
 `EditingShortcuts`、`ImageFit`、`LinkAddressGuard`、`HTMLHead`、`PasteExecutor.triesAccessibilityFirst`、
-`PasteDestination.resolve`、`CardNumbering`、
-`WelcomeController.showsAtLaunch`、`UpdateReminder`。Esc 的分层另由 `PanelControllerTests` 在真实面板上
+`PasteDestination.resolve`、`CardNumbering`、`Theme.Motion`（减弱动态效果开、关时各给出什么）、
+`WelcomeController.showsAtLaunch`、`WelcomeView.showsTryIt`、`TryItProgress`、`CopiedNotice.afterPaste`、`UpdateReminder`。Esc 的分层另由 `PanelControllerTests` 在真实面板上
 经 `handleKey` 一层一层按过去验证。存储相关测试用 `TestSupport` 里的
 `makeTempStore()`，每个 store 有自己的临时根目录，sidecar、启动清理、缩略图回填、淘汰删文件都真实
 运行，不会碰到用户数据。

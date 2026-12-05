@@ -114,6 +114,170 @@ struct PanelViewModelActionTests {
     }
 }
 
+/// A pin moves a card in the row; the row goes with it, selected. A card that leaves the row hands the
+/// selection to the card now at its place.
+@MainActor
+struct PanelViewModelFollowTests {
+    @Test func aPinSelectsTheCardAndTheRowFollowsIt() {
+        let model = makeModel(itemCount: 4)   // item-3, item-2, item-1, item-0
+        model.selectFirst()
+        let card = model.filteredItems[2]     // item-1, pinned from its menu while item-3 is selected
+        let token = model.followToken
+
+        model.togglePin(card)
+
+        #expect(model.filteredItems.first?.id == card.id)
+        #expect(model.selectedID == card.id)
+        #expect(model.followToken == token &+ 1)
+    }
+
+    @Test func anUnpinFollowsTheCardBackToItsTime() {
+        let model = makeModel(itemCount: 4)
+        let card = model.filteredItems[3]     // item-0, the oldest
+        model.togglePin(card)
+        let token = model.followToken
+
+        model.togglePin(card)
+
+        #expect(model.filteredItems.last?.id == card.id)
+        #expect(model.selectedID == card.id)
+        #expect(model.followToken == token &+ 1)
+    }
+
+    @Test func theSelectedCardLeavingThePinboardSelectsTheCardAtItsPlace() throws {
+        let model = makeModel(itemCount: 4)
+        let board = try #require(makePinboards(1, in: model.store).first)
+        for item in model.store.items { model.store.move(item, to: board) }
+        model.filter.pinboardID = board.id
+        let shown = model.filteredItems.map(\.text)  // item-3, item-2, item-1, item-0
+        model.selectedID = model.filteredItems[1].id
+
+        model.store.move(model.filteredItems[1], to: nil)
+
+        #expect(model.filteredItems.map(\.text) == shown.filter { $0 != "item-2" })
+        #expect(model.selectedItem?.text == "item-1")
+        #expect(model.selectedID == model.selectedItem?.id)
+    }
+
+    @Test func anotherCardLeavingKeepsTheSelection() throws {
+        let model = makeModel(itemCount: 3)
+        let board = try #require(makePinboards(1, in: model.store).first)
+        for item in model.store.items { model.store.move(item, to: board) }
+        model.filter.pinboardID = board.id
+        let selected = model.filteredItems[2].id
+        model.selectedID = selected
+
+        model.store.move(model.filteredItems[0], to: nil)
+
+        #expect(model.selectedID == selected)
+    }
+
+    @Test func theLastCardLeavingClearsTheSelection() throws {
+        let model = makeModel(itemCount: 1)
+        let board = try #require(makePinboards(1, in: model.store).first)
+        model.store.move(model.store.items[0], to: board)
+        model.filter.pinboardID = board.id
+        model.selectFirst()
+
+        model.store.move(model.filteredItems[0], to: nil)
+
+        #expect(model.filteredItems.isEmpty)
+        #expect(model.selectedID == nil)
+    }
+}
+
+/// "Move to Pinboard" from a card's menu: the pinboard the card arrives in catches it, so its chip can show
+/// where the card went.
+@MainActor
+struct PanelViewModelPinboardCatchTests {
+    @Test func thePinboardACardArrivesInCatchesIt() throws {
+        let model = makeModel(itemCount: 2)
+        let boards = makePinboards(2, in: model.store)
+
+        model.move(model.filteredItems[0], to: boards[1])
+        let first = try #require(model.pinboardCatch)
+        #expect(first.pinboardID == boards[1].id)
+
+        model.move(model.filteredItems[1], to: boards[1])
+        #expect(model.pinboardCatch?.pinboardID == boards[1].id)
+        #expect(model.pinboardCatch != first)
+    }
+
+    @Test func leavingOrStayingCatchesNothing() throws {
+        let model = makeModel(itemCount: 1)
+        let board = try #require(makePinboards(1, in: model.store).first)
+        model.move(model.filteredItems[0], to: board)
+        let caught = model.pinboardCatch
+
+        model.move(model.filteredItems[0], to: board)     // already in it
+        #expect(model.pinboardCatch == caught)
+        model.move(model.filteredItems[0], to: nil)       // out of any pinboard
+        #expect(model.pinboardCatch == caught)
+        #expect(model.filteredItems[0].pinboardID == nil)
+    }
+}
+
+/// The panel points a card out once: the first card at a fresh install's first show with one, and a card
+/// ⌘Z (or the toast) brought back.
+@MainActor
+struct PanelViewModelEchoTests {
+    @Test func theFirstCardIsPointedOutAfterTheEntrance() {
+        let model = makeModel(itemCount: 3)
+        model.prepareForShow()
+
+        #expect(model.echoFirstCard())
+        #expect(model.echo?.clipID == model.filteredItems.first?.id)
+        #expect(model.echo?.clipID == model.selectedID)
+        #expect(model.echo?.delay == Theme.Motion.Duration.appear)
+    }
+
+    // Nothing to point at yet: the caller keeps its flag for a later show.
+    @Test func anEmptyPanelPointsAtNothing() {
+        let model = makeModel(itemCount: 0)
+        model.prepareForShow()
+
+        #expect(!model.echoFirstCard())
+        #expect(model.echo == nil)
+    }
+
+    @Test func anUndoPointsOutTheRestoredCardAfterTheScroll() {
+        let model = makeModel(itemCount: 3)
+        let deleted = model.filteredItems[1]
+        model.delete(deleted)
+
+        model.undoDelete()
+
+        #expect(model.echo?.clipID == deleted.id)
+        #expect(model.echo?.delay == Theme.Motion.Duration.slow)
+    }
+
+    @Test func eachEchoIsANewOne() {
+        let model = makeModel(itemCount: 3)
+        model.delete(model.filteredItems[0])
+        model.undoDelete()
+        let first = model.echo
+        model.delete(model.filteredItems[0])
+        model.undoDelete()
+
+        #expect(model.echo != first)
+        #expect(model.echo?.clipID == first?.clipID)
+    }
+
+    // Once it has played, it is taken back: a card leaving the lazy row and coming back doesn't echo again.
+    @Test func anEchoIsTakenBackOnceItHasPlayed() async throws {
+        let model = makeModel(itemCount: 2)
+        #expect(model.echoFirstCard())
+        #expect(model.echo != nil)
+        // Polled rather than slept once: other tests share the main actor and can hold it up.
+        let played = Theme.Motion.Duration.appear + Theme.Motion.Duration.linger
+        let deadline = ContinuousClock.now + .seconds(played + 3)
+        while model.echo != nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(model.echo == nil)
+    }
+}
+
 /// A delete offers its undo in the toolbar's toast until the undo, a new search or filter, or the next
 /// show; moving around the cards keeps it.
 @MainActor

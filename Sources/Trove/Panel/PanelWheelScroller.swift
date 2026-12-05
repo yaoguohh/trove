@@ -41,7 +41,7 @@ final class PanelWheelScroller {
         generation += 1
         let generation = generation
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = Theme.Motion.seconds(Theme.Motion.Duration.move)
+            context.duration = Theme.Motion.outSeconds(Theme.Motion.Duration.move)
             context.timingFunction = Theme.Motion.outTiming
             clipView.animator().setBoundsOrigin(end)
         }, completionHandler: { [weak self] in

@@ -91,7 +91,7 @@ struct StatusMenuView: View {
         // back to `rowHeight`.
         .fixedSize(horizontal: false, vertical: true)
         // Tern's `popIn` for the content; the window only fades (`NSWindow.fadeIn`).
-        .popIn()
+        .popIn(nudge: -Theme.Motion.Nudge.small)
         // The clipboard panel's material under the menu-strength tint, as Tern's menus.
         .background(GlassTint(opacity: Theme.Glass.menuOpacity))
         .background(GlassBackground())
@@ -424,22 +424,19 @@ private struct MiniSwitch: View {
     let isOn: Bool
 
     var body: some View {
+        // The colors ease and the knob slides: under reduced motion the knob lands at once while the
+        // colors still fade.
         Capsule()
             .fill(isOn ? Theme.Text.t1 : Theme.Line.l4)
+            .animation(Theme.Motion.ease, value: isOn)
             .frame(width: 26, height: 15)
             .overlay(
-                Circle().fill(isOn ? Theme.Surface.coal : Theme.Text.t1).padding(2),
+                Circle().fill(isOn ? Theme.Surface.coal : Theme.Text.t1)
+                    .animation(Theme.Motion.ease, value: isOn)
+                    .padding(2),
                 alignment: isOn ? .trailing : .leading
             )
             .animation(Theme.Motion.out(), value: isOn)
     }
 }
 
-/// The panel's glass (`PanelChrome.makeGlass`) as a SwiftUI background.
-private struct GlassBackground: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        PanelChrome.makeGlass()
-    }
-
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
-}

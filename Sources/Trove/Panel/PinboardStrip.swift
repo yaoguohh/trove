@@ -64,7 +64,8 @@ struct PinboardStrip: View {
                 TopPinboardButton(
                     pinboard: pinboard,
                     color: color,
-                    isSelected: model.filter.pinboardID == pinboard.id
+                    isSelected: model.filter.pinboardID == pinboard.id,
+                    caught: model.pinboardCatch?.pinboardID == pinboard.id ? model.pinboardCatch?.serial : nil
                 ) {
                     // Toggle: clicking the selected pinboard again clears the filter (all history).
                     model.filter.pinboardID = model.filter.pinboardID == pinboard.id ? nil : pinboard.id
@@ -117,7 +118,7 @@ struct PinboardStrip: View {
             }
         )
         .offset(x: chipOffsetX(pinboard.id, originalIndex: originalIndex))
-        .scaleEffect(isDragging ? 1.05 : 1)
+        .scaleEffect(isDragging ? Theme.Motion.Drag.liftScale : 1)
         .shadow(isDragging ? Theme.Shadow.lifted : ShadowStyle(opacity: 0, radius: 0, y: 0))
         .zIndex(isDragging ? 1 : 0)
         // High priority so a real drag (≥8pt) pre-empts the button's tap; a clean click
@@ -144,14 +145,14 @@ struct PinboardStrip: View {
                 if draggingPinboardID != pinboard.id {
                     let midX = chipFrames[pinboard.id]?.midX ?? value.startLocation.x
                     dragGrabOffset = value.startLocation.x - midX
-                    withAnimation(Theme.Motion.spring(response: 0.25, dampingFraction: 0.72)) {
+                    withAnimation(Theme.Motion.Drag.lift) {
                         draggingPinboardID = pinboard.id
                     }
                 }
                 dragCursorX = value.location.x
                 let newTarget = targetIndex(draggedID: pinboard.id, cursorX: value.location.x)
                 if newTarget != dragTargetIndex {
-                    withAnimation(Theme.Motion.spring(response: 0.3, dampingFraction: 0.78)) {
+                    withAnimation(Theme.Motion.Drag.makeRoom) {
                         dragTargetIndex = newTarget
                     }
                 }
@@ -189,7 +190,7 @@ struct PinboardStrip: View {
     private func finishDrag() {
         guard let id = draggingPinboardID else { return }
         let target = dragTargetIndex
-        withAnimation(Theme.Motion.spring(response: 0.3, dampingFraction: 0.8)) {
+        withAnimation(Theme.Motion.Drag.drop) {
             if let target { store.movePinboard(id, toIndex: target) }
             draggingPinboardID = nil
             dragTargetIndex = nil
@@ -213,6 +214,8 @@ struct TopPinboardButton: View {
     let pinboard: Pinboard
     let color: Color
     let isSelected: Bool
+    /// Bumped each time the chip receives a card from a card's menu (`PinboardCatch`); nil otherwise.
+    var caught: Int?
     let action: () -> Void
 
     static let dotSize: CGFloat = 11
@@ -221,6 +224,9 @@ struct TopPinboardButton: View {
     static let nameFont = NSFont.systemFont(ofSize: Theme.FontSize.body, weight: .semibold)
 
     @State private var hovering = false
+    /// The catch: the dot grown to `Motion.pulse`, and the chip lit up the ladder.
+    @State private var dotGrown = false
+    @State private var lit = false
 
     var body: some View {
         Button(action: action) {
@@ -228,6 +234,7 @@ struct TopPinboardButton: View {
                 Circle()
                     .fill(color)
                     .frame(width: Self.dotSize, height: Self.dotSize)
+                    .scaleEffect(dotGrown ? Theme.Motion.pulse : 1)
                 Text(pinboard.name)
                     .font(Font(Self.nameFont))
                     .foregroundStyle(isSelected || hovering ? Theme.Text.t1 : Theme.Text.t2)
@@ -236,7 +243,7 @@ struct TopPinboardButton: View {
             .frame(maxHeight: .infinity)
             // Up the line ladder, never the pinboard's color (its dot carries that): hovered l1,
             // selected l2.
-            .background(isSelected ? Theme.Line.l2 : hovering ? Theme.Line.l1 : Color.clear, in: Capsule())
+            .background(isSelected ? Theme.Line.l2 : hovering || lit ? Theme.Line.l1 : Color.clear, in: Capsule())
             // Without this the padding around the label isn't tappable (.plain buttons
             // only hit the text/icon), which made the pill feel unclickable at its edges.
             .contentShape(Capsule())
@@ -246,6 +253,25 @@ struct TopPinboardButton: View {
         .onHover { hovering = $0 }
         .animation(Theme.Motion.ease, value: hovering)
         .animation(Theme.Motion.ease, value: isSelected)
+        .onChange(of: caught) { if caught != nil { playCatch() } }
+    }
+
+    /// The chip catching a card: the dot grows and settles back (`press` out, `appear` back: `slow` in
+    /// all), and the chip lights one step up the ladder and dims back over `linger`. Under reduced motion
+    /// the dot stays put and only the light plays. Its own color stays in the dot: warm colors never
+    /// fill (docs/DESIGN.md "强调色与着色").
+    private func playCatch() {
+        let motion = Theme.Motion.self
+        withAnimation(motion.ease) { lit = true }
+        if let grow = motion.out(motion.Duration.press) {
+            withAnimation(grow) { dotGrown = true }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + motion.Duration.press) {
+            withAnimation(motion.out(motion.Duration.appear)) { dotGrown = false }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + motion.Duration.fade) {
+            withAnimation(motion.ease(motion.Duration.linger)) { lit = false }
+        }
     }
 }
 

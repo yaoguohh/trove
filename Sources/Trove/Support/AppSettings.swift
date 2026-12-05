@@ -15,6 +15,7 @@ final class AppSettings: ObservableObject {
         static let maxItems = "Trove.maxItems"
         static let welcomeSeen = "Trove.welcomeSeen"
         static let defaultPinboardSeeded = "Trove.defaultPinboardSeeded"
+        static let firstCardEchoPending = "Trove.firstCardEchoPending"
     }
 
     static let defaultMaxItems = 500
@@ -54,6 +55,13 @@ final class AppSettings: ObservableObject {
     var defaultPinboardSeeded: Bool {
         get { defaults.bool(forKey: Key.defaultPinboardSeeded) }
         set { defaults.set(newValue, forKey: Key.defaultPinboardSeeded) }
+    }
+
+    /// Set on a fresh install when the welcome first opens; the first show of the panel with a card in it
+    /// points that card out once (`CardEcho`) and clears it. It holds nothing about the clip.
+    var firstCardEchoPending: Bool {
+        get { defaults.bool(forKey: Key.firstCardEchoPending) }
+        set { defaults.set(newValue, forKey: Key.firstCardEchoPending) }
     }
 
     private let defaults: UserDefaults

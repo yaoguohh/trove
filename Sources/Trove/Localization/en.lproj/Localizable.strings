@@ -62,6 +62,8 @@
 "Delete" = "Delete";
 "Deleted" = "Deleted";
 "Undo" = "Undo";
+"Copied" = "Copied";
+"Copied. Press ⌘V to paste." = "Copied. Press ⌘V to paste.";
 "Delete Pinboard" = "Delete Pinboard";
 "Delete Pinboard “%@”?" = "Delete Pinboard “%@”?";
 "1 clip in it stays in your history, still pinned." = "1 clip in it stays in your history, still pinned.";
@@ -121,6 +123,11 @@
 "Return or a click puts it into the field you were typing in." = "Return or a click puts it into the field you were typing in.";
 "Pin what you reuse" = "Pin what you reuse";
 "Pinned clips come first. Pinned clips and clips in a pinboard are never cleared." = "Pinned clips come first. Pinned clips and clips in a pinboard are never cleared.";
+"Try It" = "Try It";
+"Copy some text in any app" = "Copy some text in any app";
+"It goes into your clipboard history on its own." = "It goes into your clipboard history on its own.";
+"Then press %@ there" = "Then press %@ there";
+"What you copied is the first card. Return pastes it into that app." = "What you copied is the first card. Return pastes it into that app.";
 "Lets Trove paste into the app you were in." = "Lets Trove paste into the app you were in.";
 "Paste from Other Apps" = "Paste from Other Apps";
 "Allow Trove here, or macOS asks before each copy is recorded." = "Allow Trove here, or macOS asks before each copy is recorded.";

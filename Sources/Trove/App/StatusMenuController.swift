@@ -45,14 +45,18 @@ final class StatusMenuController {
 
     func toggle(under button: NSStatusBarButton) {
         if panel != nil {
-            close()
+            close(fading: true)
             return
         }
         if let lastClosed, Date().timeIntervalSince(lastClosed) < 0.2 { return }
         open(under: button)
     }
 
-    func close() {
+    /// `fading`: a plain dismissal (a click outside, the icon again, Esc, another app in front) fades the
+    /// window out over `fade`, as the panel's Esc does; only its alpha animates (DESIGN hard rule 3). A
+    /// row that opens something else (the panel, System Settings, an update, an alert) closes it at once,
+    /// so the next window doesn't come up under a fading menu.
+    func close(fading: Bool = false) {
         if let mouseMonitor {
             NSEvent.removeMonitor(mouseMonitor)
             self.mouseMonitor = nil
@@ -61,9 +65,24 @@ final class StatusMenuController {
             NotificationCenter.default.removeObserver(resignObserver)
             self.resignObserver = nil
         }
-        panel?.orderOut(nil)
+        let closing = panel
         panel = nil
         lastClosed = Date()
+        guard let closing else { return }
+        guard fading else {
+            closing.orderOut(nil)
+            return
+        }
+        // Not a target any more: a click during the fade goes through to what is behind it.
+        closing.ignoresMouseEvents = true
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = Theme.Motion.Duration.fade
+            context.timingFunction = Theme.Motion.easeTiming
+            closing.animator().alphaValue = 0
+        }, completionHandler: {
+            // NSAnimationContext completion runs on the main thread.
+            MainActor.assumeIsolated { closing.orderOut(nil) }
+        })
     }
 
     private func open(under button: NSStatusBarButton) {
@@ -93,7 +112,7 @@ final class StatusMenuController {
                 store.clearHistory()
             },
             onCheckUpdates: { [weak self] in self?.close(); self?.updater.checkForUpdates() },
-            onClose: { [weak self] in self?.close() },
+            onClose: { [weak self] in self?.close(fading: true) },
             onGrantAccessibility: { [weak self] in self?.close(); self?.guide.guideAccessibility() },
             onAllowClipboardAccess: { [weak self] in self?.close(); ClipboardAccessPermission.openSettings() },
             onQuit: { NSApp.terminate(nil) }
@@ -116,7 +135,7 @@ final class StatusMenuController {
         panel.isReleasedWhenClosed = false
         panel.isRestorable = false
         panel.hidesOnDeactivate = false           // dismissed explicitly via the resign-active observer
-        panel.animationBehavior = .none           // faded in below; dismissal is instant
+        panel.animationBehavior = .none           // faded in below and out in `close`
 
         // Drop straight down from the icon, centered on it, clamped fully on-screen.
         let iconFrame = iconWindow.frame
@@ -134,12 +153,12 @@ final class StatusMenuController {
         panel.fadeIn()
 
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            MainActor.assumeIsolated { self?.close() }
+            MainActor.assumeIsolated { self?.close(fading: true) }
         }
         resignObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.close() }
+            MainActor.assumeIsolated { self?.close(fading: true) }
         }
     }
 }

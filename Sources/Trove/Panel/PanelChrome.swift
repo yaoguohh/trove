@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// The main panel's window class and glass backdrop, kept apart from `PanelController`
 /// (which is about showing, hiding and routing keys).
@@ -54,6 +55,15 @@ enum PanelChrome {
         glass.isEmphasized = true
         return glass
     }
+}
+
+/// The glass (`PanelChrome.makeGlass`) as a SwiftUI background: the status menu's and the notice's.
+struct GlassBackground: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        PanelChrome.makeGlass()
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
 /// A borderless panel that can become key, so its buttons and Esc work.
@@ -126,12 +136,13 @@ extension NSImage {
 }
 
 extension NSWindow {
-    /// Fade a window that was ordered in at alpha 0 up to full opacity on the entrance curve. Only
-    /// alpha animates: a window backed by a behind-window blur must never move or resize per frame.
+    /// Fade a window that was ordered in at alpha 0 up to full opacity, on the opacity curve (`ease`) and
+    /// the entrance duration. Only alpha animates: a window backed by a behind-window blur must never
+    /// move or resize per frame.
     func fadeIn() {
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = Theme.Motion.seconds(Theme.Motion.Duration.appear)
-            context.timingFunction = Theme.Motion.outTiming
+            context.duration = Theme.Motion.Duration.appear
+            context.timingFunction = Theme.Motion.easeTiming
             animator().alphaValue = 1
         }
     }
@@ -141,7 +152,7 @@ extension NSView {
     /// Tern's popIn — from `Motion.scale` and `nudge` points lower, on the `out` curve — played by Core
     /// Animation on this view's layer. The render server interpolates it, so its frames cost the main
     /// thread nothing; SwiftUI's `popIn` on the panel content re-rendered the whole panel every frame
-    /// and halved the frame rate. Skipped under reduced motion.
+    /// and halved the frame rate. Skipped under reduced motion, where the window's fade is the entrance.
     func popIn(nudge: CGFloat) {
         guard let layer, !Theme.Motion.reduce else { return }
         // A layer transform pivots on the anchor point; scale about the center instead. The superlayer

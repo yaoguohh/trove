@@ -40,6 +40,15 @@ final class PanelViewModel: ObservableObject {
     /// the query). Deleting a card can make SwiftUI drop focus; re-claiming it keeps printable input
     /// editing the query. Navigation/action keys are independently handled by the window monitor.
     @Published private(set) var refocusToken = 0
+    /// Bumped when the selected card moves in the row while staying selected (a pin or an unpin): the
+    /// view scrolls to it, as it does whenever the selection moves.
+    @Published private(set) var followToken = 0
+    /// The card being pointed out once (`CardEcho`), until its echo has played.
+    @Published private(set) var echo: CardEcho?
+    private var echoSerial = 0
+    /// The pinboard that last received a card from a card's menu, for its chip to show it caught it.
+    @Published private(set) var pinboardCatch: PinboardCatch?
+    private var catchSerial = 0
     /// Whether the panel offers to undo the last delete, in the toolbar's toast ("Deleted · Undo ⌘Z").
     /// A delete sets it; the undo, a new search or filter, and the next show take it back. While it is
     /// offered, ⌘Z undoes the delete even with search text, as the toast says (`PanelKeyboard`).
@@ -90,9 +99,20 @@ final class PanelViewModel: ObservableObject {
 
     private func refilter(items: [Clip]? = nil) {
         let items = items ?? store.items
+        let shown = filteredItems
         filteredItems = ClipSearch.filter(items, query: query, filter: filter)
         emptyReason = filteredItems.isEmpty ? PanelEmptyReason(items: items, filter: filter) : nil
+        keepSelectionShown(previous: shown)
         renumber()
+    }
+
+    /// The selection never points at a card the row no longer shows (moved out of the pinboard being
+    /// shown, cleared, evicted): the card now at its place is selected, as after a delete, so the ring
+    /// and what Return pastes stay the same card.
+    private func keepSelectionShown(previous: [Clip]) {
+        guard let selectedID, !filteredItems.contains(where: { $0.id == selectedID }),
+              let index = previous.firstIndex(where: { $0.id == selectedID }) else { return }
+        self.selectedID = filteredItems.isEmpty ? nil : filteredItems[min(index, filteredItems.count - 1)].id
     }
 
     // MARK: ⌘1–⌘9
@@ -263,6 +283,26 @@ final class PanelViewModel: ObservableObject {
         filter = ClipFilter()
     }
 
+    /// Pin or unpin a card (⌘P, its menu). The pin moves it, to the front or back among the rest by time;
+    /// it becomes the selection and the row follows it there, so it never just leaves the view.
+    func togglePin(_ item: Clip) {
+        store.togglePin(item)
+        selectedID = item.id
+        followToken &+= 1
+    }
+
+    /// Puts a card in a pinboard, or in none ("Move to Pinboard"). The card keeps its place; a pinboard it
+    /// newly arrives in catches it (`pinboardCatch`), so the toolbar shows where it went. In a pinboard's
+    /// own view the card may leave the row, and the selection then falls to the card at its place.
+    func move(_ item: Clip, to pinboard: Pinboard?) {
+        let arrives = pinboard.map { $0.id != item.pinboardID } ?? false
+        store.move(item, to: pinboard)
+        if let pinboard, arrives {
+            catchSerial &+= 1
+            pinboardCatch = PinboardCatch(pinboardID: pinboard.id, serial: catchSerial)
+        }
+    }
+
     /// Delete a card, select the neighbor now at the same position so repeated deletes keep the user's
     /// place, and offer the undo. Deleting can make SwiftUI drop the search field's focus, so it is
     /// re-claimed.
@@ -286,7 +326,34 @@ final class PanelViewModel: ObservableObject {
             resetFilters()
         }
         selectedID = restored.id
+        // After the row has scrolled to it.
+        point(at: restored.id, after: Theme.Motion.Duration.slow)
     }
+
+    /// At a show: points out the first card, the one selected, after the panel's entrance. False when
+    /// there is no card to point at, so the caller can try again at a later show.
+    func echoFirstCard() -> Bool {
+        guard let first = filteredItems.first else { return false }
+        point(at: first.id, after: Theme.Motion.Duration.appear)
+        return true
+    }
+
+    private func point(at id: Clip.ID, after delay: Double) {
+        echoSerial &+= 1
+        let echo = CardEcho(clipID: id, serial: echoSerial, delay: delay)
+        self.echo = echo
+        // Taken back once it has played, so a card leaving the lazy row and coming back doesn't echo again.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay + Theme.Motion.Duration.linger))
+            if self?.echo == echo { self?.echo = nil }
+        }
+    }
+}
+
+/// A pinboard receiving a card from a card's menu. `serial` tells one catch from the next.
+struct PinboardCatch: Equatable {
+    let pinboardID: Pinboard.ID
+    let serial: Int
 }
 
 /// Why the panel shows no cards. The panel narrows the history in layers, from the outside in: the

@@ -148,8 +148,10 @@ enum Theme {
     }
 
     /// Two curves only. `ease` moves color/opacity; `out` moves position/scale/size. Entrances are
-    /// `scale` + a 3–6pt nudge; presses are `scale`. Every helper returns nil (no animation) when the
-    /// system asks for reduced motion.
+    /// `scale` + a `Nudge`; presses are `scale`. When the system asks for reduced motion, what moves or
+    /// scales doesn't animate (the `out` helpers, `press`, `spring` return nil or 0, and the entrances
+    /// keep only their fade), while color and opacity still ease: a fade is not motion
+    /// (docs/adr/0029-reduce-motion-keeps-fades.md).
     enum Motion {
         static var reduce: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -161,26 +163,102 @@ enum Theme {
             static let move = 0.2       // position / scale / size
             static let reflow = 0.22    // cards entering / leaving a list
             static let slow = 0.3       // long travel: scroll-to, the empty history rising in
+            static let linger = 0.6     // a mark that shows for a moment and goes: a card's echo
+            static let dwell = 1.2      // a notice after the panel has gone, before it fades
         }
 
-        static var ease: Animation? { ease(Duration.fade) }
-        static func ease(_ duration: Double) -> Animation? {
-            reduce ? nil : .timingCurve(0.2, 0.7, 0.2, 1, duration: duration)
+        /// Color and opacity, under reduced motion too.
+        static var ease: Animation { ease(Duration.fade) }
+        static func ease(_ duration: Double) -> Animation {
+            .timingCurve(0.2, 0.7, 0.2, 1, duration: duration)
         }
+        /// Position, scale and size; nil (the change lands at once) under reduced motion.
         static func out(_ duration: Double = Duration.move) -> Animation? {
+            out(duration, reduce: reduce)
+        }
+        static func out(_ duration: Double, reduce: Bool) -> Animation? {
             reduce ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: duration)
         }
-        /// Gesture-driven motion (drag reorder) keeps a physical spring.
-        static func spring(response: Double, dampingFraction: Double) -> Animation? {
+        /// A press scaling to `scale`; under reduced motion the button goes down at once.
+        static var press: Animation? { press(reduce: reduce) }
+        static func press(reduce: Bool) -> Animation? {
+            reduce ? nil : ease(Duration.press)
+        }
+        /// Gesture-driven motion (`Drag`) keeps a physical spring.
+        private static func spring(response: Double, dampingFraction: Double) -> Animation? {
             reduce ? nil : .spring(response: response, dampingFraction: dampingFraction)
         }
-        /// For `NSAnimationContext` durations.
-        static func seconds(_ duration: Double) -> Double { reduce ? 0 : duration }
+        /// An `NSAnimationContext` duration for movement (scrolling) on `outTiming`: 0 under reduced
+        /// motion. A window's alpha fade takes its `Duration` as it is, as `ease` does.
+        static func outSeconds(_ duration: Double, reduce: Bool = Motion.reduce) -> Double {
+            reduce ? 0 : duration
+        }
         static var easeTiming: CAMediaTimingFunction { CAMediaTimingFunction(controlPoints: 0.2, 0.7, 0.2, 1) }
         static var outTiming: CAMediaTimingFunction { CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1) }
 
         /// Pressed buttons and arriving content start at this scale.
         static let scale: CGFloat = 0.97
+        /// How far a card's echo spreads out from its edge (`CardEchoRing`).
+        static let echoSpread: CGFloat = 8
+        /// How big a pinboard chip's dot grows for a moment when the chip receives a card.
+        static let pulse: CGFloat = 1.35
+
+        /// The shortcut recorder shaking its head at a key it can't take: `swings` swings left and
+        /// right, from `distance` points dying out to none.
+        enum Shake {
+            static let distance: CGFloat = 5
+            static let swings: CGFloat = 3
+        }
+
+        /// A card entering or leaving the row: from `scale` and `Nudge.medium` lower on the way in, to
+        /// `scale` on the way out, timed by the row's `out` animation. Under reduced motion it only fades,
+        /// on its own `ease`, since the row's change then has no animation: the neighbors land at once
+        /// and the card's slot dissolves.
+        static var cardTransition: AnyTransition { cardTransition(reduce: reduce) }
+        static func cardTransition(reduce: Bool) -> AnyTransition {
+            if reduce { return .opacity.animation(ease(Duration.reflow)) }
+            return .asymmetric(
+                insertion: .opacity.combined(with: .scale(scale: scale)).combined(with: .offset(y: Nudge.medium)),
+                removal: .opacity.combined(with: .scale(scale: scale))
+            )
+        }
+
+        /// A toast arriving in the panel's toolbar from `scale`, and fading away; timed by the toolbar's
+        /// `out` animation. Under reduced motion it only fades, on its own `ease`.
+        static var toastTransition: AnyTransition { toastTransition(reduce: reduce) }
+        static func toastTransition(reduce: Bool) -> AnyTransition {
+            if reduce { return .opacity.animation(ease(Duration.appear)) }
+            return .asymmetric(insertion: .opacity.combined(with: .scale(scale: scale)), removal: .opacity)
+        }
+
+        /// How far arriving content starts from where it lands.
+        enum Nudge {
+            /// The status menu dropping from the menu bar; the peek bubble.
+            static let small: CGFloat = 3
+            /// The panel's content and a card entering the row, rising.
+            static let medium: CGFloat = 4
+            /// The empty history, rising in on `slow`.
+            static let large: CGFloat = 6
+        }
+
+        /// Dragging a pinboard chip to reorder it, the one gesture-driven motion: the chip lifts (to
+        /// `liftScale`), the others make room, and it drops into its slot.
+        enum Drag {
+            static let liftScale: CGFloat = 1.05
+            static var lift: Animation? { Motion.spring(response: 0.25, dampingFraction: 0.72) }
+            static var makeRoom: Animation? { Motion.spring(response: 0.3, dampingFraction: 0.78) }
+            static var drop: Animation? { Motion.spring(response: 0.3, dampingFraction: 0.8) }
+        }
+
+        /// The working-state shimmer over a link title still loading: a band `band` of the text's width,
+        /// `t1` at `highlight` in its middle, sweeping across `sweep` (in text widths) every `period`
+        /// seconds.
+        enum Shimmer {
+            static let period = 2.0
+            static let band: CGFloat = 0.6
+            static let highlight = 0.75
+            static let sweep: ClosedRange<CGFloat> = -0.6...1.2
+        }
     }
 }
 

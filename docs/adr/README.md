@@ -33,6 +33,8 @@
 | [0026](0026-open-at-login.md) | 登录时打开直接读写系统登录项，Trove 不另存一份 |
 | [0027](0027-pause-recording.md) | 暂停记录：手动开关，不跨重启 |
 | [0028](0028-paste-target-when-trove-is-in-front.md) | 粘贴目标：Trove 在前台时取之前所在的应用，没有目标只复制，工具栏写明回车去向 |
+| [0029](0029-reduce-motion-keeps-fades.md) | 减弱动态效果：只去位移和缩放，保留淡变 |
+| [0030](0030-copied-notice.md) | 面板关闭以后的「已复制」提示，按时间消失 |
 
 ## 新增一篇
 

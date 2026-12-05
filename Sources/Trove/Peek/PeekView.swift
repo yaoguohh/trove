@@ -41,7 +41,7 @@ struct PeekView: View {
         }
         .compositingGroup()
         .shadow(Theme.Shadow.floating)
-        .popIn(trigger: pop.generation, nudge: 3)
+        .popIn(trigger: pop.generation, nudge: Theme.Motion.Nudge.small)
         // The WHOLE bubble is the expand affordance: a clear overlay button (the proven click path in
         // this non-activating panel) so a tap anywhere opens the inspector, with no bulky control.
         .overlay {

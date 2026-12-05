@@ -1038,12 +1038,40 @@ struct LayoutAuditTests {
 
     // MARK: Welcome
 
-    @Test(arguments: [WelcomeController.Reason.firstLaunch, .pasteNeedsAccessibility])
-    func welcome(_ reason: WelcomeController.Reason) async throws {
+    /// The welcome window in its three states, whatever the test process itself is allowed: a fresh
+    /// install before Accessibility (the usage lines), after it ("Try It", the first step done), and
+    /// the window a paste brings up for the missing permission.
+    enum WelcomeCase: CaseIterable {
+        case first, trying, paste
+
+        var reason: WelcomeController.Reason { self == .paste ? .pasteNeedsAccessibility : .firstLaunch }
+        var granted: Bool { self == .trying }
+        var name: String {
+            switch self {
+            case .first: "welcome-first"
+            case .trying: "welcome-try"
+            case .paste: "welcome-paste"
+            }
+        }
+        var title: String {
+            switch self {
+            case .first: "欢迎窗口 · 首次启动"
+            case .trying: "欢迎窗口 · 首次启动，授权以后"
+            case .paste: "欢迎窗口 · 粘贴缺权限"
+            }
+        }
+    }
+
+    @Test(arguments: WelcomeCase.allCases)
+    func welcome(_ state: WelcomeCase) async throws {
         guard let output = try Self.prepare() else { return }
+        let reason = state.reason
         let settings = AppSettings(defaults: UserDefaults(suiteName: "TroveAudit-\(UUID().uuidString)")!)
         let trove = Self.useTroveIcon()
-        let controller = WelcomeController(guide: PermissionGuide(), settings: settings)
+        let status = PermissionStatus(accessibilityGranted: state.granted, clipboardAllowed: state.granted)
+        let controller = WelcomeController(guide: PermissionGuide(), settings: settings, status: status)
+        // Trying it: something copied, the panel not summoned yet, so one step shows its tick and one its number.
+        controller.tryIt.historyChanged(isEmpty: false)
         let before = Set(NSApp.windows.map(ObjectIdentifier.init))
         controller.show(reason)
         let window = try #require(NSApp.windows.first { !before.contains(ObjectIdentifier($0)) && $0.isVisible })
@@ -1053,15 +1081,17 @@ struct LayoutAuditTests {
         let screen = try #require(Self.retinaScreen).visibleFrame
         window.setFrameTopLeftPoint(NSPoint(x: (screen.midX - window.frame.width / 2).rounded(),
                                             y: (screen.maxY - screen.height / 4).rounded()))
-        try await Task.sleep(for: .milliseconds(700))
+        // Long enough for the checkmarks to finish drawing in.
+        try await Task.sleep(for: .milliseconds(state.granted ? 1200 : 700))
         let content = try #require(window.contentView)
-        let name = reason == .firstLaunch ? "welcome-first" : "welcome-paste"
-        let canvas = AuditCanvas(name: name, view: content, backdrop: NSColor(Theme.Surface.coal))
+        let canvas = AuditCanvas(name: state.name, view: content, backdrop: NSColor(Theme.Surface.coal))
         let report = Self.report
         let W = canvas.size.width
         let outside = canvas.backdrop
         let grid = WelcomeView.Layout.self
-        report.section(reason == .firstLaunch ? "欢迎窗口 · 首次启动" : "欢迎窗口 · 粘贴缺权限", String(format: "宽 %.0f，高 %.1f；内边距 %.0f。", W, canvas.size.height, grid.inset) + (!trove ? "没有设 TROVE_AUDIT_ICON，页头是测试进程的文件夹图标，不量它的上边。" : ""))
+        report.section(state.title, String(format: "宽 %.0f，高 %.1f；内边距 %.0f。", W, canvas.size.height, grid.inset)
+            + (state.granted ? "两项权限都已允许；「试一试」第 ① 步已打勾，第 ② 步还没有。" : "两项权限都缺。")
+            + (!trove ? "没有设 TROVE_AUDIT_ICON，页头是测试进程的文件夹图标，不量它的上边。" : ""))
         let rows = Self.rows(canvas, in: CGRect(x: 2, y: 2, width: W - 4, height: canvas.size.height - 4), outside: outside, rowGap: 3, gap: 6)
         for row in rows {
             canvas.mark(row.container, .systemTeal)
@@ -1086,8 +1116,15 @@ struct LayoutAuditTests {
         }
         report.check("底部留白", rows.last.map { canvas.size.height - $0.band.maxY }, grid.inset)
 
-        // Feature rows (first launch): a tile with a glyph, then a title and a detail line. The tile is
-        // `l1`, too faint to split runs by, so it is found by its fill at the window's left inset.
+        // Feature rows (first launch), or the steps that take their place: a tile with a glyph, then a
+        // title and a detail line. The tile is `l1` (a ticked step's `l2`), too faint to split runs by, so
+        // it is found by its fill at the window's left inset.
+        let tiles = state == .trying ? "试一试" : "用法"
+        if state == .trying, let header = rows.first(where: { row in
+            row.container == nil && row.parts.first.map { abs($0.minX - grid.inset) < 3 } == true && row.band.height < 16
+        }) {
+            report.check("「试一试」 左（内边距）", header.parts.first?.minX, grid.inset, tolerance: AuditReport.glyphTolerance)
+        }
         let features: [(row: Row, tile: Box)] = rows.compactMap { row in
             let seed = CGPoint(x: grid.inset + 3, y: row.band.minY + grid.tile / 2)
             guard row.container == nil, canvas.color(at: seed).distance(to: outside) >= 8 else { return nil }
@@ -1101,14 +1138,14 @@ struct LayoutAuditTests {
             let fill = canvas.color(at: CGPoint(x: tile.minX + 3, y: tile.midY))
             let glyph = canvas.ink(in: tile.rect.insetBy(dx: 2, dy: 2), bg: fill, relative: 0.35)
             canvas.mark(glyph, .systemYellow)
-            report.check("用法 \(i + 1) 图标字形中心 x（方块中心）", glyph?.midX, tile.midX)
-            report.check("用法 \(i + 1) 图标字形中心 y（方块中心）", glyph?.midY, tile.midY)
-            featureIcons.append(("用法 \(i + 1)", tile.minX))
+            report.check("\(tiles) \(i + 1) 图标字形中心 x（方块中心）", glyph?.midX, tile.midX)
+            report.check("\(tiles) \(i + 1) 图标字形中心 y（方块中心）", glyph?.midY, tile.midY)
+            featureIcons.append(("\(tiles) \(i + 1)", tile.minX))
             guard let text = row.parts.first(where: { $0.minX > tile.maxX }) else { continue }
-            featureTexts.append(("用法 \(i + 1)", text.minX))
+            featureTexts.append(("\(tiles) \(i + 1)", text.minX))
             let firstLine = canvas.segments(in: text.rect.insetBy(dx: -1, dy: -1), axis: .vertical, bg: outside, minDiff: 25, gap: 1.5).first
             if let firstLine {
-                report.info("用法 \(i + 1) 标题行与方块", String(format: "标题字身中线 %.1f，方块中心 %.1f，方块顶 %.1f，标题顶 %.1f", canvas.textLine(firstLine, bg: outside, han: AuditReport.hanCopy).center, tile.midY, tile.minY, firstLine.minY))
+                report.info("\(tiles) \(i + 1) 标题行与方块", String(format: "标题字身中线 %.1f，方块中心 %.1f，方块顶 %.1f，标题顶 %.1f", canvas.textLine(firstLine, bg: outside, han: AuditReport.hanCopy).center, tile.midY, tile.minY, firstLine.minY))
             }
         }
 
@@ -1117,7 +1154,7 @@ struct LayoutAuditTests {
             report.check("权限卡片 左", card.minX, grid.inset)
             report.check("权限卡片 右", W - card.maxX, grid.inset)
             // Rows in the view's order; a granted one shows "Allowed" where the button would be.
-            let granted = [AccessibilityPermission.isTrusted, ClipboardAccessPermission.isAllowed]
+            let granted = [state.granted, state.granted]
             let cardFill = canvas.color(at: CGPoint(x: card.minX + 4, y: card.midY))
             let cardRows = Self.rows(canvas, in: card.rect.insetBy(dx: 3, dy: 3), outside: cardFill, rowGap: 6, gap: 6)
             var permIcons: [(String, Double?)] = []
@@ -1147,18 +1184,18 @@ struct LayoutAuditTests {
                 report.check("权限分隔线 右距卡片", card.maxX - divider.maxX, grid.cardPadding)
             }
             report.line("权限行 图标中线 x", permIcons, at: grid.inset + grid.cardPadding + grid.permissionIcon / 2)
-            report.line("文字起点：用法 / 权限", featureTexts + permTexts, at: grid.inset + grid.tile + grid.iconGap, tolerance: AuditReport.glyphTolerance)
+            report.line("文字起点：\(tiles) / 权限", featureTexts + permTexts, at: grid.inset + grid.tile + grid.iconGap, tolerance: AuditReport.glyphTolerance)
             if !featureIcons.isEmpty {
-                report.line("左缘：用法方块 / 权限卡片", featureIcons + [("权限卡片", card.minX)], at: grid.inset)
+                report.line("左缘：\(tiles)方块 / 权限卡片", featureIcons + [("权限卡片", card.minX)], at: grid.inset)
             }
         }
         if let button = rows.last, let face = button.container {
             report.check("底部按钮 右", W - face.maxX, grid.inset)
             if let label = button.parts.first {
                 report.check("底部按钮文字 中心 x", label.midX, face.midX, tolerance: AuditReport.glyphCenterTolerance)
-                if reason == .firstLaunch, !AuditReport.hanCopy {
+                if state == .trying, !AuditReport.hanCopy {
                     let fill = canvas.color(at: CGPoint(x: face.minX + 4, y: face.midY))
-                    Self.measureXHeight(canvas, "欢迎窗口底部按钮「\(AccessibilityPermission.isTrusted ? "Done" : "Later")」", text: label, bg: fill, font: .systemFont(ofSize: Theme.FontSize.callout, weight: .semibold), reference: face.midY, against: "按钮框中线")
+                    Self.measureXHeight(canvas, "欢迎窗口底部按钮「Done」", text: label, bg: fill, font: .systemFont(ofSize: Theme.FontSize.callout, weight: .semibold), reference: face.midY, against: "按钮框中线")
                 }
             }
         }
@@ -1167,6 +1204,55 @@ struct LayoutAuditTests {
         try canvas.write(to: output)
         try report.write(to: output.appendingPathComponent("report.md"))
         window.close()
+    }
+
+    // MARK: Copied notice
+
+    /// The notice after the panel has gone (docs/DESIGN.md "轻提示"): the toast's capsule, without an
+    /// action, on the menu glass, centered where the panel was, with nothing in color.
+    @Test func copiedNotice() async throws {
+        guard let output = try Self.prepare() else { return }
+        let report = Self.report
+        let screen = try #require(Self.retinaScreen).visibleFrame
+        // Where the panel was: the notice centers on it.
+        let area = NSRect(x: screen.minX + 8, y: screen.minY + 20, width: screen.width - 16, height: 264)
+        let notice = NoticeWindow()
+        for (copied, name) in [(CopiedNotice.copied, "notice-copied"), (.copiedPressToPaste, "notice-paste")] {
+            notice.show(copied.message, centeredIn: area)
+            try await Task.sleep(for: .milliseconds(500))
+            let window = try #require(NSApp.windows.first { $0.contentViewController is NSHostingController<NoticeView> && $0.isVisible })
+            report.section(copied == .copied ? "已复制提示 · ⌘C、右键「复制」" : "已复制提示 · 回车只复制",
+                           "「\(copied.message)」：面板关掉以后，在面板原来的位置居中，铺在状态菜单的玻璃上（这里隐去玻璃）。")
+            report.check("窗口中心 x（面板中心）", window.frame.midX, area.midX)
+            report.check("窗口中心 y（面板中心）", window.frame.midY, area.midY)
+            let content = try #require(window.contentView)
+            Self.hideGlass(in: content)
+            let canvas = AuditCanvas(name: name, view: content, backdrop: NSColor(Theme.Surface.coal))
+            let (W, H) = (canvas.size.width, canvas.size.height)
+            report.check("高（按钮的胶囊高）", H, ControlButtonStyle.height)
+            let fill = canvas.color(at: CGPoint(x: ControlButtonStyle.padding / 2, y: H / 2))
+            report.info("胶囊底", "\(fill.hex)（底 \(canvas.backdrop.hex)）")
+            // Clear of the hairline, which curves in at the capsule's round ends.
+            let text = canvas.ink(in: CGRect(x: 8, y: 3, width: W - 16, height: H - 6), bg: fill, relative: 0.4)
+            canvas.mark(text, .systemYellow)
+            report.check("文字 左（按钮内边距）", text?.minX, ControlButtonStyle.padding, tolerance: AuditReport.glyphTolerance)
+            report.check("文字 右（按钮内边距）", text.map { W - $0.maxX }, ControlButtonStyle.padding, tolerance: AuditReport.glyphTolerance)
+            // As the toolbar's toast, the same view: centered by glyph, so a full-width comma, whose ink
+            // ends lower than the characters' faces, moves what is measured.
+            report.check("文字 字身中线 y（胶囊中线）", text.map { canvas.textLine($0, bg: fill, han: AuditReport.hanCopy).center }, H / 2, tolerance: AuditReport.glyphCenterTolerance)
+            var colored = 0
+            for py in 0..<Int(H * canvas.scale) {
+                for px in 0..<Int(W * canvas.scale) {
+                    let p = canvas.pixel(px, py)
+                    let (hi, lo) = (max(p.r, p.g, p.b), min(p.r, p.g, p.b))
+                    if hi > 80, hi - lo > 40 { colored += 1 }
+                }
+            }
+            report.check("彩色像素", Double(colored), 0, tolerance: 0)
+            try canvas.write(to: output)
+        }
+        NSApp.windows.first { $0.contentViewController is NSHostingController<NoticeView> }?.orderOut(nil)
+        try report.write(to: output.appendingPathComponent("report.md"))
     }
 
     // MARK: Empty panel and peek

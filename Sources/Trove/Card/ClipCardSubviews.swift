@@ -50,6 +50,7 @@ struct LinkCardBody: View {
 
     var body: some View {
         let text = cardText
+        let loading = !resolved && LinkMetadataProvider.isFetchingEnabled
         VStack(alignment: .leading, spacing: 8) {
             // Site icon + hero: the fetched page title, else the smart path-tail, else the host. The
             // icon centers on the title's first line, at half its cap height. Top alignment left that
@@ -60,15 +61,17 @@ struct LinkCardBody: View {
                     .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + heroFont.capHeight / 2 }
                 HighlightedText(text: text.primary, query: searchQuery)
                     .font(Font(heroFont))
-                    .foregroundStyle(Theme.Text.t1)
+                    // Still loading under reduced motion, where the shimmer doesn't play: one step down.
+                    .foregroundStyle(loading && Theme.Motion.reduce ? Theme.Text.t2 : Theme.Text.t1)
                     .lineLimit(2)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Tern's working-state shimmer while the page title is still on its way; the
                     // fetched title then cross-fades in instead of snapping.
-                    .shimmer(!resolved && LinkMetadataProvider.isFetchingEnabled)
+                    .shimmer(loading)
                     .contentTransition(.opacity)
                     .animation(Theme.Motion.ease, value: metadata)
+                    .animation(Theme.Motion.ease, value: resolved)
             }
 
             // The always-on route line — what tells two same-host links apart. Shown as a full URL
@@ -118,6 +121,7 @@ struct LinkSiteIcon: View {
                     .scaledToFit()
                     .padding(size * 0.10)
                     .background(Theme.Surface.faviconPlate, in: RoundedRectangle(cornerRadius: Theme.Radius.icon(size: size), style: .continuous))
+                    .transition(.opacity)
             } else {
                 RoundedRectangle(cornerRadius: Theme.Radius.icon(size: size), style: .continuous)
                     .fill(sourceColor.opacity(Theme.Tint.fill))
@@ -126,8 +130,11 @@ struct LinkSiteIcon: View {
                             .font(.system(size: size * 0.42, weight: .bold))
                             .foregroundStyle(sourceColor)
                     }
+                    .transition(.opacity)
             }
         }
+        // A fetched favicon fades in over the placeholder, as the fetched title does.
+        .animation(Theme.Motion.ease, value: metadata?.iconFileURL)
         .frame(width: size, height: size)
         .shadow(Theme.Shadow.badge(size: size))
     }

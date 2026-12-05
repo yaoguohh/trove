@@ -62,6 +62,8 @@
 "Delete" = "删除";
 "Deleted" = "已删除";
 "Undo" = "撤销";
+"Copied" = "已复制";
+"Copied. Press ⌘V to paste." = "已复制，按 ⌘V 粘贴";
 "Delete Pinboard" = "删除收藏板";
 "Delete Pinboard “%@”?" = "删除收藏板「%@」？";
 "1 clip in it stays in your history, still pinned." = "其中 1 条内容会留在历史里，仍然置顶。";
@@ -122,6 +124,11 @@
 "Return or a click puts it into the field you were typing in." = "回车或点击，内容会粘贴进你刚才的输入框。";
 "Pin what you reuse" = "常用的就置顶";
 "Pinned clips come first. Pinned clips and clips in a pinboard are never cleared." = "置顶的排在最前。置顶的和收藏板里的内容都不会被清理。";
+"Try It" = "试一试";
+"Copy some text in any app" = "在任何应用里复制一段文字";
+"It goes into your clipboard history on its own." = "它会自动收进剪贴板历史。";
+"Then press %@ there" = "再在那个应用里按 %@";
+"What you copied is the first card. Return pastes it into that app." = "刚复制的就是第一张卡片，按回车就粘贴进那个应用。";
 "Lets Trove paste into the app you were in." = "让 Trove 把内容粘贴进你原来所在的应用。";
 "Paste from Other Apps" = "从其他App粘贴";
 "Allow Trove here, or macOS asks before each copy is recorded." = "在这里允许 Trove，否则系统每次记录复制前都会先问你。";

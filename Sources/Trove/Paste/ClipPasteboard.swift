@@ -15,9 +15,10 @@ final class ClipPasteboard {
     private var previousApplication: NSRunningApplication?
     // App-lifetime observer (this object lives as long as the app), keeping `previousApplication`.
     private var activationObserver: NSObjectProtocol?
-    /// Called when a paste could only copy because Accessibility isn't granted — the app shows the
-    /// permission guide.
-    var onAccessibilityMissing: (() -> Void)?
+    /// Called with how each paste went. When it could only copy (`pasteboardOnly`: Accessibility isn't
+    /// granted; `noTarget`: no app to paste into), the app says so: the permission guide, or the
+    /// "Copied" notice.
+    var onPasted: ((PasteStrategy) -> Void)?
 
     /// `pasteboard` is injectable so tests can drive a private named pasteboard.
     init(store: ClipStore, monitor: ClipboardMonitor, pasteboard: NSPasteboard = .general) {
@@ -78,7 +79,7 @@ final class ClipPasteboard {
         Task {
             let result = await PasteExecutor.shared.paste(text: text, target: target)
             Log.paste.debug("paste via \(result.strategy.rawValue, privacy: .public) success=\(result.success)")
-            if result.strategy == .pasteboardOnly { onAccessibilityMissing?() }
+            onPasted?(result.strategy)
         }
     }
 }

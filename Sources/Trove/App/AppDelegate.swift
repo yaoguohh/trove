@@ -29,12 +29,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.clipboard.notice("clipboard access behavior: \(ClipboardAccessPermission.logDescription, privacy: .public)")
         let pasteboard = ClipPasteboard(store: store, monitor: clipboardMonitor)
         clipPasteboard = pasteboard
-        let welcome = WelcomeController(guide: permissionGuide, settings: settings)
+        let welcome = WelcomeController(guide: permissionGuide, settings: settings, status: PermissionStatus())
         self.welcome = welcome
-        pasteboard.onAccessibilityMissing = { [weak welcome] in welcome?.showForPaste() }
 
         let panel = PanelController(store: store, pasteboard: pasteboard)
         panel.onGrantAccessibility = { [weak self] in self?.permissionGuide.guideAccessibility() }
+        // Each show ticks the welcome's "press ⇧⌘V" step; a fresh install's first show with a card in it
+        // points that card out, once.
+        panel.onShow = { [weak self, weak panel, weak welcome] in
+            welcome?.tryIt.panelShown()
+            guard let self, let panel, settings.firstCardEchoPending else { return }
+            if panel.echoFirstCard() { settings.firstCardEchoPending = false }
+        }
+        // A paste that could only copy: the welcome window for a missing permission (once a launch), else
+        // the "Copied" notice saying how to paste.
+        pasteboard.onPasted = { [weak welcome, weak panel] strategy in
+            let welcomeShown = strategy == .pasteboardOnly && welcome?.showForPaste() == true
+            if let notice = CopiedNotice.afterPaste(strategy, welcomeShown: welcomeShown) {
+                panel?.showNotice(notice)
+            }
+        }
+        // The welcome's "copy something" step: only whether the history is empty, never what is in it.
+        store.$items
+            .map(\.isEmpty)
+            .removeDuplicates()
+            .sink { [weak welcome] in welcome?.tryIt.historyChanged(isEmpty: $0) }
+            .store(in: &subscriptions)
         panelController = panel
         let hotKeys = HotKeyManager { [weak self] in
             self?.togglePanel()

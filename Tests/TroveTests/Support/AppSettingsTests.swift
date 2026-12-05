@@ -18,6 +18,7 @@ struct AppSettingsTests {
         #expect(settings.shortcut == .defaultShowPanel)
         #expect(settings.maxItems == AppSettings.defaultMaxItems)
         #expect(settings.defaultPinboardSeeded == false)
+        #expect(settings.firstCardEchoPending == false)
     }
 
     @Test func maxItemsIsClampedToTheSupportedRange() {
@@ -38,12 +39,14 @@ struct AppSettingsTests {
         settings.linkPreviews = true
         settings.showsDockIcon = true
         settings.defaultPinboardSeeded = true
+        settings.firstCardEchoPending = true
 
         let reloaded = AppSettings(defaults: defaults)
         #expect(reloaded.shortcut == shortcut)
         #expect(reloaded.linkPreviews == true)
         #expect(reloaded.showsDockIcon == true)
         #expect(reloaded.defaultPinboardSeeded == true)
+        #expect(reloaded.firstCardEchoPending == true)
     }
 
     /// Up to 1.3 the same choice was "Run in Background", the other way round, under another key: its value

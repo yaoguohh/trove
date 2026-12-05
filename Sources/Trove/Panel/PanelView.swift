@@ -35,8 +35,8 @@ struct PanelView: View {
             timeline
                 .zIndex(2)
         }
-        // The content's popIn (Motion.scale + a 4pt rise) is played by `PanelController` on the hosting
-        // view's layer, not here: a SwiftUI popIn re-renders this whole view on every frame.
+        // The content's popIn (Motion.scale + a Nudge.medium rise) is played by `PanelController` on the
+        // hosting view's layer, not here: a SwiftUI popIn re-renders this whole view on every frame.
         .frame(minWidth: PanelController.minimumSize.width, minHeight: PanelController.minimumSize.height)
         .background {
             // Theme.Radius.panel, the same radius as the glass mask behind it: the glass tint, an l2
@@ -149,10 +149,7 @@ struct PanelView: View {
     @ViewBuilder private var toastIfOffered: some View {
         if model.offersUndo {
             undoToast
-                .transition(.asymmetric(
-                    insertion: .opacity.combined(with: .scale(scale: Theme.Motion.scale)),
-                    removal: .opacity
-                ))
+                .transition(Theme.Motion.toastTransition)
         }
     }
 
@@ -226,7 +223,8 @@ struct PanelView: View {
                                     onCancelRename: { model.cancelRename() },
                                     renameFocus: $focus,
                                     now: model.shownAt,
-                                    number: model.cardNumbers[item.id]
+                                    number: model.cardNumbers[item.id],
+                                    echo: model.echo?.clipID == item.id ? model.echo : nil
                                 )
                                 .id(item.id)
                                 .contentShape(Rectangle())
@@ -270,17 +268,14 @@ struct PanelView: View {
                                     }
                                 }
                                 .zIndex(hoveredID == item.id ? 20 : model.selectedID == item.id ? 10 : 0)
-                                // Tern's card entrance/exit: fade + Motion.scale + a 4pt rise, on the
-                                // out curve (driven by the LazyHStack's animation(value:) below).
-                                .transition(.asymmetric(
-                                    insertion: .opacity.combined(with: .scale(scale: Theme.Motion.scale)).combined(with: .offset(y: 4)),
-                                    removal: .opacity.combined(with: .scale(scale: Theme.Motion.scale))
-                                ))
+                                // Tern's card entrance/exit (`Motion.cardTransition`): fade + Motion.scale + a
+                                // Nudge.medium rise, timed by the LazyHStack's animation(value:) below.
+                                .transition(Theme.Motion.cardTransition)
                                 .onContinuousHover(coordinateSpace: .global) { phase in
                                     switch phase {
                                     case .active(let location):
                                         if hoveredID != item.id {
-                                            withAnimation(Theme.Motion.out()) {
+                                            withAnimation(Theme.Motion.ease) {
                                                 hoveredID = item.id
                                             }
                                         }
@@ -298,7 +293,7 @@ struct PanelView: View {
                                         lastHoverLocation = location
                                     case .ended:
                                         if hoveredID == item.id {
-                                            withAnimation(Theme.Motion.out()) {
+                                            withAnimation(Theme.Motion.ease) {
                                                 hoveredID = nil
                                             }
                                         }
@@ -353,6 +348,14 @@ struct PanelView: View {
                         // change, the user may have scrolled it away last time.
                         if let selectedID = model.selectedID { proxy.scrollTo(selectedID, anchor: .center) }
                     }
+                    .onChange(of: model.followToken) {
+                        // A pin moved the selected card: go with it, while its neighbors make room.
+                        if let selectedID = model.selectedID {
+                            withAnimation(Theme.Motion.out(Theme.Motion.Duration.slow)) {
+                                proxy.scrollTo(selectedID, anchor: .center)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -394,7 +397,7 @@ struct PanelView: View {
 
         // Organize.
         Button {
-            store.togglePin(item)
+            model.togglePin(item)
         } label: {
             Label(item.isPinned ? String(localized: "Unpin", bundle: .module) : String(localized: "Pin", bundle: .module),
                   systemImage: item.isPinned ? "pin.slash" : "pin")
@@ -402,11 +405,11 @@ struct PanelView: View {
         .keyboardShortcut("p", modifiers: .command)
         Menu {
             Button(String(localized: "None", bundle: .module)) {
-                store.move(item, to: nil)
+                model.move(item, to: nil)
             }
             ForEach(store.pinboards) { pinboard in
                 Button(pinboard.name) {
-                    store.move(item, to: pinboard)
+                    model.move(item, to: pinboard)
                 }
             }
             Divider()

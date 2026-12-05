@@ -6,7 +6,7 @@ struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
-            .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
+            .animation(Theme.Motion.press, value: configuration.isPressed)
     }
 }
 
@@ -27,9 +27,10 @@ struct GlassTint: View {
     }
 }
 
-/// Tern's `popIn`: `Motion.scale` + a 3pt nudge resolving on the `out` curve. Plays on
+/// Tern's `popIn`: `Motion.scale` + a nudge resolving on the `out` curve. Plays on
 /// appear and again whenever `trigger` changes (a re-summon). `fade` adds opacity for content that
-/// isn't already faded in by its window; `nudge` is the start offset (negative = from above).
+/// isn't already faded in by its window; `nudge` is the start offset (negative = from above). Under
+/// reduced motion only the fade plays, on `ease`.
 struct PopInModifier<Trigger: Equatable>: ViewModifier {
     let trigger: Trigger
     let duration: Double
@@ -38,9 +39,10 @@ struct PopInModifier<Trigger: Equatable>: ViewModifier {
     @State private var shown = false
 
     func body(content: Content) -> some View {
+        let still = shown || Theme.Motion.reduce
         content
-            .scaleEffect(shown ? 1 : Theme.Motion.scale)
-            .offset(y: shown ? 0 : nudge)
+            .scaleEffect(still ? 1 : Theme.Motion.scale)
+            .offset(y: still ? 0 : nudge)
             .opacity(fade && !shown ? 0 : 1)
             .onAppear(perform: play)
             .onChange(of: trigger) { play() }
@@ -53,17 +55,17 @@ struct PopInModifier<Trigger: Equatable>: ViewModifier {
         reset.disablesAnimations = true
         withTransaction(reset) { shown = false }
         DispatchQueue.main.async {
-            withAnimation(Theme.Motion.out(duration)) { shown = true }
+            withAnimation(Theme.Motion.out(duration) ?? Theme.Motion.ease(duration)) { shown = true }
         }
     }
 }
 
 extension View {
-    func popIn<Trigger: Equatable>(trigger: Trigger, duration: Double = Theme.Motion.Duration.appear, fade: Bool = false, nudge: CGFloat = -3) -> some View {
+    func popIn<Trigger: Equatable>(trigger: Trigger, duration: Double = Theme.Motion.Duration.appear, fade: Bool = false, nudge: CGFloat) -> some View {
         modifier(PopInModifier(trigger: trigger, duration: duration, fade: fade, nudge: nudge))
     }
 
-    func popIn(duration: Double = Theme.Motion.Duration.appear, fade: Bool = false, nudge: CGFloat = -3) -> some View {
+    func popIn(duration: Double = Theme.Motion.Duration.appear, fade: Bool = false, nudge: CGFloat) -> some View {
         modifier(PopInModifier(trigger: 0, duration: duration, fade: fade, nudge: nudge))
     }
 
@@ -90,11 +92,12 @@ private struct FadeInModifier: ViewModifier {
     }
 }
 
-/// Tern's working-state shimmer: a soft band of brighter text sweeping left→right every `period`
-/// seconds. Applied to text that is a placeholder for content still loading. No-op under reduced motion.
+/// Tern's working-state shimmer: a soft band of brighter text sweeping left→right (`Motion.Shimmer`).
+/// Applied to text that is a placeholder for content still loading. It doesn't play under reduced
+/// motion: the text shows its working state in `t2` there instead (`LinkCardBody`).
 struct ShimmerModifier: ViewModifier {
-    private static let period = 2.0
-    @State private var phase: CGFloat = -0.6
+    private typealias Shimmer = Theme.Motion.Shimmer
+    @State private var phase = Shimmer.sweep.lowerBound
 
     func body(content: Content) -> some View {
         content
@@ -102,11 +105,11 @@ struct ShimmerModifier: ViewModifier {
                 if !Theme.Motion.reduce {
                     GeometryReader { geo in
                         LinearGradient(
-                            colors: [.clear, Theme.Text.t1.opacity(0.75), .clear],
+                            colors: [.clear, Theme.Text.t1.opacity(Shimmer.highlight), .clear],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
-                        .frame(width: geo.size.width * 0.6)
+                        .frame(width: geo.size.width * Shimmer.band)
                         .offset(x: phase * geo.size.width)
                     }
                     .mask(content)
@@ -115,8 +118,8 @@ struct ShimmerModifier: ViewModifier {
             }
             .onAppear {
                 guard !Theme.Motion.reduce else { return }
-                withAnimation(.linear(duration: Self.period).repeatForever(autoreverses: false)) {
-                    phase = 1.2
+                withAnimation(.linear(duration: Shimmer.period).repeatForever(autoreverses: false)) {
+                    phase = Shimmer.sweep.upperBound
                 }
             }
     }
@@ -170,7 +173,7 @@ private struct ControlButtonFace: View {
             .foregroundStyle(!isEnabled ? Theme.Text.t3 : isPrimary ? Theme.Control.primaryLabel : Theme.Control.label)
             .controlPane(shape, lifted: hovering && isEnabled)
             .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
-            .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
+            .animation(Theme.Motion.press, value: configuration.isPressed)
             .onHover { hovering = $0 }
             .animation(Theme.Motion.ease, value: hovering)
     }
@@ -243,7 +246,7 @@ private struct TextButtonFace: View {
                         in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
             .contentShape(Rectangle())
             .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
-            .animation(Theme.Motion.ease(Theme.Motion.Duration.press), value: configuration.isPressed)
+            .animation(Theme.Motion.press, value: configuration.isPressed)
             .onHover { hovering = $0 }
             .animation(Theme.Motion.ease, value: hovering)
     }

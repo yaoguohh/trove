@@ -14,13 +14,16 @@ final class WelcomeController: NSObject, NSWindowDelegate {
 
     private let guide: PermissionGuide
     private let settings: AppSettings
-    private let status = PermissionStatus()
+    private let status: PermissionStatus
+    /// The fresh install's "Try It" steps; `AppDelegate` reports the history and each show of the panel.
+    let tryIt = TryItProgress()
     private var window: NSWindow?
     private var shownForPaste = false
 
-    init(guide: PermissionGuide, settings: AppSettings) {
+    init(guide: PermissionGuide, settings: AppSettings, status: PermissionStatus) {
         self.guide = guide
         self.settings = settings
+        self.status = status
         super.init()
         guide.onGranted = { [weak self] in self?.bringToFront() }
     }
@@ -31,17 +34,21 @@ final class WelcomeController: NSObject, NSWindowDelegate {
         !seen && historyIsEmpty
     }
 
+    /// A fresh install also gets its first card pointed out, at the first show of the panel with one.
     func showAtLaunchIfNeeded(historyIsEmpty: Bool) {
         guard Self.showsAtLaunch(seen: settings.welcomeSeen, historyIsEmpty: historyIsEmpty) else { return }
+        settings.firstCardEchoPending = true
         show(.firstLaunch)
     }
 
     /// At most once per launch, so repeated pastes don't keep pulling the window up; the status menu
-    /// keeps the reminder.
-    func showForPaste() {
-        guard !shownForPaste else { return }
+    /// keeps the reminder. True when the window came up now.
+    @discardableResult
+    func showForPaste() -> Bool {
+        guard !shownForPaste else { return false }
         shownForPaste = true
         show(.pasteNeedsAccessibility)
+        return true
     }
 
     func show(_ reason: Reason) {
@@ -50,6 +57,7 @@ final class WelcomeController: NSObject, NSWindowDelegate {
             reason: reason,
             shortcut: settings.shortcut.symbols.joined(),
             status: status,
+            tryIt: tryIt,
             onGrantAccessibility: { [weak self] in
                 let mouse = NSEvent.mouseLocation
                 self?.guide.guideAccessibility(from: CGRect(x: mouse.x - 16, y: mouse.y - 16, width: 32, height: 32))

@@ -28,6 +28,7 @@ final class PanelController {
     /// state (a type token, a pinboard) the way a click would.
     let model: PanelViewModel
     private lazy var inspector = InspectorController(files: store.files)
+    private lazy var noticeWindow = NoticeWindow()
     private lazy var peek = PeekController(files: store.files)
     /// True while the animated fade-out is in flight, so a second dismissal can't re-arm its
     /// completion and order out a panel the user just re-summoned.
@@ -61,6 +62,9 @@ final class PanelController {
 
     /// Starts the Accessibility guide: the toolbar's "Copy Only" leads there. Set by `AppDelegate`.
     var onGrantAccessibility: (() -> Void)?
+    /// Called at the end of every show, with the content reset for it. Set by `AppDelegate`, which points
+    /// out a fresh install's first card there and ticks the welcome's "press ⇧⌘V" step.
+    var onShow: (() -> Void)?
 
     init(store: ClipStore, pasteboard: ClipPasteboard, dismissesOnOutsideActivity: Bool = true) {
         self.store = store
@@ -115,11 +119,17 @@ final class PanelController {
         installClickAwayMonitor()
         // The content pops in on top of the fading window, on its layer (see `NSView.popIn`).
         panel.fadeIn()
-        hostingController?.view.popIn(nudge: 4)
+        hostingController?.view.popIn(nudge: Theme.Motion.Nudge.medium)
         // Fresh state on every (re)show. The SwiftUI view focuses the search field (on showToken) so
         // typing filters immediately; navigation/action keys route through the window-level monitor.
         model.pasteDestination = pasteboard.destination
         model.prepareForShow()
+        onShow?()
+    }
+
+    /// Points out the first card once (`CardEcho`); false when the panel shows none.
+    func echoFirstCard() -> Bool {
+        model.echoFirstCard()
     }
 
     /// `animated: false` (default) hides instantly — required during a drag (the
@@ -156,7 +166,7 @@ final class PanelController {
         // position on EVERY frame, which makes the dismissal stutter. With the window stationary the
         // backdrop blur is cached and only the alpha animates, so the fade holds 60fps.
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = Theme.Motion.seconds(Theme.Motion.Duration.fade)
+            context.duration = Theme.Motion.Duration.fade
             context.timingFunction = Theme.Motion.easeTiming
             panel.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
@@ -426,7 +436,7 @@ final class PanelController {
         case .undoDelete:
             model.undoDelete()
         case .togglePin:
-            if let item = model.selectedItem { store.togglePin(item) }
+            if let item = model.selectedItem { model.togglePin(item) }
         case .copySelectedCard:
             if let item = model.selectedItem { copy(item) }
         case .renameSelectedCard:
@@ -465,6 +475,13 @@ final class PanelController {
     private func copy(_ item: Clip) {
         pasteboard.copy(item)
         hide()
+        showNotice(.copied)
+    }
+
+    /// Says what a copy did, once the panel has gone: centered where the panel was.
+    func showNotice(_ notice: CopiedNotice) {
+        guard let panel else { return }
+        noticeWindow.show(notice.message, centeredIn: panel.frame)
     }
 
     /// Roughly how many cards are visible across the panel — the page size for ⌘←/⌘→.

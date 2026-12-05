@@ -28,6 +28,18 @@ struct ThemeTests {
         #expect(PinboardColor.color(named: "pink") == Theme.Hue.pink)
     }
 
+    // Reduced motion drops what moves or scales and keeps what fades (ADR 0029). `ease` has no reduced
+    // form at all: it returns an `Animation`, not an optional one.
+    @Test func reducedMotionDropsMovementOnly() {
+        let move = Theme.Motion.Duration.move
+        #expect(Theme.Motion.out(move, reduce: true) == nil)
+        #expect(Theme.Motion.out(move, reduce: false) != nil)
+        #expect(Theme.Motion.press(reduce: true) == nil)
+        #expect(Theme.Motion.press(reduce: false) != nil)
+        #expect(Theme.Motion.outSeconds(move, reduce: true) == 0)
+        #expect(Theme.Motion.outSeconds(move, reduce: false) == move)
+    }
+
     @Test func cardTypeComesFromTheTypeScale() {
         let scale = [Theme.FontSize.subheadline, Theme.FontSize.callout, Theme.FontSize.body, Theme.FontSize.title3, Theme.FontSize.title2]
         for size in CardMetrics.Size.allCases {
