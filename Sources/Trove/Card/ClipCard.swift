@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A clip as a card: one meta row along the top (source icon and name at the left; the pinboard dot or
-/// the pin, truncation and the time at the right), then the content. The card is a light pane of the
+/// A clip as a card: one meta row along the top (source icon and name at the left; the pin, the pinboard
+/// dot, truncation and the time at the right), then the content. The card is a light pane of the
 /// panel's glass; the source app shows as its icon, not as a color on the card. See
 /// docs/adr/0019-card-meta-row.md and docs/adr/0024-card-names-source-app.md.
 struct ClipCard: View {
@@ -173,18 +173,18 @@ private struct ClipCardMetaRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 6)
-            // A pinboard's dot already says the clip is pinned; the pin marks a pinned clip in no pinboard.
+            // Pinned and in a pinboard are two things, each with its own mark; a clip can have both
+            // (docs/adr/0025-pins-and-pinboards-apart.md).
+            if item.isPinned {
+                PinMark(size: metrics.detailSize)
+                    .foregroundStyle(Theme.Text.t2)
+                    .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
+            }
             if let pinboard {
                 Circle()
                     .fill(PinboardColor.color(named: pinboard.colorName))
                     .frame(width: 7, height: 7)
                     .help(pinboard.name)
-                    .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
-            } else if item.isPinned {
-                Image(systemName: "pin.fill")
-                    .font(.system(size: metrics.detailSize, weight: .semibold))
-                    .foregroundStyle(Theme.Text.t2)
-                    .rotationEffect(.degrees(45))
                     .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
             }
             if item.isTruncated {

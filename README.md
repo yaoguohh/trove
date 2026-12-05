@@ -22,13 +22,14 @@ natively in Swift / AppKit + SwiftUI.
 - **⌘Z restores a just-deleted clip** — multi-level undo
 - Handles huge clips gracefully — display & search stay snappy, large content spills to sidecar files
 - **Rename** any clip inline in its header (the name is searchable too)
-- Pinboards — each gets its own color — with home-screen-style drag-to-reorder; make one from the **⋯** menu or a card's **Move to Pinboard** menu and name it right in its chip
+- **Pin** a clip to keep it first; put it in a **pinboard** — each gets its own color — to group it. The two are independent, and either keeps the clip from being cleared
+- Pinboards reorder with home-screen-style dragging; make one from the **⋯** menu or a card's **Move to Pinboard** menu and name it right in its chip
 - Dock-style translucent glass panel in a single dark "anthracite" palette — one accent, three surface tiers, hairline edges
 - Right-click the menu-bar icon for a compact menu — shortcut, link previews, and background mode, all inline (no separate Preferences window)
 - Link title + favicon previews with local metadata caching (off by default — turn on **Link Previews** in the menu-bar menu; fetching tells the link's site that you copied it)
 - In-app auto-updates via [Sparkle](https://sparkle-project.org)
 - A welcome window on first launch; granting Accessibility is a drag of Trove's icon into the list System Settings opens, guided by [PermissionFlow](https://github.com/jaywcjlove/PermissionFlow)
-- History keeps 500 unpinned clips by default (`defaults write io.github.yaoguohh.trove Trove.maxItems 1000` to change, 50–5000); pinned clips are never aged out
+- History keeps 500 clips by default (`defaults write io.github.yaoguohh.trove Trove.maxItems 1000` to change, 50–5000); pinned clips and clips in a pinboard count toward it but are never aged out
 
 ## Keyboard
 
@@ -87,8 +88,8 @@ Everything stays on your Mac.
   read.
 - **Where**: `~/Library/Application Support/Trove/` — `history.json`, plus `images/` and `texts/`
   for images and very large text. It is not encrypted. Deleting a clip keeps its files until the
-  undo history (25 deletes) moves past it; **Clear History** removes every unpinned clip and its
-  files at once.
+  undo history (25 deletes) moves past it; **Clear History** removes every clip that isn't pinned or
+  in a pinboard, and its files, at once.
 - **Network**: Trove goes online for two things only. *Update checks* (Sparkle) ask GitHub whether
   a newer version exists. *Link previews*, off by default, fetch a copied link's page title and
   icon — the query and fragment are stripped first, but the site learns the link was copied, and a

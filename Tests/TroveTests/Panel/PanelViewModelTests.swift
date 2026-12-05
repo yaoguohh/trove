@@ -233,7 +233,7 @@ struct PanelViewModelNewPinboardTests {
         let board = try #require(model.createPinboard(holding: card))
         let moved = try #require(model.store.items.first { $0.id == card.id })
         #expect(moved.pinboardID == board.id)
-        #expect(moved.isPinned)
+        #expect(!moved.isPinned) // filed, not pinned (docs/adr/0025-pins-and-pinboards-apart.md)
     }
 
     @Test func committingSavesTheTypedName() throws {

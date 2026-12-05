@@ -86,7 +86,7 @@ struct WelcomeView: View {
                     detail: String(localized: "Return or a click puts it into the field you were typing in.", bundle: .module))
             feature(icon: "pin.fill",
                     title: String(localized: "Pin what you reuse", bundle: .module),
-                    detail: String(localized: "Pinned clips are never cleared, and pinboards group them.", bundle: .module))
+                    detail: String(localized: "Pinned clips come first. Pinned clips and clips in a pinboard are never cleared.", bundle: .module))
         }
     }
 

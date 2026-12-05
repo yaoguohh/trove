@@ -7,7 +7,8 @@ final class ClipStore: ObservableObject {
     @Published private(set) var items: [Clip] = []
     @Published private(set) var pinboards: [Pinboard] = []
 
-    /// History cap for unpinned clips (`AppSettings.maxItems`); pinned clips never age out.
+    /// History cap (`AppSettings.maxItems`). Kept clips (`Clip.isKept`: pinned or in a pinboard) count
+    /// toward it but never age out; past it, the oldest of the others go.
     let maxItems: Int
 
     /// Where this history's files live. The app uses `.live`; tests inject a temporary root.
@@ -281,12 +282,11 @@ final class ClipStore: ObservableObject {
         Log.images.notice("backfilled \(resolved.count) image thumbnails")
     }
 
+    /// Pins or unpins the clip. The pin only orders it; the clip stays in its pinboard, or in none
+    /// (docs/adr/0025-pins-and-pinboards-apart.md).
     func togglePin(_ item: Clip) {
         guard let index = index(of: item) else { return }
         items[index].isPinned.toggle()
-        if !items[index].isPinned {
-            items[index].pinboardID = nil
-        }
         sortForPins()
         scheduleSave()
     }
@@ -318,16 +318,18 @@ final class ClipStore: ObservableObject {
     /// Deliberately does NOT `trim()`: a `delete` already freed a slot, so a restore returns the history
     /// to at most its cap — it never overflows here. Known limitation: at a FULL history, undoing the
     /// OLDEST clip puts it back at the bottom, where the next `add` ages it out by normal LRU (its files
-    /// are then removed cleanly). Pin a recovered clip to keep it; rewriting `createdAt` to dodge this
-    /// would lie about when the clip was copied, which the card's relative-time display relies on.
+    /// are then removed cleanly). Pin a recovered clip or put it in a pinboard to keep it; rewriting
+    /// `createdAt` to dodge this would lie about when the clip was copied, which the card's relative-time
+    /// display relies on.
     @discardableResult
     func undoDelete() -> Clip? {
         guard var item = deletedUndoStack.popLast() else { return nil }
 
-        // The clip carried its pin state onto the stack; if its pinboard was deleted while it sat there,
-        // it comes back pinned but ungrouped, as `deletePinboard` left the board's live clips (a card
-        // referencing a gone board is invisible to every pinboard filter). Validating on restore covers
-        // any structural mutation, not just deletePinboard.
+        // The clip carried its pinboard and pin onto the stack. If the pinboard was deleted while it sat
+        // there, it comes back in no pinboard with its pin as it was, as `deletePinboard` left the board's
+        // live clips (a card referencing a gone board is invisible to every pinboard filter, and would
+        // count as kept forever). Validating on restore covers any structural mutation, not just
+        // deletePinboard.
         if let boardID = item.pinboardID, !pinboards.contains(where: { $0.id == boardID }) {
             item.pinboardID = nil
         }
@@ -346,11 +348,11 @@ final class ClipStore: ObservableObject {
         return item
     }
 
+    /// Puts the clip in a pinboard, or in none (nil). Its pin stays as it is, and with it the clip's
+    /// place in the display order (docs/adr/0025-pins-and-pinboards-apart.md).
     func move(_ item: Clip, to pinboard: Pinboard?) {
         guard let index = index(of: item) else { return }
         items[index].pinboardID = pinboard?.id
-        items[index].isPinned = pinboard != nil
-        sortForPins()
         scheduleSave()
     }
 
@@ -401,14 +403,15 @@ final class ClipStore: ObservableObject {
         scheduleSave()
     }
 
-    /// How many clips the pinboard holds: deleting a non-empty one asks first.
-    func clipCount(in pinboard: Pinboard) -> Int {
-        items.count { $0.pinboardID == pinboard.id }
+    /// The clips in the pinboard: deleting a non-empty one asks first, and says what becomes of them.
+    func clips(in pinboard: Pinboard) -> [Clip] {
+        items.filter { $0.pinboardID == pinboard.id }
     }
 
-    /// Deleting a pinboard only dissolves the group: its clips stay pinned, so none of them can age out
-    /// of the history (docs/adr/0021-delete-pinboard-keeps-pins.md). They stay in the pinned block, so
-    /// the display order needs no re-sort.
+    /// Deleting a pinboard only dissolves the group: its clips leave it, each with its pin as it was. A
+    /// pinned one stays kept; the others are history like any other and age out in time
+    /// (docs/adr/0025-pins-and-pinboards-apart.md). Nothing ages out here: a later `add` trims as
+    /// always. The pins decide the order, so it needs no re-sort.
     func deletePinboard(_ pinboard: Pinboard) {
         pinboards.removeAll { $0.id == pinboard.id }
         var next = items
@@ -430,9 +433,10 @@ final class ClipStore: ObservableObject {
         scheduleSave()
     }
 
-    func clearUnpinned() {
-        let removed = items.filter { !$0.isPinned }
-        items.removeAll { !$0.isPinned }
+    /// Clear History: removes every clip that isn't kept (pinned or in a pinboard), with its files.
+    func clearHistory() {
+        let removed = items.filter { !$0.isKept }
+        items.removeAll { !$0.isKept }
         removed.forEach(files.removeFiles(of:))
         scheduleSave()
     }
@@ -461,14 +465,15 @@ final class ClipStore: ObservableObject {
         items = Self.sorted(items)
     }
 
-    /// Trim to the cap, restore display order and publish `items` exactly once, then persist.
+    /// Trim to the cap, restore display order and publish `items` exactly once, then persist. Only clips
+    /// that aren't kept age out, from the old end of the history.
     private func commit(_ next: [Clip]) {
-        let pinned = next.filter(\.isPinned)
-        let unpinned = next.filter { !$0.isPinned }
-        let keepCount = max(0, maxItems - pinned.count)
-        let kept = Array(unpinned.prefix(keepCount))
-        let dropped = Array(unpinned.dropFirst(keepCount))
-        items = Self.sorted(pinned + kept)
+        let kept = next.filter(\.isKept)
+        let others = next.filter { !$0.isKept }
+        let room = max(0, maxItems - kept.count)
+        let staying = Array(others.prefix(room))
+        let dropped = Array(others.dropFirst(room))
+        items = Self.sorted(kept + staying)
         dropped.forEach(files.removeFiles(of:))
         scheduleSave()
     }

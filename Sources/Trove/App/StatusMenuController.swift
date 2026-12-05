@@ -77,7 +77,7 @@ final class StatusMenuController {
             onClearHistory: { [weak self] in
                 self?.close()
                 guard let store = self?.store, ConfirmAlert.clearHistory() else { return }
-                store.clearUnpinned()
+                store.clearHistory()
             },
             onCheckUpdates: { [weak self] in self?.close(); self?.updater.checkForUpdates() },
             onClose: { [weak self] in self?.close() },

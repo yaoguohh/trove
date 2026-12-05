@@ -43,7 +43,8 @@ enum ClipKind: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// A named group of pinned clips. Pinboards are ordered by their position in the store's array.
+/// A named group of clips; a clip in one is kept (`Clip.isKept`). Pinboards are ordered by their position
+/// in the store's array.
 struct Pinboard: Identifiable, Codable, Equatable, Sendable {
     var id: UUID
     var name: String
@@ -68,8 +69,11 @@ struct Clip: Identifiable, Codable, Equatable, Sendable {
     /// when the original is already small; nil for legacy items until `backfillThumbnails` runs.
     var thumbnailFileName: String?
     var createdAt: Date
+    /// Shown ahead of the unpinned clips wherever the clip is listed. Independent of `pinboardID`
+    /// (docs/adr/0025-pins-and-pinboards-apart.md).
     var isPinned: Bool
     var kind: ClipKind
+    /// The pinboard the clip is in, if any. Independent of `isPinned`.
     var pinboardID: UUID?
     var title: String?
     var characterCount: Int
@@ -109,6 +113,12 @@ struct Clip: Identifiable, Codable, Equatable, Sendable {
     /// card shows its source app's name there (docs/adr/0024-card-names-source-app.md).
     var isRenamed: Bool {
         title?.isEmpty == false
+    }
+
+    /// Pinned or in a pinboard: the clip never ages out of the history, and Clear History leaves it.
+    /// Either one is enough, and neither changes the other (docs/adr/0025-pins-and-pinboards-apart.md).
+    var isKept: Bool {
+        isPinned || pinboardID != nil
     }
 
     /// The clip's name as VoiceOver reads it first: the user's custom title, else the kind label ("Text",

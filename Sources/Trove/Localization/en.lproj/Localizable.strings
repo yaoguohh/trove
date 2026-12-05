@@ -44,7 +44,7 @@
 "All" = "All";
 "Clear History" = "Clear History";
 "Clear History?" = "Clear History?";
-"Removes every clip that isn't pinned. This can't be undone." = "Removes every clip that isn't pinned. This can't be undone.";
+"Removes every clip that isn't pinned or in a pinboard. This can't be undone." = "Removes every clip that isn't pinned or in a pinboard. This can't be undone.";
 "Pin" = "Pin";
 "Unpin" = "Unpin";
 "Move to Pinboard" = "Move to Pinboard";
@@ -60,6 +60,9 @@
 "Delete Pinboard “%@”?" = "Delete Pinboard “%@”?";
 "1 clip in it stays in your history, still pinned." = "1 clip in it stays in your history, still pinned.";
 "%lld clips in it stay in your history, still pinned." = "%lld clips in it stay in your history, still pinned.";
+"1 clip in it stays in your history, and can now be cleared like any other." = "1 clip in it stays in your history, and can now be cleared like any other.";
+"%lld clips in it stay in your history, and can now be cleared like any other." = "%lld clips in it stay in your history, and can now be cleared like any other.";
+"%lld clips in it stay in your history. Pinned ones stay pinned; the others can now be cleared like any other." = "%lld clips in it stay in your history. Pinned ones stay pinned; the others can now be cleared like any other.";
 "Image unavailable" = "Image unavailable";
 
 /* Empty panel, by why it is empty */
@@ -107,7 +110,7 @@
 "Choose a card to paste it" = "Choose a card to paste it";
 "Return or a click puts it into the field you were typing in." = "Return or a click puts it into the field you were typing in.";
 "Pin what you reuse" = "Pin what you reuse";
-"Pinned clips are never cleared, and pinboards group them." = "Pinned clips are never cleared, and pinboards group them.";
+"Pinned clips come first. Pinned clips and clips in a pinboard are never cleared." = "Pinned clips come first. Pinned clips and clips in a pinboard are never cleared.";
 "Lets Trove paste into the app you were in." = "Lets Trove paste into the app you were in.";
 "Paste from Other Apps" = "Paste from Other Apps";
 "Allow Trove here, or macOS asks before each copy is recorded." = "Allow Trove here, or macOS asks before each copy is recorded.";

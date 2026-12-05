@@ -95,9 +95,13 @@ struct PinboardStrip: View {
             }
             Divider()
             Button(String(localized: "Delete Pinboard", bundle: .module), role: .destructive) {
-                // Its clips stay pinned; an empty pinboard goes without asking.
-                let count = store.clipCount(in: pinboard)
-                guard count == 0 || ConfirmAlert.deletePinboard(named: pinboard.name, clipCount: count) else { return }
+                // Its clips only leave it, each keeping its pin; an empty pinboard goes without asking.
+                let clips = store.clips(in: pinboard)
+                guard clips.isEmpty || ConfirmAlert.deletePinboard(
+                    named: pinboard.name,
+                    clipCount: clips.count,
+                    pinnedCount: clips.count(where: \.isPinned)
+                ) else { return }
                 store.deletePinboard(pinboard)
                 if model.filter.pinboardID == pinboard.id {
                     model.filter.pinboardID = nil

@@ -44,7 +44,7 @@
 "All" = "全部";
 "Clear History" = "清空历史";
 "Clear History?" = "清空历史？";
-"Removes every clip that isn't pinned. This can't be undone." = "将删除所有未置顶的内容，且无法撤销。";
+"Removes every clip that isn't pinned or in a pinboard. This can't be undone." = "将删除所有未置顶、也不在收藏板里的内容，且无法撤销。";
 "Pin" = "置顶";
 "Unpin" = "取消置顶";
 "Move to Pinboard" = "收藏到";
@@ -60,6 +60,9 @@
 "Delete Pinboard “%@”?" = "删除收藏板「%@」？";
 "1 clip in it stays in your history, still pinned." = "其中 1 条内容会留在历史里，仍然置顶。";
 "%lld clips in it stay in your history, still pinned." = "其中 %lld 条内容会留在历史里，仍然置顶。";
+"1 clip in it stays in your history, and can now be cleared like any other." = "其中 1 条内容会留在历史里，之后和其他内容一样可能被清理。";
+"%lld clips in it stay in your history, and can now be cleared like any other." = "其中 %lld 条内容会留在历史里，之后和其他内容一样可能被清理。";
+"%lld clips in it stay in your history. Pinned ones stay pinned; the others can now be cleared like any other." = "其中 %lld 条内容会留在历史里：置顶的仍然置顶，其余的之后和其他内容一样可能被清理。";
 "Image unavailable" = "图片不可用";
 
 /* Empty panel, by why it is empty */
@@ -108,7 +111,7 @@
 "Choose a card to paste it" = "选中卡片即粘贴";
 "Return or a click puts it into the field you were typing in." = "回车或点击，内容会粘贴进你刚才的输入框。";
 "Pin what you reuse" = "常用的就置顶";
-"Pinned clips are never cleared, and pinboards group them." = "置顶的内容不会被清理，还能用收藏板分组。";
+"Pinned clips come first. Pinned clips and clips in a pinboard are never cleared." = "置顶的排在最前。置顶的和收藏板里的内容都不会被清理。";
 "Lets Trove paste into the app you were in." = "让 Trove 把内容粘贴进你原来所在的应用。";
 "Paste from Other Apps" = "从其他App粘贴";
 "Allow Trove here, or macOS asks before each copy is recorded." = "在这里允许 Trove，否则系统每次记录复制前都会先问你。";

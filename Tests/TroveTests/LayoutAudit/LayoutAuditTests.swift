@@ -357,6 +357,11 @@ struct LayoutAuditTests {
         let root = makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = Self.sampleStore(root: root)
+        // The newest card, pinned and in the second pinboard, shows both marks; it leads either way, so
+        // every card keeps its place. Only here: a pinned card would lead the renders that add a clip to
+        // be the first card (the long one, the peeks).
+        store.togglePin(store.items[0])
+        store.move(store.items[0], to: store.pinboards[1])
         let controller = Self.panelController(store: store)
         controller.show(on: screen)
         try await Task.sleep(for: .milliseconds(900))
@@ -493,11 +498,46 @@ struct LayoutAuditTests {
             }
             canvas.crop(CGRect(x: card.minX - 8, y: card.minY - 8, width: card.width + 16, height: card.height + 16), "card\(index + 1)")
         }
+        Self.measureCardMarks(canvas, card: cards[0], metrics: metrics, name: "卡片 1（中文，选中，置顶且在收藏板 2）")
+        canvas.crop(CGRect(x: cards[0].minX - 8, y: cards[0].minY - 8, width: cards[0].width + 16, height: cards[0].height + 16), "card1")
         Self.measureBodyLines(canvas, card: cards[0], metrics: metrics, name: "卡片 1（中文，选中）", han: true)
         Self.measureBodyLines(canvas, card: cards[1], metrics: metrics, name: "卡片 2（英文）", han: false)
         try canvas.write(to: output)
         try report.write(to: output.appendingPathComponent("report.md"))
         controller.hide()
+    }
+
+    /// A card that is pinned and in a pinboard (docs/DESIGN.md "卡片"): its meta row has the name, the
+    /// pin, the pinboard's dot and the time, the two marks centered on the name's capitals as the source
+    /// icon is.
+    private static func measureCardMarks(_ canvas: AuditCanvas, card: Box, metrics: CardMetrics, name: String) {
+        let report = Self.report
+        let space = metrics.metaSpace
+        let inset = metrics.contentInset
+        let rowMid = card.minY + space + metrics.iconSize / 2
+        let iconBg = canvas.color(at: CGPoint(x: card.minX + 6, y: rowMid))
+        // From 4pt left of the icon: nearer the card's edge, the selected card's ember stroke curves
+        // through the row's top at the corner.
+        let icon = canvas.ink(in: CGRect(x: card.minX + inset - 4, y: card.minY + space - 3, width: metrics.iconSize + 8, height: metrics.iconSize + 6), bg: iconBg, minDiff: 20)
+        let restX = (icon?.maxX ?? card.minX + inset + metrics.iconSize) + 2
+        let rowBg = canvas.color(at: CGPoint(x: restX + 1, y: rowMid))
+        // Short of the card's right edge by 8: the selected card's ember stroke curves into the row's
+        // height at its corner (2.5–5.5pt in), the time ends `contentInset` in.
+        let parts = canvas.segments(in: CGRect(x: restX, y: card.minY + space - 3, width: card.maxX - 8 - restX, height: metrics.iconSize + 6), bg: rowBg, minDiff: 40, gap: 4)
+        canvas.mark(icon)
+        parts.forEach { canvas.mark($0) }
+        // Name, pin, dot, time.
+        let marks = parts.count == 4 ? Array(parts[1...2]) : []
+        report.check("\(name) 信息行的段数（名称、图钉、圆点、时间）", Double(parts.count), 4)
+        guard marks.count == 2, let icon, let time = parts.last else { return }
+        let (pin, dot) = (marks[0], marks[1])
+        report.check("\(name) 图钉 中心 y（来源图标中心）", pin.midY, icon.midY, tolerance: AuditReport.glyphCenterTolerance)
+        report.check("\(name) 圆点 中心 y（来源图标中心）", dot.midY, icon.midY, tolerance: AuditReport.glyphCenterTolerance)
+        report.info("\(name) 圆点 可见宽×高", String(format: "%.1f×%.1f（框 7）", dot.width, dot.height))
+        let dotColor = canvas.strongest(in: dot, from: rowBg)
+        report.info("\(name) 圆点颜色", "\(dotColor.hex)（收藏板 2 的颜色）")
+        report.info("\(name) 可见间隔：图钉到圆点 / 圆点到时间", String(format: "%.1f / %.1f（间距 6，加上符号和字形自带的留白）", dot.minX - pin.maxX, time.minX - dot.maxX))
+        report.check("\(name) 时间 右（内边距）", card.maxX - time.maxX, inset, tolerance: AuditReport.glyphTolerance)
     }
 
     /// A text card's body lines (docs/DESIGN.md "卡片"): `bodyLines.pitch` apart, about 1.5 times the body

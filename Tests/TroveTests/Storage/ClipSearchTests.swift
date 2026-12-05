@@ -36,6 +36,20 @@ struct ClipSearchScopeTests {
         let links = ClipSearch.filter(store.items, query: "report", filter: ClipFilter(kind: .link, pinboardID: board.id))
         #expect(links.map(\.text) == ["https://example.com/report"])
     }
+
+    // One display order everywhere: in a pinboard too, its pinned clips come first, the rest by time.
+    @Test func aPinboardListsItsPinnedClipsFirst() {
+        let (store, _) = makeTempStore()
+        store.add(text: "oldest", sourceApp: "X")
+        store.add(text: "middle", sourceApp: "X")
+        store.add(text: "newest", sourceApp: "X")
+        let board = makePinboards(1, in: store)[0]
+        for clip in store.items { store.move(clip, to: board) }
+        store.togglePin(store.items.first { $0.text == "oldest" }!)
+
+        let inBoard = ClipSearch.filter(store.items, query: "", filter: ClipFilter(pinboardID: board.id))
+        #expect(inBoard.map(\.text) == ["oldest", "newest", "middle"])
+    }
 }
 
 /// Which clips a filter keeps, the one rule the search and the empty panel's reason share.
