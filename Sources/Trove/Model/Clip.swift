@@ -89,8 +89,9 @@ struct Clip: Identifiable, Codable, Equatable, Sendable {
     /// True only when the content was so large it hit `ultimateSidecarCeiling` and was hard-truncated
     /// (the rare case where paste loses the tail). Surfaced as a warning mark in the card's meta row.
     var isTruncated: Bool
-    /// The clip's true source length in characters (== `characterCount` except for ceiling-truncated
-    /// clips, where `characterCount` is also the original length so the footer stays honest).
+    /// The clip's true source length in characters. Equal to `characterCount`, which also keeps the
+    /// original length when a ceiling-truncated clip stores less (`isTruncated`). Saved in
+    /// `history.json`; nothing on screen shows either count since the card lost its footer.
     var originalCharacterCount: Int
 
     /// Upper bound on the number of characters `excerpt` derives from the full text. A card only

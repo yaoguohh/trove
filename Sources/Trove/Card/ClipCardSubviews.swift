@@ -51,14 +51,17 @@ struct LinkCardBody: View {
     var body: some View {
         let text = cardText
         let loading = !resolved && LinkMetadataProvider.isFetchingEnabled
+        // Read here: the alignment guide's closure is Sendable and can't reach the view's properties.
+        let heroCapHeight = heroFont.capHeight
         VStack(alignment: .leading, spacing: 8) {
             // Site icon + hero: the fetched page title, else the smart path-tail, else the host. The
             // icon centers on the title's first line, at half its cap height. Top alignment left that
             // line 4pt above the icon's center; centering on the whole title would move the icon with
-            // the number of lines.
+            // the number of lines. A mostly lowercase title is then drawn up to its x-height band, both
+            // lines with it; the icon stays (`inkCentered`).
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 LinkSiteIcon(metadata: metadata, sourceColor: sourceColor, size: metrics.siteIconSize)
-                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + heroFont.capHeight / 2 }
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + heroCapHeight / 2 }
                 HighlightedText(text: text.primary, query: searchQuery)
                     .font(Font(heroFont))
                     // Still loading under reduced motion, where the shimmer doesn't play: one step down.
@@ -72,6 +75,7 @@ struct LinkCardBody: View {
                     .contentTransition(.opacity)
                     .animation(Theme.Motion.ease, value: metadata)
                     .animation(Theme.Motion.ease, value: resolved)
+                    .inkCentered(text.primary, font: heroFont)
             }
 
             // The always-on route line — what tells two same-host links apart. Shown as a full URL

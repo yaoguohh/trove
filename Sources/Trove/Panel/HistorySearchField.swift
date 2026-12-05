@@ -83,17 +83,20 @@ struct HistorySearchField: View {
 }
 
 /// The chosen type inside the search field: its name and a × that clears it (sizes in `PanelLayout`).
-private struct KindToken: View {
+struct KindToken: View {
     let kind: ClipKind
     let clear: () -> Void
     @State private var hovering = false
+
+    static let nameFont = NSFont.systemFont(ofSize: Theme.FontSize.callout, weight: .semibold)
 
     var body: some View {
         let disc = PanelLayout.tokenHeight - 2 * PanelLayout.tokenClearInset
         HStack(spacing: 2) {
             Text(kind.title)
-                .font(.system(size: Theme.FontSize.callout, weight: .semibold))
+                .font(Font(Self.nameFont))
                 .foregroundStyle(Theme.Text.t1)
+                .inkCentered(kind.title, font: Self.nameFont)
             Button(action: clear) {
                 // No fill of its own, so under the pointer it gets an l1 disc and steps up to t1
                 // (docs/DESIGN.md "悬停").

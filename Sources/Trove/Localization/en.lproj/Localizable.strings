@@ -54,7 +54,10 @@
 "Pin" = "Pin";
 "Unpin" = "Unpin";
 "Move to Pinboard" = "Move to Pinboard";
-"None" = "None";
+"Remove from Pinboard" = "Remove from Pinboard";
+/* VoiceOver, in a card's description: "Text, Finder, pinned, in “Work”: …" */
+"pinned" = "pinned";
+"in “%@”" = "in “%@”";
 "Copy" = "Copy";
 "Preview" = "Preview";
 "Open Full Preview" = "Open Full Preview";

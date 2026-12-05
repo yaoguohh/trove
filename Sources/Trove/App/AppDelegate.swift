@@ -100,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         // Image clips stored before thumbnails existed get theirs generated once, off-main, after the
-        // launch path has settled. TODO(v1.5): remove with `ClipStore.backfillThumbnails`.
+        // launch path has settled. TODO(v1.6): remove with `ClipStore.backfillThumbnails`.
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             self?.store.backfillThumbnails()
         }

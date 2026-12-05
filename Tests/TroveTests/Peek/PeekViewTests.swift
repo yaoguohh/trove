@@ -61,6 +61,34 @@ struct PeekBubbleSizeTests {
         #expect(contentHeight(lines: 3, maxContentH: 400) == 3 * PeekController.textLines.lineHeight)
     }
 
+    /// Measured as drawn: the bubble is exactly as tall as SwiftUI sets the text at the bubble's width.
+    @Test(arguments: [
+        String(repeating: "上面发现的问题 needs a professional standard, or a plan? ", count: 6),
+        String(repeating: "好的 👍🎉 ok 😀 ", count: 20),
+        "abc\n\n",
+    ])
+    func isAsTallAsTheTextIsDrawn(text: String) {
+        let item = Clip(text: text, sourceApp: "X")
+        let size = PeekController.bubbleSize(for: item, files: files, maxContentW: 600, maxContentH: 2000)
+        let width = size.width - PeekController.hintGap - PeekController.hintWidth - PeekController.contentInset * 2
+        let renderer = ImageRenderer(content: PeekController.bubbleText(for: item)
+            .frame(width: width, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true))
+        renderer.scale = 2
+        #expect(size.height - chrome == renderer.nsImage?.size.height)
+    }
+
+    /// A clip without text shows its kind, one line, and the bubble is sized for that line.
+    @Test func anEmptyClipShowsItsKind() {
+        let item = Clip(text: "", sourceApp: "X", kind: .link)
+        let size = PeekController.bubbleSize(for: item, files: files, maxContentW: 600, maxContentH: 400)
+        #expect(size.height - chrome == PeekController.textLines.lineHeight)
+        // And it draws that line: it used to measure the kind but draw the empty text.
+        let drawn = ImageRenderer(content: PeekController.bubbleText(for: item)).nsImage?.size
+        #expect(drawn?.height == PeekController.textLines.lineHeight)
+        #expect((drawn?.width ?? 0) > 10)
+    }
+
     @Test func aCappedClipEndsOnAWholeLine() {
         let line = PeekController.textLines.lineHeight
         // Room for 10.5 lines: the bubble shows 10, not 10 and a half.

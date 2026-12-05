@@ -238,6 +238,7 @@ struct TopPinboardButton: View {
                 Text(pinboard.name)
                     .font(Font(Self.nameFont))
                     .foregroundStyle(isSelected || hovering ? Theme.Text.t1 : Theme.Text.t2)
+                    .inkCentered(pinboard.name, font: Self.nameFont)
             }
             .padding(.horizontal, PanelLayout.chipPadding)
             .frame(maxHeight: .infinity)

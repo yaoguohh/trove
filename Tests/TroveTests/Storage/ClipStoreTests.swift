@@ -86,7 +86,8 @@ struct ClipStorePinAndPinboardTests {
         #expect(store.items[0].isPinned)
     }
 
-    // Kept clips count toward the cap but never age out; the oldest of the others go.
+    // Kept clips never age out and don't count toward the cap: the plain history keeps the full cap,
+    // and the oldest of it goes (ADR 0032).
     @Test func onlyClipsThatArentKeptAgeOut() {
         let store = ClipStore(files: ClipFiles(root: makeTempDirectory()), maxItems: 4)
         store.add(text: "pinned", sourceApp: "X")
@@ -95,7 +96,20 @@ struct ClipStorePinAndPinboardTests {
         store.move(store.items.first { $0.text == "filed" }!, to: makePinboards(1, in: store)[0])
 
         for index in 0..<10 { store.add(text: "filler \(index)", sourceApp: "X") }
-        #expect(store.items.map(\.text) == ["pinned", "filler 9", "filler 8", "filed"])
+        #expect(store.items.map(\.text) == ["pinned", "filler 9", "filler 8", "filler 7", "filler 6", "filed"])
+    }
+
+    // However many are kept, the plain history still keeps the cap's worth.
+    @Test func keptClipsLeaveThePlainHistoryItsCap() {
+        let store = ClipStore(files: ClipFiles(root: makeTempDirectory()), maxItems: 3)
+        let board = makePinboards(1, in: store)[0]
+        for index in 0..<5 {
+            store.add(text: "filed \(index)", sourceApp: "X")
+            store.move(store.items.first { $0.text == "filed \(index)" }!, to: board)
+        }
+        for index in 0..<10 { store.add(text: "filler \(index)", sourceApp: "X") }
+        #expect(store.items.filter(\.isKept).count == 5)
+        #expect(store.items.filter { !$0.isKept }.map(\.text) == ["filler 9", "filler 8", "filler 7"])
     }
 }
 
@@ -673,5 +687,37 @@ struct ClipStoreContentIdentityTests {
         let written = try String(contentsOf: url, encoding: .utf8)
         #expect(written.contains("\"version\" : \(StoreDocument.currentVersion)"))
         #expect(!written.contains("fullTextHash"))
+    }
+}
+
+/// Loading `history.json`: a clip that names a pinboard the document doesn't have goes back to the
+/// plain history, and the cleaned document is written back. Only a temporary directory is read.
+@MainActor
+struct ClipStoreStrayPinboardTests {
+    @Test func loadingClearsAPinboardThatIsGone() async throws {
+        let dir = makeTempDirectory()
+        let files = ClipFiles(root: dir)
+        let board = Pinboard(name: "Work", colorName: "blue")
+        let kept = Clip(text: "in a pinboard", sourceApp: "X", pinboardID: board.id)
+        let stray = Clip(text: "in a deleted pinboard", sourceApp: "X", isPinned: true, pinboardID: UUID())
+        HistoryPersistence.write(StoreDocument(items: [kept, stray], pinboards: [board]), to: files.historyFile)
+
+        let store = ClipStore(files: files)
+        #expect(store.items.first { $0.id == kept.id }?.pinboardID == board.id)
+        let cleared = try #require(store.items.first { $0.id == stray.id })
+        #expect(cleared.pinboardID == nil)
+        #expect(cleared.isPinned)   // its pin is its own
+
+        // Written back once, without waiting for another change.
+        var onDisk: StoreDocument?
+        for _ in 0..<40 {
+            if case .document(let document) = HistoryPersistence(fileURL: files.historyFile).load(),
+               document.items.first(where: { $0.id == stray.id })?.pinboardID == nil {
+                onDisk = document
+                break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(onDisk != nil)
     }
 }

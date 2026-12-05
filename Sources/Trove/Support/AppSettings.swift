@@ -41,7 +41,8 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(showsDockIcon, forKey: Key.showsDockIcon) }
     }
 
-    /// History cap, read once at launch.
+    /// History cap: how many clips the plain history keeps, pinned ones and those in a pinboard aside
+    /// (ADR 0032). Read once at launch.
     let maxItems: Int
 
     /// Whether the welcome window has been shown once; it opens on its own only before that.
@@ -66,9 +67,9 @@ final class AppSettings: ObservableObject {
 
     private let defaults: UserDefaults
 
-    /// Versions up to 1.3 kept the same choice the other way round, as "Run in Background" (on: no Dock
+    /// Versions up to 1.5.1 kept the same choice the other way round, as "Run in Background" (on: no Dock
     /// icon). Its value moves to `showsDockIcon`, inverted, once; then the old key goes. A value already
-    /// under the new key wins. TODO(v1.5): remove, with the old key's name.
+    /// under the new key wins. TODO(v1.7): remove, with the old key's name.
     private static func migrateRunInBackground(in defaults: UserDefaults) {
         let runInBackground = "Trove.runInBackground"
         guard let value = defaults.object(forKey: runInBackground) as? Bool else { return }

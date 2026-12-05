@@ -143,6 +143,8 @@ extension View {
 struct ControlButtonStyle: ButtonStyle {
     static let height: CGFloat = 28
     static let padding: CGFloat = 12
+    /// Its label's type; what the label's words are centered by (`inkCentered`).
+    static let font = NSFont.systemFont(ofSize: Theme.FontSize.callout, weight: .semibold)
 
     let isPrimary: Bool
     var shape: ControlButtonShape = .roundedRectangle
@@ -169,7 +171,7 @@ private struct ControlButtonFace: View {
 
     var body: some View {
         configuration.label
-            .font(.system(size: Theme.FontSize.callout, weight: .semibold))
+            .font(Font(ControlButtonStyle.font))
             .foregroundStyle(!isEnabled ? Theme.Text.t3 : isPrimary ? Theme.Control.primaryLabel : Theme.Control.label)
             .controlPane(shape, lifted: hovering && isEnabled)
             .scaleEffect(configuration.isPressed ? Theme.Motion.scale : 1)
@@ -229,6 +231,9 @@ struct TextButtonStyle: ButtonStyle {
     /// content edge.
     static let padding: CGFloat = 6
     static let height: CGFloat = 24
+    /// Its type, before the figures are made tabular (`TextButtonText`); what its words are centered by
+    /// (`inkCentered`).
+    static let font = NSFont.systemFont(ofSize: Theme.FontSize.callout)
 
     func makeBody(configuration: Configuration) -> some View {
         TextButtonFace(configuration: configuration)
@@ -259,7 +264,7 @@ struct TextButtonText: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .font(.system(size: Theme.FontSize.callout).monospacedDigit())
+            .font(Font(TextButtonStyle.font).monospacedDigit())
             .foregroundStyle(hovering ? Theme.Text.t1 : Theme.Text.t2)
             .padding(.horizontal, TextButtonStyle.padding)
             .frame(height: TextButtonStyle.height)

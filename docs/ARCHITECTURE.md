@@ -42,7 +42,7 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | `Inspector/` | 独立的检查窗口及其内容判定 | `InspectorController`、`InspectorRenderer`、`InspectorViews`、`EditingShortcuts` |
 | `Links/` | 链接卡片的标题与图标 | `LinkMetadataProvider`、`LinkAddressGuard`、`HTMLHead`、`LinkCardText` |
 | `SourceApp/` | 来源应用的图标与配色 | `SourceAppIconProvider`、`SourceAppStyle` |
-| `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`Toast`、`TextLines`、`PinboardColor`、`ImageUnavailableView`、`AppIconImage`、`TroveMark`（应用图标和菜单栏图标共用的图形） |
+| `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`Toast`、`TextLines`、`InkBand`（一行字按哪一带居中）、`PinboardColor`、`ImageUnavailableView`、`AppIconImage`、`TroveMark`（应用图标和菜单栏图标共用的图形） |
 | `Welcome/` | 欢迎窗口与权限引导 | `WelcomeController`、`WelcomeView`、`PermissionStatus`、`PermissionGuide`、`TryItProgress` |
 | `App/` | 组合根、菜单栏图标、状态菜单、自动更新 | `AppDelegate`、`MenuBarIcon`、`StatusMenuController`、`StatusMenuView`、`OpenAtLogin`、`UpdaterController`、`UpdateReminder` |
 
@@ -163,9 +163,11 @@ Welcome ──────────▶ Design
   类型筛选和搜索结果都是这个顺序里筛出来的一部分，收藏板里同样是置顶的在前。
 - **先落盘再引用**：sidecar 写成功之后，Clip 才进入历史；崩溃最多留下孤儿文件，不会留下指向不存在
   文件的引用。
+- **收藏板引用都有效**：Clip 的 `pinboardID` 只指向现有的收藏板。删除收藏板、撤销删除时清掉指向已删收藏板的
+  引用；读入历史时也清一遍（手改过的文件、旧版本留下的），清过就写回一次。
 - **删除可撤销**：删除时不删文件，直到它被挤出撤销栈；清空历史和淘汰超出上限的 Clip 时才真正删文件。
-- **保留的不会被淘汰**：置顶的和收藏板里的 Clip（`Clip.isKept`）计入历史上限，但不会被淘汰，清空历史也
-  保留它们。置顶和收藏板互不影响：只有既没置顶、又不在收藏板里，Clip 才会按时间淘汰。删除收藏板只解散分组，
+- **保留的不会被淘汰**：置顶的和收藏板里的 Clip（`Clip.isKept`）不会被淘汰，也不计入历史上限（ADR 0032），
+  清空历史也保留它们。置顶和收藏板互不影响：只有既没置顶、又不在收藏板里，Clip 才会按时间淘汰。删除收藏板只解散分组，
   其中的 Clip 置顶保持原样（ADR 0025）。
 - **自己写回的不再入库**：`ClipPasteboard` 每次写剪贴板后都调用 `ClipboardMonitor.acknowledgeOwnWrite()`。
 - **大内容不拖慢界面**：展示和搜索只处理有上限的前缀（`Clip.excerptCap`、`ClipSearch.scanCap`），
@@ -177,7 +179,8 @@ Welcome ──────────▶ Design
 `PanelWheel.forwardNotches`、`PasteboardIngest.decide`、`ClipSearch.filter`、`LinkCardText.make`、`InspectorRenderer`、
 `EditingShortcuts`、`ImageFit`、`LinkAddressGuard`、`HTMLHead`、`PasteExecutor.triesAccessibilityFirst`、
 `PasteDestination.resolve`、`CardNumbering`、`Theme.Motion`（减弱动态效果开、关时各给出什么）、
-`WelcomeController.showsAtLaunch`、`WelcomeView.showsTryIt`、`TryItProgress`、`CopiedNotice.afterPaste`、`UpdateReminder`。Esc 的分层另由 `PanelControllerTests` 在真实面板上
+`WelcomeController.showsAtLaunch`、`WelcomeView.showsTryIt`、`TryItProgress`、`CopiedNotice.afterPaste`、`UpdateReminder`、
+`InkBand`、`ClipCard.accessibilityDescription`。Esc 的分层另由 `PanelControllerTests` 在真实面板上
 经 `handleKey` 一层一层按过去验证。存储相关测试用 `TestSupport` 里的
 `makeTempStore()`，每个 store 有自己的临时根目录，sidecar、启动清理、缩略图回填、淘汰删文件都真实
 运行，不会碰到用户数据。

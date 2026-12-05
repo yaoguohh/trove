@@ -122,7 +122,7 @@ struct NoticeView: View {
     let generation: Int
 
     var body: some View {
-        Toast(message: Text(verbatim: message))
+        Toast(message: message)
             .background(GlassTint(opacity: Theme.Glass.menuOpacity))
             .background(GlassBackground())
             .clipShape(Capsule())

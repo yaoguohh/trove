@@ -28,8 +28,9 @@ natively in Swift / AppKit + SwiftUI.
 - Right-click the menu-bar icon for a compact menu — shortcut, link previews, Show in Dock, Open at Login, and Pause Recording, all inline (no separate Preferences window)
 - Link title + favicon previews with local metadata caching (off by default — turn on **Link Previews** in the menu-bar menu; fetching tells the link's site that you copied it)
 - In-app auto-updates via [Sparkle](https://sparkle-project.org)
-- A welcome window on first launch; granting Accessibility is a drag of Trove's icon into the list System Settings opens, guided by [PermissionFlow](https://github.com/jaywcjlove/PermissionFlow)
-- History keeps 500 clips by default (`defaults write io.github.yaoguohh.trove Trove.maxItems 1000` to change, 50–5000); pinned clips and clips in a pinboard count toward it but are never aged out
+- A welcome window on first launch; granting Accessibility is a drag of Trove's icon into the list System Settings opens, guided by [PermissionFlow](https://github.com/jaywcjlove/PermissionFlow). Once it's granted, **Try It** walks you through a first round: copy something, then press the shortcut in that app
+- After `⌘C` or right-click **Copy**, a short **Copied** notice shows where the panel was; when Return can only copy, it says **Copied. Press ⌘V to paste.**
+- History keeps 500 clips by default (`defaults write io.github.yaoguohh.trove Trove.maxItems 1000` to change, 50–5000), not counting pinned clips and clips in a pinboard, which are never aged out
 
 ## Keyboard
 
@@ -51,7 +52,7 @@ Summon with `⇧⌘V`, then it's all keyboard:
 | `⌫` | In an empty search, clear the type |
 | `Esc` | One step back at a time: dismiss the peek → clear the search → clear the type → leave the pinboard → close the panel |
 
-Mouse: left-click the menu-bar icon to open or close the panel, right-click it for the menu, ⌥-click it to pause or resume recording (the icon dims while paused). Roll the mouse wheel down to move toward older clips, whatever the scroll direction setting; on a trackpad, swipe either way. Hover a card for the **✎ rename** button; right-click a card for **Copy / Preview / Rename / Pin / Move to Pinboard / Delete**, and a pinboard for **Rename / Color / Delete Pinboard**. Drag a card out to drop its content into another app.
+Mouse: left-click the menu-bar icon to open or close the panel, right-click it for the menu, ⌥-click it to pause or resume recording (the icon dims while paused). Roll the mouse wheel down to move toward older clips, whatever the scroll direction setting; on a trackpad, swipe either way. Hover a card for the **✎ rename** button; right-click a card for **Copy / Preview / Rename / Pin / Move to Pinboard / Delete** (a card in a pinboard also has **Remove from Pinboard** there), and a pinboard for **Rename / Color / Delete Pinboard**. Drag a card out to drop its content into another app.
 
 ## Install
 

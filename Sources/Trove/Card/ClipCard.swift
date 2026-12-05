@@ -92,14 +92,18 @@ struct ClipCard: View {
         // The number and the time fade into each other, in place.
         .animation(Theme.Motion.ease, value: number)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityDescription)
+        .accessibilityLabel(Self.accessibilityDescription(of: item, source: sourceStyle.displayName, pinboard: pinboard))
         .accessibilityAddTraits(.isButton)
     }
 
-    /// What VoiceOver reads for the card: name/kind, source app, then the content excerpt.
-    private var accessibilityDescription: String {
+    /// What VoiceOver reads for the card: its name (the kind when it has none of its own), the source
+    /// app, the marks the meta row shows (pinned, the pinboard it is in), then the content excerpt.
+    static func accessibilityDescription(of item: Clip, source: String, pinboard: Pinboard?) -> String {
+        var parts = [item.name, source]
+        if item.isPinned { parts.append(String(localized: "pinned", bundle: .module)) }
+        if let pinboard { parts.append(String(localized: "in “\(pinboard.name)”", bundle: .module)) }
+        let head = parts.joined(separator: ", ")
         let excerpt = item.kind == .image ? "" : String(item.excerpt.prefix(200))
-        let head = "\(item.name), \(sourceStyle.displayName)"
         return excerpt.isEmpty ? head : "\(head): \(excerpt)"
     }
 
@@ -122,7 +126,7 @@ struct ClipCard: View {
 
 /// The card's one line of metadata: the card's name, or its source app's, at the left; when at the right.
 /// The name truncates first; the markers and the time keep their width.
-private struct ClipCardMetaRow: View {
+struct ClipCardMetaRow: View {
     let item: Clip
     let pinboard: Pinboard?
     let sourceStyle: SourceAppStyle
@@ -146,6 +150,16 @@ private struct ClipCardMetaRow: View {
         return formatter
     }()
 
+    /// "5 min ago": when the clip was copied, against `now`.
+    static func time(of item: Clip, relativeTo now: Date) -> String {
+        relativeTime.localizedString(for: item.createdAt, relativeTo: now)
+    }
+
+    /// The row's words, the name shown and the time: what the row is centered by (`inkCentered`).
+    static func line(of item: Clip, sourceName: String, time: String) -> String {
+        "\(item.isRenamed ? item.name : sourceName) \(time)"
+    }
+
     /// A name the user gave the card: t1, semibold.
     private var nameFont: NSFont { .systemFont(ofSize: metrics.nameSize, weight: .semibold) }
     /// The source app's name where the card has no name of its own: the same size, in the time's
@@ -156,11 +170,16 @@ private struct ClipCardMetaRow: View {
 
     /// Name and time share one baseline, as a notification's app name and time do; the icon and the
     /// markers center on the name's capitals. Centered on a taller icon instead, the smaller time hung
-    /// below the row's top and read as low.
+    /// below the row's top and read as low. A mostly lowercase row is then drawn up to its x-height band
+    /// (`inkCentered`), name and time together, judged on both: the time stays put while ⌘ swaps it for
+    /// the card's number, and the editor of a rename is a field and never moves.
     var body: some View {
         // Puts a non-text item's center on the middle of the name's capitals.
         let lift = nameFont.capHeight / 2
         let onCapitals: @Sendable (ViewDimensions) -> CGFloat = { $0[VerticalAlignment.center] + lift }
+        let time = Self.time(of: item, relativeTo: now)
+        let rowText = Self.line(of: item, sourceName: sourceStyle.displayName, time: time)
+        let rowFont = item.isRenamed ? nameFont : sourceNameFont
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             SourceIcon(item: item, style: sourceStyle, size: metrics.iconSize)
                 .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
@@ -181,12 +200,14 @@ private struct ClipCardMetaRow: View {
                     .font(Font(nameFont))
                     .foregroundStyle(Theme.Text.t1)
                     .lineLimit(1)
+                    .inkCentered(rowText, font: rowFont)
             } else {
                 // Where the clip came from: the content already says what kind it is.
                 Text(verbatim: sourceStyle.displayName)
                     .font(Font(sourceNameFont))
                     .foregroundStyle(Theme.Text.t2)
                     .lineLimit(1)
+                    .inkCentered(rowText, font: rowFont)
             }
             Spacer(minLength: 6)
             // Pinned and in a pinboard are two things, each with its own mark; a clip can have both
@@ -222,11 +243,12 @@ private struct ClipCardMetaRow: View {
             } else {
                 // Fixed at the time the panel was shown. A live `Text(_, style: .relative)` ticks every
                 // second, and each tick re-lays out the whole panel.
-                Text(verbatim: Self.relativeTime.localizedString(for: item.createdAt, relativeTo: now))
+                Text(verbatim: time)
                     .font(Font(detailFont))
                     .foregroundStyle(Theme.Text.t2)
                     .lineLimit(1)
                     .fixedSize()
+                    .inkCentered(rowText, font: rowFont)
                     .transition(.opacity)
             }
         }

@@ -38,7 +38,9 @@ struct PanelEmptyState: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Self.detailGap)
             if let action {
-                Button(action: action.perform) { action.label }
+                Button(action: action.perform) {
+                    Text(verbatim: action.label).inkCentered(action.label, font: TextButtonStyle.font)
+                }
                     .buttonStyle(.text)
                     .padding(.top, Self.buttonGap)
             }
@@ -92,17 +94,17 @@ struct PanelEmptyState: View {
     }
 
     /// The way back: it clears the layer that emptied the panel. An empty history has none.
-    private var action: (label: Text, perform: () -> Void)? {
+    private var action: (label: String, perform: () -> Void)? {
         switch reason {
         case .noHistory:
             nil
         case .emptyPinboard:
-            (Text("Show All", bundle: .module), showAll)
+            (String(localized: "Show All", bundle: .module), showAll)
         case .noKind:
-            (Text("Show All Types", bundle: .module), showAllTypes)
+            (String(localized: "Show All Types", bundle: .module), showAllTypes)
         case .noMatches:
             // Esc clears the search too (nothing else is open with no cards to peek at).
-            (Text("Clear Search", bundle: .module) + Text(verbatim: " esc"), clearSearch)
+            (String(localized: "Clear Search", bundle: .module) + " esc", clearSearch)
         }
     }
 }

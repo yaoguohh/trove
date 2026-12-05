@@ -94,9 +94,14 @@ struct LayoutAuditTests {
         store.add(text: "Hello, world. The quick brown fox jumps over the lazy dog.", sourceApp: "Finder", sourceAppPath: finder)
         store.add(text: "上面发现的问题要找专业标准设计，或者方案？或者是否存在标准组件？", sourceApp: "Finder", sourceAppPath: finder)
         // The pinboard a fresh install starts with, and one the user made, as the panel names them.
-        store.createPinboard(named: String(localized: "Favorites", bundle: .module), colorName: "yellow")
-        store.createPinboard(named: String(localized: "Pinboard \(2)", bundle: .module), colorName: PinboardColor.nextColorName(after: ["yellow"]))
+        store.createPinboard(named: sampleChipNames[0], colorName: "yellow")
+        store.createPinboard(named: sampleChipNames[1], colorName: PinboardColor.nextColorName(after: ["yellow"]))
         return store
+    }
+
+    /// The sample's pinboards, in their chips' order.
+    private static var sampleChipNames: [String] {
+        [String(localized: "Favorites", bundle: .module), String(localized: "Pinboard \(2)", bundle: .module)]
     }
 
     // MARK: Panel
@@ -199,8 +204,8 @@ struct LayoutAuditTests {
     /// is chosen. `selectedChip`: the chip with a fill, whose ends are then visible; `naming`: that chip
     /// is the name editor, its name selected (the selection's fill hides where the letters are). `toast`:
     /// the toast is up, left of where Return goes. `hint`: where Return goes, left of ⋯ (`PasteHint`).
-    /// `xHeight`: also list the Latin x-height rows (ℹ︎) for the chips' names and where Return goes.
-    private static func measureToolbar(_ canvas: AuditCanvas, hasToken: Bool = false, selectedChip: Int? = nil, naming: Bool = false, toast: Bool = false, hint: HintState? = nil, xHeight: Bool = false) {
+    /// The chips are the sample's pinboards (`sampleChipNames`), then the one being named.
+    private static func measureToolbar(_ canvas: AuditCanvas, hasToken: Bool = false, selectedChip: Int? = nil, naming: Bool = false, toast: Bool = false, hint: HintState? = nil) {
         let report = Self.report
         let W = canvas.size.width
         let inset = PanelLayout.inset
@@ -282,22 +287,20 @@ struct LayoutAuditTests {
                 report.check("收藏板 \(i + 1)（选中） 圆点 中心 y", inner[0].midY, barMid)
                 if naming {
                     report.info("收藏板 \(i + 1)（命名中） 宽", String(format: "%.1f（随名字变宽）", chip.width))
-                } else {
-                    report.check("收藏板 \(i + 1)（选中） 文字 字身中线 y", canvas.textLine(inner[1], bg: fill, han: AuditReport.hanCopy).center, barMid)
+                } else if i < sampleChipNames.count {
+                    // The name, all its words: "Pinboard 2" is two runs.
+                    let name = inner.dropFirst(2).reduce(inner[1]) { $0.union($1) }
+                    Self.checkTextMiddle(canvas, "收藏板 \(i + 1)（选中） 文字", box: name, bg: fill, text: sampleChipNames[i], font: TopPinboardButton.nameFont, reference: barMid, against: "工具栏中线")
                 }
                 continue
             }
-            guard parts.count >= 2 else { continue }
+            guard parts.count >= 2, i < sampleChipNames.count else { continue }
             report.check("收藏板 \(i + 1) 圆点 中心 y", parts[0].midY, barMid)
-            report.check("收藏板 \(i + 1) 文字 字身中线 y", canvas.textLine(parts[1], bg: bg, han: AuditReport.hanCopy).center, barMid)
-            if xHeight, !AuditReport.hanCopy {
-                // The name, all its words: "Pinboard 2" is two runs.
-                let name = parts.dropFirst().reduce(parts[1]) { $0.union($1) }
-                Self.measureXHeight(canvas, "收藏板 \(i + 1) 名称", text: name, bg: bg, font: TopPinboardButton.nameFont, reference: barMid, against: "工具栏中线")
-            }
+            let name = parts.dropFirst(2).reduce(parts[1]) { $0.union($1) }
+            Self.checkTextMiddle(canvas, "收藏板 \(i + 1) 文字", box: name, bg: bg, text: sampleChipNames[i], font: TopPinboardButton.nameFont, reference: barMid, against: "工具栏中线")
         }
         if let hint {
-            Self.measurePasteHint(canvas, hintBox, hint, after: toastBox ?? chips.last ?? search, xHeight: xHeight)
+            Self.measurePasteHint(canvas, hintBox, hint, after: toastBox ?? chips.last ?? search)
         }
         if toast {
             Self.measureToast(canvas, toastBox, after: chips.last ?? search, before: hintBox)
@@ -317,11 +320,20 @@ struct LayoutAuditTests {
             case .clipboard: "回车去向「复制」"
             }
         }
+
+        /// Its words, as `PasteHint` judges them: the phrase and the app's name are one line.
+        var line: String {
+            switch self {
+            case .app: String(localized: "Paste to", bundle: .module) + " Finder"
+            case .clipboardOnly: String(localized: "Copy Only", bundle: .module)
+            case .clipboard: String(localized: "Copy", bundle: .module)
+            }
+        }
     }
 
     /// Where Return goes, left of ⋯ (docs/DESIGN.md "间距"): its last glyph (↩) one spacing left of ⋯'s
     /// square, its text and its icon centered on the bar; Finder's icon 16pt where it pastes into Finder.
-    private static func measurePasteHint(_ canvas: AuditCanvas, _ box: Box?, _ state: HintState, after left: Box?, xHeight: Bool = false) {
+    private static func measurePasteHint(_ canvas: AuditCanvas, _ box: Box?, _ state: HintState, after left: Box?) {
         let report = Self.report
         let W = canvas.size.width
         let inset = PanelLayout.inset
@@ -347,12 +359,10 @@ struct LayoutAuditTests {
         }
         if let words {
             let fill = canvas.background(of: words.rect.insetBy(dx: -2, dy: -2))
-            report.check("\(name) 文字 字身中线 y（工具栏中线）", canvas.textLine(words, bg: fill, han: AuditReport.hanCopy).center, barMid, tolerance: AuditReport.glyphCenterTolerance)
-            if xHeight, !AuditReport.hanCopy, state == .app {
-                // "Paste to", up to Finder's icon.
-                let phrase = parts.filter { $0.maxX <= (icon?.minX ?? box.maxX) }.reduce(words) { $0.union($1) }
-                Self.measureXHeight(canvas, "回车去向「Paste to」", text: phrase, bg: fill, font: .systemFont(ofSize: Theme.FontSize.callout), reference: barMid, against: "工具栏中线")
-            }
+            // The words before the icon ("Paste to"), or between the lock and ↩: all on one baseline.
+            let end = state == .app ? (icon?.minX ?? box.maxX) : (parts.last?.minX ?? box.maxX)
+            let phrase = parts.filter { $0.minX >= words.minX && $0.maxX <= end && $0.rect != icon?.rect }.reduce(words) { $0.union($1) }
+            Self.checkTextMiddle(canvas, "\(name) 文字", box: phrase, bg: fill, text: state.line, font: TextButtonStyle.font, reference: barMid, against: "工具栏中线")
         } else {
             report.check("\(name) 文字", nil, 0)
         }
@@ -393,10 +403,9 @@ struct LayoutAuditTests {
             canvas.mark(text, .systemYellow)
             report.line("轻提示 文字左右边距（按钮内边距）", [("左", text.minX - capsule.minX), ("右", capsule.maxX - text.maxX)],
                         at: ControlButtonStyle.padding, tolerance: AuditReport.glyphTolerance)
-            report.check("轻提示 文字 字身中线 y（工具栏中线）", canvas.textLine(text, bg: fill, han: AuditReport.hanCopy).center, barMid, tolerance: AuditReport.glyphCenterTolerance)
-            if !AuditReport.hanCopy, let deleted = canvas.segments(in: text.rect.insetBy(dx: -0.5, dy: -0.5), bg: fill, minDiff: 20, gap: 2.5).first {
-                Self.measureXHeight(canvas, "轻提示「Deleted」", text: deleted, bg: fill, font: .systemFont(ofSize: Theme.FontSize.callout), reference: capsule.midY, against: "胶囊中线")
-            }
+            // The whole line is judged together ("Deleted · Undo ⌘Z").
+            let line = "\(String(localized: "Deleted", bundle: .module)) · \(String(localized: "Undo", bundle: .module)) ⌘Z"
+            Self.checkTextMiddle(canvas, "轻提示 文字", box: text, bg: fill, text: line, font: Toast.font, reference: barMid, against: "工具栏中线")
         } else {
             report.check("轻提示 文字", nil, 0)
         }
@@ -430,9 +439,8 @@ struct LayoutAuditTests {
         parts.forEach { canvas.mark($0, .systemYellow) }
         guard parts.count >= 2, let clear = parts.last else { return box }
         let name = parts.dropLast().dropFirst().reduce(parts[0]) { $0.union($1) }
-        let text = canvas.textLine(name, bg: tokenFill, han: AuditReport.hanCopy)
         report.check("类型词元 文字左边距（到词元左缘）", name.minX - box.minX, 8, tolerance: AuditReport.glyphTolerance)
-        report.check("类型词元 文字 字身中线 y（词元中线）", text.center, box.midY, tolerance: AuditReport.glyphCenterTolerance)
+        Self.checkTextMiddle(canvas, "类型词元 文字", box: name, bg: tokenFill, text: ClipKind.image.title, font: KindToken.nameFont, reference: box.midY, against: "词元中线")
         // The × is centered on a disc `tokenClearInset` inside the token's end.
         let disc = PanelLayout.tokenHeight - 2 * PanelLayout.tokenClearInset
         report.check("类型词元 × 中心 x（圆底中心）", clear.midX, box.maxX - PanelLayout.tokenClearInset - disc / 2, tolerance: AuditReport.glyphCenterTolerance)
@@ -466,7 +474,7 @@ struct LayoutAuditTests {
 
         // Toolbar: an empty slot, the search field, the pinboard chips, more.
         report.section("面板 · 工具栏", "面板 \(Int(W))×\(Int(H))，在\(window.screen?.localizedName ?? "未知屏幕")（\(Int(window.screen?.backingScaleFactor ?? 0)) 倍）上。工具栏控件框高 \(Int(bar))，中线 y=\(Int(barMid))。回车粘贴到 Finder。")
-        Self.measureToolbar(canvas, hint: .app, xHeight: true)
+        Self.measureToolbar(canvas, hint: .app)
 
         // Cards. They are panes of the glass, only a few levels off it, so they are found as whatever isn't
         // glass: across the row at mid-height, then down each one.
@@ -518,9 +526,14 @@ struct LayoutAuditTests {
             report.check("\(name) 来源图标 顶（行上方间距）", icon.map { $0.minY - card.minY }, space)
             // Small icon sizes come from the icon's own small bitmaps, drawn with less margin.
             report.check("\(name) 来源图标 可见边长", icon?.width, metrics.iconSize, tolerance: 1)
-            report.check("\(name) 名称 字身中线 y（图标中心）", title.map { canvas.textLine($0, bg: rowBg, han: renamed && AuditReport.hanCopy).center }, icon?.midY ?? 0, tolerance: AuditReport.glyphCenterTolerance)
-            if index == 1, let title, let icon {
-                Self.measureXHeight(canvas, "卡片来源应用名「Finder」", text: title, bg: rowBg, font: .systemFont(ofSize: metrics.nameSize, weight: .medium), reference: icon.midY, against: "来源图标中心")
+            if let title, let icon {
+                // The row's words, name and time, as the card judges them; the name's font sets the lift.
+                let item = store.items[index]
+                let line = ClipCardMetaRow.line(of: item, sourceName: "Finder", time: ClipCardMetaRow.time(of: item, relativeTo: .now))
+                let font = NSFont.systemFont(ofSize: metrics.nameSize, weight: renamed ? .semibold : .medium)
+                Self.checkTextMiddle(canvas, "\(name) 名称", box: title, bg: rowBg, text: line, shown: renamed ? item.name : "Finder", font: font, reference: icon.midY, against: "来源图标中心")
+            } else {
+                report.check("\(name) 名称", nil, 0)
             }
             // The name's color where its strokes cover whole pixels: t1 for a name the user gave, t2 for
             // the source app's.
@@ -582,7 +595,12 @@ struct LayoutAuditTests {
                 let heroBg = canvas.color(at: CGPoint(x: square.maxX + 3, y: square.midY))
                 let hero = canvas.segments(in: heroArea, axis: .vertical, bg: heroBg, minDiff: 40, gap: 2).first
                 canvas.mark(hero, .systemYellow)
-                report.check("链接标题首行 字身中线 y（图标中心）", hero.map { canvas.textLine($0, bg: heroBg).center }, square.midY, tolerance: AuditReport.glyphCenterTolerance)
+                if let hero {
+                    let title = LinkCardText.make(rawURL: store.items[index].text, metadata: nil).primary
+                    Self.checkTextMiddle(canvas, "链接标题首行", box: hero, bg: heroBg, text: title, font: .systemFont(ofSize: metrics.titleSize, weight: .semibold), reference: square.midY, against: "图标中心")
+                } else {
+                    report.check("链接标题首行", nil, 0)
+                }
                 // The URL line: the first line below the icon (a long title wraps beside the icon).
                 let route = bodyInk.first { $0.minY > square.maxY + 1 }.flatMap { canvas.segments(in: $0.rect.insetBy(dx: -1, dy: -1), bg: bodyBg, minDiff: 30, gap: 5).first }
                 report.line("链接卡 左缘（距卡片左缘）", [("来源图标", icon.map { $0.minX - card.minX }), ("图标方块", square.minX - card.minX), ("网址行", route.map { $0.minX - card.minX })], at: cardInset, tolerance: AuditReport.glyphTolerance)
@@ -733,21 +751,33 @@ struct LayoutAuditTests {
         }
     }
 
-    // MARK: Latin x-height
+    // MARK: Text centering
 
-    /// ℹ︎ only, for a decision still open (`.local/ux-review/decisions.md`「新增 · 西文居中先量」): where a
-    /// mostly-lowercase Latin run sits against what it is centered on (`reference`: an icon's center, a
-    /// box's middle line). Trove centers on the middle of the capitals today; the other way is the middle
-    /// of the x-height band. The baseline is read from the render, the two heights from the run's font;
-    /// the band's top is read from the render too, as a check on the font's x-height. Below the reference
-    /// is positive.
-    private static func measureXHeight(_ canvas: AuditCanvas, _ name: String, text: Box, bg: RGB, font: NSFont, reference: Double, against: String) {
-        let baseline = canvas.textLine(text, bg: bg).baseline
+    /// Checks a line of text against what it is centered on (`reference`: an icon's center, a box's middle
+    /// line) by the band it reads as, decided as the view decides it: `InkBand` of `text`, the words of the
+    /// whole line (docs/DESIGN.md "对齐", ADR 0031). `box` is the ink of the line, or of the run on it that
+    /// shows it best; `shown`, that run's words when they aren't all of `text`. Chinese: the middle of its
+    /// face. Latin: from the baseline read off the render, up half the font's cap height (capitals and
+    /// digits, or a Latin run on a line that reads as Chinese, like the card row "Finder 5分钟前") or half
+    /// its x-height (mostly lowercase, which the view raises for it). Latin lines also list both middles
+    /// (ℹ︎), the figures the rule was decided on. Below the reference is positive. Returns the middle checked.
+    @discardableResult
+    private static func checkTextMiddle(_ canvas: AuditCanvas, _ name: String, box: Box, bg: RGB, text: String, shown: String? = nil, font: NSFont, reference: Double, against: String) -> Double {
+        let band = InkBand(of: text)
+        guard band != .face || InkBand(of: shown ?? text) != .face else {
+            let middle = canvas.textLine(box, bg: bg, han: true).center
+            report.check("\(name) 字身中线 y（\(against)）", middle, reference, tolerance: AuditReport.glyphCenterTolerance)
+            return middle
+        }
+        let baseline = canvas.textLine(box, bg: bg).baseline
         let capMiddle = baseline - font.capHeight / 2
         let xMiddle = baseline - font.xHeight / 2
-        let rendered = canvas.xHeightTop(text, bg: bg, baseline: baseline, xHeight: font.xHeight).map { String(format: "%.1f", baseline - $0) } ?? "—"
-        canvas.mark(CGRect(x: text.minX, y: xMiddle - 0.25, width: text.width, height: 0.5), .systemPurple)
-        report.info("西文 x 高 · \(name)", String(format: "对%@：大写中线 %+.2f，x 高中线 %+.2f；x 高 字体 %.2f / 像素 %@（%g pt）", against, capMiddle - reference, xMiddle - reference, font.xHeight, rendered, font.pointSize))
+        let raised = band == .xHeight
+        let middle = raised ? xMiddle : capMiddle
+        canvas.mark(CGRect(x: box.minX, y: middle - 0.25, width: box.width, height: 0.5), .systemPurple)
+        report.check("\(name) \(raised ? "x 高中线" : "大写中线") y（\(against)）", middle, reference, tolerance: AuditReport.glyphCenterTolerance)
+        report.info("\(name) 西文两条中线", String(format: "「%@」%@：对%@，大写中线 %+.2f，x 高中线 %+.2f（%g pt）", text, raised ? "上移" : "不移", against, capMiddle - reference, xMiddle - reference, font.pointSize))
+        return middle
     }
 
     // MARK: Status menu
@@ -893,12 +923,12 @@ struct LayoutAuditTests {
             if troveIcon, let logo = header.first {
                 report.check("页头 更新胶囊中心 y（应用图标中线）", pill?.midY, logo.midY)
             }
-            if !AuditReport.hanCopy, let pill {
+            if let pill {
                 // Inside the rounded ends: the arrow, then "Update".
                 let fill = canvas.color(at: CGPoint(x: pill.minX + 4, y: pill.midY))
                 // Clear of the rounded ends; the word is wider than the arrow.
                 if let word = canvas.segments(in: pill.rect.insetBy(dx: pill.height / 2, dy: 4), bg: fill, minDiff: 20, gap: 2).max(by: { $0.width < $1.width }) {
-                    Self.measureXHeight(canvas, "更新胶囊「Update」", text: word, bg: fill, font: .systemFont(ofSize: Theme.FontSize.callout, weight: .semibold), reference: pill.midY, against: "胶囊中线")
+                    Self.checkTextMiddle(canvas, "页头 更新胶囊 文字", box: word, bg: fill, text: String(localized: "Update", bundle: .module), font: ControlButtonStyle.font, reference: pill.midY, against: "胶囊中线")
                 }
             }
         }
@@ -906,6 +936,9 @@ struct LayoutAuditTests {
         // Rows: split each card at its hairlines, inside the corner radius so the corners' curves don't
         // read as content.
         let rowLabels = (missing ? ["开启自动粘贴", "允许访问剪贴板"] : []) + ["快捷键", "链接预览", "在 Dock 显示图标", "登录时打开", "暂停记录", "清空历史"]
+        // What each row's title says, in the same order.
+        let rowTitles = ((missing ? ["Turn On Auto-Paste", "Allow Clipboard Access"] : []) + ["Shortcut", "Link Previews", "Show in Dock", "Open at Login", "Pause Recording", "Clear History"])
+            .map { String(localized: String.LocalizationValue($0), bundle: .module) }
         var rowIndex = 0
         for card in groups {
             let fill = canvas.color(at: CGPoint(x: grid.groupInset + 7, y: card.midY))
@@ -922,6 +955,7 @@ struct LayoutAuditTests {
             }
             for band in bands where band.height > 2 {
                 let label = rowIndex < rowLabels.count ? rowLabels[rowIndex] : "第 \(rowIndex + 1) 行"
+                let title = rowIndex < rowTitles.count ? rowTitles[rowIndex] : ""
                 rowIndex += 1
                 // The row's frame: from the hairline (or card edge) above its content to the one below.
                 let top = edges.filter { $0 <= band.minY }.max() ?? card.minY
@@ -945,12 +979,9 @@ struct LayoutAuditTests {
                     report.check("\(label) 图标中心 y（行中线）", icon.midY, (top + bottom) / 2, tolerance: AuditReport.glyphCenterTolerance)
                 } else {
                     report.check("\(label) 行高", bottom - top, grid.rowHeight)
-                    let line = canvas.textLine(text, bg: fill, han: AuditReport.hanCopy)
-                    report.check("\(label) 图标中心 y（文字字身中线）", icon.midY, line.center, tolerance: AuditReport.glyphCenterTolerance)
-                    report.check("\(label) 文字字身中线 y（行中线）", line.center, (top + bottom) / 2, tolerance: AuditReport.glyphCenterTolerance)
-                    if !missing, !update, !AuditReport.hanCopy {
-                        Self.measureXHeight(canvas, "状态菜单「\(label)」行标题", text: text, bg: fill, font: .systemFont(ofSize: Theme.FontSize.body), reference: icon.midY, against: "行图标中心")
-                    }
+                    // A title alone on its row: on the icon and on the row's middle, by what it reads as.
+                    let middle = Self.checkTextMiddle(canvas, "\(label) 文字", box: text, bg: fill, text: title, font: .systemFont(ofSize: Theme.FontSize.body), reference: icon.midY, against: "行图标中心")
+                    report.check("\(label) 文字中线 y（行中线）", middle, (top + bottom) / 2, tolerance: AuditReport.glyphCenterTolerance)
                 }
                 // The trailing control ends on the content edge: the chevron, the switch, the shortcut's
                 // key caps. The caps' edge is a shape's, not a glyph's, so it gets the plain tolerance;
@@ -980,17 +1011,15 @@ struct LayoutAuditTests {
             footer.forEach { canvas.mark($0) }
             report.check("页脚 左侧文字起点", footer.first?.minX, grid.inset, tolerance: AuditReport.glyphTolerance)
             rights.append(("页脚 退出", footer.last.map { W - $0.maxX }))
-            if let text = footer.first {
-                let line = canvas.textLine(text, bg: outside, han: AuditReport.hanCopy)
-                report.check("页脚 文字字身中线 y（页脚中线）", line.center, hairline.minY + grid.footerHeight / 2, tolerance: AuditReport.glyphCenterTolerance)
-            }
-            if !missing, !update, !AuditReport.hanCopy, footer.count > 2, let quit = footer.last {
-                // "v1.3.0", "·", "Check for Updates", "Quit": the button's words are the widest run before Quit.
-                let middle = hairline.minY + grid.footerHeight / 2
-                if let check = footer.dropLast().max(by: { $0.width < $1.width }) {
-                    Self.measureXHeight(canvas, "页脚「Check for Updates」", text: check, bg: outside, font: .systemFont(ofSize: Theme.FontSize.callout), reference: middle, against: "页脚中线")
-                }
-                Self.measureXHeight(canvas, "页脚「Quit」", text: quit, bg: outside, font: .systemFont(ofSize: Theme.FontSize.callout), reference: middle, against: "页脚中线")
+            // Each end judged on its own words. "v1.3.0", "·", "Check for Updates", then "Quit": the left
+            // button's words are the widest run before Quit.
+            let middle = hairline.minY + grid.footerHeight / 2
+            if footer.count > 2, let quit = footer.last, let check = footer.dropLast().max(by: { $0.width < $1.width }) {
+                let left = "v1.3.0 · " + String(localized: "Check for Updates", bundle: .module)
+                Self.checkTextMiddle(canvas, "页脚 左端文字", box: check, bg: outside, text: left, font: TextButtonStyle.font, reference: middle, against: "页脚中线")
+                Self.checkTextMiddle(canvas, "页脚 退出", box: quit, bg: outside, text: String(localized: "Quit", bundle: .module), font: TextButtonStyle.font, reference: middle, against: "页脚中线")
+            } else {
+                report.check("页脚 文字", nil, 0)
             }
         } else {
             report.check("页脚 发丝线", nil, 0)
@@ -1124,6 +1153,12 @@ struct LayoutAuditTests {
             row.container == nil && row.parts.first.map { abs($0.minX - grid.inset) < 3 } == true && row.band.height < 16
         }) {
             report.check("「试一试」 左（内边距）", header.parts.first?.minX, grid.inset, tolerance: AuditReport.glyphTolerance)
+            // The steps sit in the middle of the usage lines' place: laid out centered, so what shows above
+            // them starts with the heading's own space over its letters.
+            if let i = rows.firstIndex(where: { $0.band.minY == header.band.minY }), i > 0,
+               let card = rows.lastIndex(where: { $0.container != nil && $0.band.width > W / 2 }), card > i {
+                report.info("「试一试」上下的可见间隔", String(format: "上 %.1f（副标题到「试一试」），下 %.1f（第 ② 步到权限卡片）", header.band.minY - rows[i - 1].band.maxY, rows[card].band.minY - rows[card - 1].band.maxY))
+            }
         }
         let features: [(row: Row, tile: Box)] = rows.compactMap { row in
             let seed = CGPoint(x: grid.inset + 3, y: row.band.minY + grid.tile / 2)
@@ -1167,6 +1202,15 @@ struct LayoutAuditTests {
                 report.check("权限 \(i + 1) 图标中心 y（文字块中线）", row.parts[0].midY, row.parts[1].midY, tolerance: AuditReport.glyphTolerance)
                 if i < granted.count, granted[i], let label = row.parts.last {
                     report.check("权限 \(i + 1) 已允许 右距卡片", card.maxX - label.maxX, grid.cardPadding, tolerance: AuditReport.glyphTolerance)
+                    // The checkmark, then the words: a run of their own, or the last part after the mark's.
+                    let pieces = canvas.segments(in: label.rect.insetBy(dx: -0.5, dy: -0.5), bg: cardFill, minDiff: 25, gap: 2.5)
+                    let (mark, words) = pieces.count >= 2
+                        ? (pieces.first, pieces.dropFirst(2).reduce(pieces[1]) { $0.union($1) })
+                        : (row.parts.count >= 4 ? row.parts[row.parts.count - 2] : nil, label)
+                    if let mark {
+                        canvas.mark(mark, .systemTeal)
+                        Self.checkTextMiddle(canvas, "权限 \(i + 1) 已允许 文字", box: words, bg: cardFill, text: String(localized: "Allowed", bundle: .module), font: .systemFont(ofSize: Theme.FontSize.callout, weight: .medium), reference: mark.midY, against: "对勾中线")
+                    }
                 } else if let button = row.parts.last, row.parts.count >= 3 {
                     report.check("权限 \(i + 1) 按钮 右距卡片", card.maxX - button.maxX, grid.cardPadding)
                     let buttonBox = Self.shape(canvas, row: CGPoint(x: button.minX + 2, y: button.midY), column: CGPoint(x: button.midX, y: button.minY + 2), outside: cardFill)
@@ -1174,7 +1218,10 @@ struct LayoutAuditTests {
                     let label = canvas.ink(in: buttonBox.rect.insetBy(dx: 2, dy: 2), bg: fill, relative: 0.4)
                     canvas.mark(label, .systemYellow)
                     report.check("权限 \(i + 1) 按钮文字 中心 x", label?.midX, buttonBox.midX, tolerance: AuditReport.glyphCenterTolerance)
-                    report.check("权限 \(i + 1) 按钮文字 字身中线 y", label.map { canvas.textLine($0, bg: fill, han: AuditReport.hanCopy).center }, buttonBox.midY)
+                    if let label {
+                        let action = String(localized: i == 0 ? "Allow" : "Open Settings", bundle: .module)
+                        Self.checkTextMiddle(canvas, "权限 \(i + 1) 按钮文字", box: label, bg: fill, text: action, font: ControlButtonStyle.font, reference: buttonBox.midY, against: "按钮框中线")
+                    }
                 }
             }
             // The divider between the rows spans what their content does: from the text to the padding.
@@ -1193,10 +1240,9 @@ struct LayoutAuditTests {
             report.check("底部按钮 右", W - face.maxX, grid.inset)
             if let label = button.parts.first {
                 report.check("底部按钮文字 中心 x", label.midX, face.midX, tolerance: AuditReport.glyphCenterTolerance)
-                if state == .trying, !AuditReport.hanCopy {
-                    let fill = canvas.color(at: CGPoint(x: face.minX + 4, y: face.midY))
-                    Self.measureXHeight(canvas, "欢迎窗口底部按钮「Done」", text: label, bg: fill, font: .systemFont(ofSize: Theme.FontSize.callout, weight: .semibold), reference: face.midY, against: "按钮框中线")
-                }
+                let fill = canvas.color(at: CGPoint(x: face.minX + 4, y: face.midY))
+                let words = String(localized: state.granted ? "Done" : "Later", bundle: .module)
+                Self.checkTextMiddle(canvas, "底部按钮文字", box: label, bg: fill, text: words, font: ControlButtonStyle.font, reference: face.midY, against: "按钮框中线")
             }
         }
         canvas.crop(CGRect(x: 0, y: 0, width: W, height: min(canvas.size.height, 260)), "top")
@@ -1239,7 +1285,11 @@ struct LayoutAuditTests {
             report.check("文字 右（按钮内边距）", text.map { W - $0.maxX }, ControlButtonStyle.padding, tolerance: AuditReport.glyphTolerance)
             // As the toolbar's toast, the same view: centered by glyph, so a full-width comma, whose ink
             // ends lower than the characters' faces, moves what is measured.
-            report.check("文字 字身中线 y（胶囊中线）", text.map { canvas.textLine($0, bg: fill, han: AuditReport.hanCopy).center }, H / 2, tolerance: AuditReport.glyphCenterTolerance)
+            if let text {
+                Self.checkTextMiddle(canvas, "文字", box: text, bg: fill, text: copied.message, font: Toast.font, reference: H / 2, against: "胶囊中线")
+            } else {
+                report.check("文字", nil, 0)
+            }
             var colored = 0
             for py in 0..<Int(H * canvas.scale) {
                 for px in 0..<Int(W * canvas.scale) {
@@ -1563,6 +1613,20 @@ struct LayoutAuditTests {
         canvas.mark(pane, .systemTeal)
         report.check("切换 左边", pane.minX, layout.inset)
         report.check("切换 顶", pane.minY, layout.switchPadding)
+        // The selected segment ("Formatted"), its fill a step up from the pane's, one gap inside it; its
+        // label judged with the other one's, the control's whole line of words.
+        let gap = Theme.Radius.control - Theme.Radius.chip
+        let paneFill = canvas.color(at: CGPoint(x: pane.minX + gap / 2 + 0.5, y: pane.midY))
+        let segment = Self.shape(canvas, row: CGPoint(x: pane.minX + gap + 2, y: pane.midY), column: CGPoint(x: pane.minX + gap + 12, y: pane.midY), outside: paneFill)
+        canvas.mark(segment, .systemTeal)
+        let segmentFill = canvas.color(at: CGPoint(x: segment.minX + 3, y: segment.midY))
+        if let label = canvas.ink(in: segment.rect.insetBy(dx: 4, dy: 2), bg: segmentFill, minDiff: 25) {
+            canvas.mark(label, .systemYellow)
+            let line = "\(String(localized: "Formatted", bundle: .module)) \(String(localized: "Raw Text", bundle: .module))"
+            Self.checkTextMiddle(canvas, "切换 选中项文字", box: label, bg: segmentFill, text: line, font: .systemFont(ofSize: Theme.FontSize.callout, weight: .semibold), reference: segment.midY, against: "选中项中线")
+        } else {
+            report.check("切换 选中项文字", nil, 0)
+        }
         let rule = pane.maxY + layout.switchPadding
         report.info("切换 高", String(format: "%.1f", pane.height))
         // The hairline: one point of `l2` over the ground, right under the row.

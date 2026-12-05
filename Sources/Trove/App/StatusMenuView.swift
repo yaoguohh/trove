@@ -135,8 +135,10 @@ struct StatusMenuView: View {
             if let updateVersion {
                 Button(action: onCheckUpdates) {
                     HStack(spacing: Layout.pillIconGap) {
+                        let update = String(localized: "Update", bundle: .module)
                         Image(systemName: "arrow.up")
-                        Text("Update", bundle: .module)
+                        Text(verbatim: update)
+                            .inkCentered(update, font: ControlButtonStyle.font)
                     }
                 }
                 .buttonStyle(.control(isPrimary: true, shape: .capsule))
@@ -289,19 +291,23 @@ struct StatusMenuView: View {
 
     private var footer: some View {
         HStack(spacing: 0) {
+            // The two ends are judged each on its own words (`inkCentered`).
             if canCheckForUpdates {
+                let check = "v\(version) · " + String(localized: "Check for Updates", bundle: .module)
                 Button(action: onCheckUpdates) {
-                    Text(verbatim: "v\(version) · ") + Text("Check for Updates", bundle: .module)
+                    Text(verbatim: check).inkCentered(check, font: TextButtonStyle.font)
                 }
                 .buttonStyle(.text)
             } else {
                 // A development build can't check for updates: only the version.
                 Text(verbatim: "v\(version)")
+                    .inkCentered("v\(version)", font: TextButtonStyle.font)
                     .modifier(TextButtonText(hovering: false))
             }
             Spacer(minLength: Layout.iconGap)
             Button(action: onQuit) {
-                Text("Quit", bundle: .module)
+                let quit = String(localized: "Quit", bundle: .module)
+                Text(verbatim: quit).inkCentered(quit, font: TextButtonStyle.font)
             }
             .buttonStyle(.text)
         }
@@ -348,6 +354,8 @@ private struct RowLabel: View {
     var detail: String?
     @Environment(\.menuRowLifted) private var lifted
 
+    static let titleFont = NSFont.systemFont(ofSize: Theme.FontSize.body)
+
     var body: some View {
         HStack(spacing: StatusMenuView.Layout.iconGap) {
             Image(systemName: icon)
@@ -356,20 +364,28 @@ private struct RowLabel: View {
                 .frame(width: StatusMenuView.Layout.iconColumn)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.system(size: Theme.FontSize.body))
-                    .foregroundStyle(Theme.Text.t1)
                 if let detail {
+                    // Half of a block the icon centers on: stays as set.
+                    titleText
                     Text(detail)
                         .font(.system(size: Theme.FontSize.subheadline))
                         .foregroundStyle(lifted ? Theme.Text.t1 : Theme.Text.t2)
                         .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    // One line on the icon: centered on what it reads as.
+                    titleText.inkCentered(title, font: Self.titleFont)
                 }
             }
             .padding(.vertical, StatusMenuView.Layout.rowPadding)
         }
         // The text takes the room it needs before the spacer; it wraps only when the row has none left.
         .layoutPriority(1)
+    }
+
+    private var titleText: some View {
+        Text(title)
+            .font(Font(Self.titleFont))
+            .foregroundStyle(Theme.Text.t1)
     }
 }
 

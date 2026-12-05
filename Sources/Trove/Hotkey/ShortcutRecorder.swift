@@ -72,9 +72,12 @@ struct ShortcutRecorder: View {
                 HStack(spacing: 3) {
                     if isRecording {
                         if liveModifierSymbols.isEmpty {
-                            Text("Recording", bundle: .module)
-                                .font(.system(size: Theme.FontSize.subheadline, weight: .medium))
+                            let recording = String(localized: "Recording", bundle: .module)
+                            let font = NSFont.systemFont(ofSize: Theme.FontSize.subheadline, weight: .medium)
+                            Text(verbatim: recording)
+                                .font(Font(font))
                                 .foregroundStyle(Theme.accent)
+                                .inkCentered(recording, font: font)
                         } else {
                             ForEach(Array(liveModifierSymbols.enumerated()), id: \.offset) { _, symbol in
                                 KeyCapView(symbol: symbol)

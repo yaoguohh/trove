@@ -49,7 +49,7 @@ struct AppSettingsTests {
         #expect(reloaded.firstCardEchoPending == true)
     }
 
-    /// Up to 1.3 the same choice was "Run in Background", the other way round, under another key: its value
+    /// Up to 1.5.1 the same choice was "Run in Background", the other way round, under another key: its value
     /// moves over inverted, and the old key goes.
     @Test func runInBackgroundMovesToShowsDockIcon() {
         let on = freshDefaults()

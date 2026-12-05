@@ -17,8 +17,12 @@ struct PasteHint: View {
     var body: some View {
         switch destination {
         case .app(let target):
+            // The phrase and the app's name are one line of words, centered together; the icon and ↩ stay.
+            let pasteTo = String(localized: "Paste to", bundle: .module)
+            let line = "\(pasteTo) \(target.localizedName)"
             HStack(spacing: Toast.spacing) {
-                Text("Paste to", bundle: .module)
+                Text(verbatim: pasteTo)
+                    .inkCentered(line, font: TextButtonStyle.font)
                 AppIconImage(image: target.application.icon ?? NSImage(), size: Self.iconSize)
                 Text(verbatim: target.localizedName)
                     .fontWeight(.semibold)
@@ -26,18 +30,19 @@ struct PasteHint: View {
                     .truncationMode(.tail)
                     .frame(maxWidth: Self.nameWidth)
                     .fixedSize()
+                    .inkCentered(line, font: TextButtonStyle.font)
                 returnKey
             }
             .modifier(HintText())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Paste to", bundle: .module) + Text(verbatim: " \(target.localizedName)"))
+            .accessibilityLabel(Text(verbatim: line))
         case .clipboardOnly:
             Button(action: grantAccessibility) {
                 HStack(spacing: Toast.spacing) {
                     // As in the status menu's row for the same permission; only the icon carries warn.
                     Image(systemName: "lock.shield.fill")
                         .foregroundStyle(Theme.Semantic.warn)
-                    Text("Copy Only", bundle: .module)
+                    words(String(localized: "Copy Only", bundle: .module))
                     returnKey
                 }
             }
@@ -45,16 +50,21 @@ struct PasteHint: View {
             .fixedSize()
             .padding(.horizontal, -TextButtonStyle.padding)
             .help(String(localized: "Turn On Auto-Paste", bundle: .module))
-            .accessibilityLabel(Text("Copy Only", bundle: .module))
+            .accessibilityLabel(Text(verbatim: String(localized: "Copy Only", bundle: .module)))
         case .clipboard:
             HStack(spacing: Toast.spacing) {
-                Text("Copy", bundle: .module)
+                words(String(localized: "Copy", bundle: .module))
                 returnKey
             }
             .modifier(HintText())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Copy", bundle: .module))
+            .accessibilityLabel(Text(verbatim: String(localized: "Copy", bundle: .module)))
         }
+    }
+
+    /// A line of the hint's own words, centered on what it reads as.
+    private func words(_ text: String) -> some View {
+        Text(verbatim: text).inkCentered(text, font: TextButtonStyle.font)
     }
 
     private var returnKey: some View {

@@ -32,17 +32,23 @@ final class PeekController {
     /// than over it, so a long first line or an image corner never runs under it.
     static let hintWidth: CGFloat = 12
     static let hintGap: CGFloat = 8
-    /// The bubble's text: `bubbleSize` measures it with the same font `PeekView` draws it with, set solid.
-    /// A line is 16pt at 13pt: the hint centers on the first line, and a capped bubble ends on a whole
-    /// line.
+    /// The bubble's lines, set solid: 16pt at 13pt. The hint centers on the first line, and a capped
+    /// bubble ends on a whole line.
     static let textLines = TextLines(font: .systemFont(ofSize: Theme.FontSize.body))
+
+    /// The bubble's text, as `PeekView` draws it and `bubbleSize` measures it: one view for both, so the
+    /// bubble is as many lines tall as SwiftUI wraps the text into. An empty text shows its kind.
+    static func bubbleText(for item: Clip) -> Text {
+        Text(verbatim: item.text.isEmpty ? item.kind.title : String(item.text.prefix(bubbleTextCap)))
+            .font(Font(textLines.font))
+    }
 
     init(files: ClipFiles) {
         self.files = files
     }
     /// Max characters the peek bubble measures and renders. The bubble is a transient glance — the
-    /// full content lives in the inspector — so capping both the `boundingRect` measure and the
-    /// `Text` layout keeps a multi-MB clip from being laid out just to peek at its first lines.
+    /// full content lives in the inspector — so capping the text both are made from keeps a multi-MB
+    /// clip from being laid out just to peek at its first lines.
     static let bubbleTextCap = 4_000
 
     var isVisible: Bool { window?.isVisible == true }
@@ -172,17 +178,15 @@ final class PeekController {
         }
 
         let cw = min(maxW, 432)
-        let raw = item.text.isEmpty ? item.kind.title : String(item.text.prefix(bubbleTextCap))
         let lines = textLines
-        let measured = (raw as NSString).boundingRect(
-            with: NSSize(width: cw, height: 6000),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: lines.font]
-        ).height
+        // Laid out by SwiftUI at the bubble's width, as it will be drawn: TextKit wraps and spaces lines
+        // a little differently, which left a part-line or a missing line at the bottom.
+        let measured = NSHostingController(rootView: bubbleText(for: item).frame(width: cw, alignment: .leading))
+            .sizeThatFits(in: CGSize(width: cw, height: .greatestFiniteMagnitude)).height
         // As tall as the text: a minimum taller than one line left the single-line bubble with an
         // empty band under the text. Capped by the space above the panel, it ends on a whole line rather
         // than an empty part-line band under the last line that fits.
-        let count = min(Int((measured / lines.pitch).rounded(.up)), lines.count(fitting: maxContentH))
+        let count = min(Int((measured / lines.pitch).rounded()), lines.count(fitting: maxContentH))
         return wrap(cw, lines.height(of: max(1, count)))
     }
 }

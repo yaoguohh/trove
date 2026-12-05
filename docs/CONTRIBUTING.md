@@ -83,8 +83,10 @@ bash scripts/audit-layout.sh                # 布局测量，改了界面就跑�
 
 需要将来删掉的代码，在代码里标 `TODO(v<版本>)` 并写明条件。当前的待办：
 
-- `TODO(v1.5)`：删除 `ClipStore.backfillThumbnails` 及其在 `AppDelegate` 里的调用（只服务从 v1.1.x 直接
+- `TODO(v1.6)`：删除 `ClipStore.backfillThumbnails` 及其在 `AppDelegate` 里的调用（只服务从 v1.1.x 直接
   升级的用户）。
+- `TODO(v1.7)`：删除 `AppSettings` 里把旧设置键 `Trove.runInBackground` 取反迁到 `Trove.showsDockIcon` 的
+  代码（只服务从 v1.5.1 及以前升级的用户）。
 
 ### 提交说明
 

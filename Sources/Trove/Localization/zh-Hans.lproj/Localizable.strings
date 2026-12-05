@@ -54,7 +54,10 @@
 "Pin" = "置顶";
 "Unpin" = "取消置顶";
 "Move to Pinboard" = "收藏到";
-"None" = "无";
+"Remove from Pinboard" = "移出收藏板";
+/* 旁白读卡片：「文本, 访达, 已置顶, 收藏板「工作」: ……」 */
+"pinned" = "已置顶";
+"in “%@”" = "收藏板「%@」";
 "Copy" = "复制";
 "Preview" = "预览";
 "Open Full Preview" = "打开完整预览";

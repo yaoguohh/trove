@@ -80,8 +80,7 @@ struct PeekView: View {
         } else if item.kind == .image {
             ImageUnavailableView(symbolHeight: 24, textSize: Theme.FontSize.callout)
         } else {
-            Text(item.text.prefix(PeekController.bubbleTextCap))
-                .font(Font(PeekController.textLines.font))
+            PeekController.bubbleText(for: item)
                 .foregroundStyle(Theme.Text.t1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()

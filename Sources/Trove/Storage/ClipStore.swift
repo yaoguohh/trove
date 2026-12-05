@@ -7,15 +7,18 @@ final class ClipStore: ObservableObject {
     @Published private(set) var items: [Clip] = []
     @Published private(set) var pinboards: [Pinboard] = []
 
-    /// History cap (`AppSettings.maxItems`). Kept clips (`Clip.isKept`: pinned or in a pinboard) count
-    /// toward it but never age out; past it, the oldest of the others go.
+    /// History cap (`AppSettings.maxItems`): how many clips the plain history keeps. Kept clips
+    /// (`Clip.isKept`: pinned or in a pinboard) don't count and never age out; past the cap, the oldest
+    /// of the others go (ADR 0032).
     let maxItems: Int
 
     /// Where this history's files live. The app uses `.live`; tests inject a temporary root.
     let files: ClipFiles
     private let persistence: HistoryPersistence
     private let writer: HistoryWriter
-    private var needsMigrationSave = false
+    /// Set when loading changed the document (an older format migrated, stray pinboard references
+    /// cleared): it is written back once, so the fix happens once.
+    private var needsRewrite = false
     /// Set when `history.json` exists but could not be read: saving would overwrite it with an empty
     /// history, so nothing is written this session.
     private var savingDisabled = false
@@ -38,7 +41,7 @@ final class ClipStore: ObservableObject {
         writer = HistoryWriter(fileURL: files.historyFile)
         self.maxItems = maxItems
         load()
-        if needsMigrationSave {
+        if needsRewrite {
             scheduleSave()
         }
         guard !savingDisabled else { return }
@@ -225,7 +228,7 @@ final class ClipStore: ObservableObject {
     /// thumbnail on a utility task (ImageIO downsampling, ~20–130ms per image), then record the file
     /// names and save once. Items whose original is already small point their thumbnail at the
     /// original so they are never re-examined.
-    /// TODO(v1.5): remove, with its launch-time call in AppDelegate, once upgrades straight from v1.1.x
+    /// TODO(v1.6): remove, with its launch-time call in AppDelegate, once upgrades straight from v1.1.x
     /// are no longer expected.
     func backfillThumbnails() {
         let pending: [(id: UUID, url: URL)] = items.compactMap { item in
@@ -315,8 +318,10 @@ final class ClipStore: ObservableObject {
     /// timestamp, never rewritten); its files were never removed by `delete`, so fidelity is intact.
     /// Returns nil when there's nothing to undo.
     ///
-    /// Deliberately does NOT `trim()`: a `delete` already freed a slot, so a restore returns the history
-    /// to at most its cap — it never overflows here. Known limitation: at a FULL history, undoing the
+    /// Deliberately does NOT `trim()`: deleting a plain clip freed its slot, and a kept one never held
+    /// one, so a restore returns the plain history to at most its cap. The one exception: a clip whose
+    /// pinboard was deleted meanwhile comes back plain, and can leave the history one over until the next
+    /// `add` trims it. Known limitation: at a FULL history, undoing the
     /// OLDEST clip puts it back at the bottom, where the next `add` ages it out by normal LRU (its files
     /// are then removed cleanly). Pin a recovered clip or put it in a pinboard to keep it; rewriting
     /// `createdAt` to dodge this would lie about when the clip was copied, which the card's relative-time
@@ -465,14 +470,14 @@ final class ClipStore: ObservableObject {
         items = Self.sorted(items)
     }
 
-    /// Trim to the cap, restore display order and publish `items` exactly once, then persist. Only clips
-    /// that aren't kept age out, from the old end of the history.
+    /// Trim to the cap, restore display order and publish `items` exactly once, then persist. The cap is
+    /// for the plain history alone: kept clips neither count nor age out, and the others age out from
+    /// the old end.
     private func commit(_ next: [Clip]) {
         let kept = next.filter(\.isKept)
         let others = next.filter { !$0.isKept }
-        let room = max(0, maxItems - kept.count)
-        let staying = Array(others.prefix(room))
-        let dropped = Array(others.dropFirst(room))
+        let staying = Array(others.prefix(maxItems))
+        let dropped = Array(others.dropFirst(maxItems))
         items = Self.sorted(kept + staying)
         dropped.forEach(files.removeFiles(of:))
         scheduleSave()
@@ -494,10 +499,22 @@ final class ClipStore: ObservableObject {
     private func load() {
         switch persistence.load() {
         case .document(let document):
-            items = Self.sorted(document.items)
+            // A clip naming a pinboard that isn't there (a hand-edited file, an old version's history)
+            // would count as kept forever while showing in no pinboard: it goes back to the plain
+            // history, as `deletePinboard` leaves a deleted board's clips.
+            let boards = Set(document.pinboards.map(\.id))
+            var clearedStrays = false
+            let loaded = document.items.map { item in
+                guard let id = item.pinboardID, !boards.contains(id) else { return item }
+                clearedStrays = true
+                var item = item
+                item.pinboardID = nil
+                return item
+            }
+            items = Self.sorted(loaded)
             pinboards = document.pinboards
-            // Items migrate while decoding; write the upgraded document back so it happens once.
-            needsMigrationSave = document.version < StoreDocument.currentVersion
+            // Items migrate while decoding; write the upgraded or cleaned document back so it happens once.
+            needsRewrite = document.version < StoreDocument.currentVersion || clearedStrays
         case .missing, .corrupt:
             // Corrupt bytes were backed up by `HistoryPersistence`; start empty rather than wipe them.
             break

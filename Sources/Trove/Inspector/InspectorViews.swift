@@ -158,9 +158,13 @@ struct JSONInspectorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Side by side in one control, the two labels are one line of words, centered together.
+            let formattedLabel = String(localized: "Formatted", bundle: .module)
+            let rawLabel = String(localized: "Raw Text", bundle: .module)
+            let line = "\(formattedLabel) \(rawLabel)"
             HStack(spacing: Self.segmentGap) {
-                InspectorSegment(label: Text("Formatted", bundle: .module), isSelected: showFormatted) { showFormatted = true }
-                InspectorSegment(label: Text("Raw Text", bundle: .module), isSelected: !showFormatted) { showFormatted = false }
+                InspectorSegment(label: formattedLabel, line: line, isSelected: showFormatted) { showFormatted = true }
+                InspectorSegment(label: rawLabel, line: line, isSelected: !showFormatted) { showFormatted = false }
             }
             // The segments' corners are the control's less this padding, so the two curves run parallel.
             .padding(Self.segmentGap)
@@ -187,16 +191,21 @@ struct JSONInspectorView: View {
 /// is: selected `l2` with `t1`, hovered `l1` with `t1`, otherwise `t2`. The system segmented control
 /// marks its selection in the system accent.
 private struct InspectorSegment: View {
-    let label: Text
+    let label: String
+    /// All the control's labels: what this one is centered by, so the two keep one baseline.
+    let line: String
     let isSelected: Bool
     let action: () -> Void
     @State private var hovering = false
 
+    private static let font = NSFont.systemFont(ofSize: Theme.FontSize.callout, weight: .semibold)
+
     var body: some View {
         Button(action: action) {
-            label
-                .font(.system(size: Theme.FontSize.callout, weight: .semibold))
+            Text(verbatim: label)
+                .font(Font(Self.font))
                 .foregroundStyle(isSelected || hovering ? Theme.Text.t1 : Theme.Text.t2)
+                .inkCentered(line, font: Self.font)
                 .padding(.horizontal, 10)
                 .frame(height: 22)
                 .background(isSelected ? Theme.Line.l2 : hovering ? Theme.Line.l1 : Color.clear,

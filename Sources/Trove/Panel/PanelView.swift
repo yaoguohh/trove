@@ -156,8 +156,8 @@ struct PanelView: View {
     /// After a delete: "Deleted · Undo ⌘Z". Clicking it is ⌘Z.
     private var undoToast: some View {
         Toast(
-            message: Text("Deleted", bundle: .module),
-            action: Toast.Action(title: Text("Undo", bundle: .module), keys: "⌘Z") {
+            message: String(localized: "Deleted", bundle: .module),
+            action: Toast.Action(title: String(localized: "Undo", bundle: .module), keys: "⌘Z") {
                 model.undoDelete()
                 model.requestSearchFocus()
             }
@@ -362,8 +362,9 @@ struct PanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// The card row's viewport, which its scrolled frame is read in.
-    private static let cardRowSpace = "cardRow"
+    /// The card row's viewport, which its scrolled frame is read in. Nonisolated, so the geometry
+    /// readers' Sendable closures can name it.
+    private nonisolated static let cardRowSpace = "cardRow"
 
     @ViewBuilder
     private func clipMenu(for item: Clip) -> some View {
@@ -404,8 +405,12 @@ struct PanelView: View {
         }
         .keyboardShortcut("p", modifiers: .command)
         Menu {
-            Button(String(localized: "None", bundle: .module)) {
-                model.move(item, to: nil)
+            // An action, not a place to go: first, apart from the pinboards, and only for a card in one.
+            if item.pinboardID != nil {
+                Button(String(localized: "Remove from Pinboard", bundle: .module)) {
+                    model.move(item, to: nil)
+                }
+                Divider()
             }
             ForEach(store.pinboards) { pinboard in
                 Button(pinboard.name) {

@@ -35,6 +35,8 @@
 | [0028](0028-paste-target-when-trove-is-in-front.md) | 粘贴目标：Trove 在前台时取之前所在的应用，没有目标只复制，工具栏写明回车去向 |
 | [0029](0029-reduce-motion-keeps-fades.md) | 减弱动态效果：只去位移和缩放，保留淡变 |
 | [0030](0030-copied-notice.md) | 面板关闭以后的「已复制」提示，按时间消失 |
+| [0031](0031-latin-x-height-centering.md) | 以小写为主的西文按 x 高那一带居中，整行上移；按显示的文字判定，判定只有一处 |
+| [0032](0032-cap-counts-plain-history.md) | 历史上限只算普通历史，置顶的和收藏板里的不计入 |
 
 ## 新增一篇
 

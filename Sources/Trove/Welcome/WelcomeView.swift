@@ -40,8 +40,9 @@ struct WelcomeView: View {
             header
             if reason == .firstLaunch {
                 // The steps take the usage lines' place: both stay laid out, so the window keeps its height
-                // when one fades into the other.
-                ZStack(alignment: .topLeading) {
+                // when one fades into the other. The steps are shorter, so they sit in the middle of the
+                // place, not at its top with a gap under them.
+                ZStack(alignment: .leading) {
                     features
                         .opacity(showsTryIt ? 0 : 1)
                         .accessibilityHidden(showsTryIt)
@@ -57,7 +58,8 @@ struct WelcomeView: View {
                 // Return goes to whichever button looks primary: "Allow" while Accessibility is missing,
                 // then "Done". "Later" answers Esc.
                 Button(action: onDone) {
-                    Text(status.accessibilityGranted ? String(localized: "Done", bundle: .module) : String(localized: "Later", bundle: .module))
+                    let label = status.accessibilityGranted ? String(localized: "Done", bundle: .module) : String(localized: "Later", bundle: .module)
+                    Text(verbatim: label).inkCentered(label, font: ControlButtonStyle.font)
                 }
                 .buttonStyle(.control(isPrimary: status.accessibilityGranted))
                 .keyboardShortcut(status.accessibilityGranted ? .defaultAction : .cancelAction)
@@ -186,7 +188,7 @@ struct WelcomeView: View {
                 title: PermissionGuide.accessibilityName,
                 detail: String(localized: "Lets Trove paste into the app you were in.", bundle: .module),
                 granted: status.accessibilityGranted,
-                action: Text("Allow", bundle: .module),
+                action: String(localized: "Allow", bundle: .module),
                 isPrimary: true,
                 perform: onGrantAccessibility
             )
@@ -200,7 +202,7 @@ struct WelcomeView: View {
                     title: String(localized: "Paste from Other Apps", bundle: .module),
                     detail: String(localized: "Allow Trove here, or macOS asks before each copy is recorded.", bundle: .module),
                     granted: status.clipboardAllowed,
-                    action: Text("Open Settings", bundle: .module),
+                    action: String(localized: "Open Settings", bundle: .module),
                     isPrimary: false,
                     perform: onOpenClipboardSettings
                 )
@@ -213,12 +215,14 @@ struct WelcomeView: View {
         }
     }
 
+    private static let allowedFont = NSFont.systemFont(ofSize: Theme.FontSize.callout, weight: .medium)
+
     private func permissionRow(
         icon: String,
         title: String,
         detail: String,
         granted: Bool,
-        action: Text,
+        action: String,
         isPrimary: Bool,
         perform: @escaping () -> Void
     ) -> some View {
@@ -234,11 +238,19 @@ struct WelcomeView: View {
             }
             Spacer(minLength: Layout.iconGap)
             if granted {
-                Label { Text("Allowed", bundle: .module) } icon: { DrawnCheckmark() }
-                    .font(.system(size: Theme.FontSize.callout, weight: .medium))
-                    .foregroundStyle(Theme.Text.t2)
+                let allowed = String(localized: "Allowed", bundle: .module)
+                // The words are centered on what they read as; the checkmark stays.
+                Label {
+                    Text(verbatim: allowed).inkCentered(allowed, font: Self.allowedFont)
+                } icon: {
+                    DrawnCheckmark()
+                }
+                .font(Font(Self.allowedFont))
+                .foregroundStyle(Theme.Text.t2)
             } else {
-                Button(action: perform) { action }
+                Button(action: perform) {
+                    Text(verbatim: action).inkCentered(action, font: ControlButtonStyle.font)
+                }
                     .buttonStyle(.control(isPrimary: isPrimary))
                     .keyboardShortcut(isPrimary ? .defaultAction : nil)
             }

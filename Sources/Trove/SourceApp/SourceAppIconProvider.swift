@@ -4,7 +4,8 @@ import SwiftUI
 @MainActor
 enum SourceAppIconProvider {
     private static var iconCache: [String: NSImage?] = [:]
-    private static var paletteCache: [String: [Color]] = [:]
+    /// The icon's strongest hue per app; nil when the icon has none strong enough (`fallback` then).
+    private static var colorCache: [String: Color?] = [:]
 
     // Keys are bundle identifiers, so these stay in the tens in practice; the cap is a
     // hard ceiling against pathological growth from many transient unbundled sources.
@@ -16,8 +17,8 @@ enum SourceAppIconProvider {
         if iconCache.count > cacheEntryLimit {
             for key in Array(iconCache.keys.prefix(cacheEntryLimit / 2)) { iconCache[key] = nil }
         }
-        if paletteCache.count > cacheEntryLimit {
-            for key in Array(paletteCache.keys.prefix(cacheEntryLimit / 2)) { paletteCache[key] = nil }
+        if colorCache.count > cacheEntryLimit {
+            for key in Array(colorCache.keys.prefix(cacheEntryLimit / 2)) { colorCache.removeValue(forKey: key) }
         }
     }
 
@@ -50,24 +51,18 @@ enum SourceAppIconProvider {
     /// The source app's color: the strongest hue of its icon, else `fallback` (its identity hue). Not the
     /// accent (`Theme.accent`); a link card without a site icon tints its placeholder with it.
     static func sourceColor(for item: Clip, fallback: Color) -> Color {
-        sourcePalette(for: item, fallback: fallback).first ?? fallback
-    }
-
-    private static func sourcePalette(for item: Clip, fallback: Color) -> [Color] {
         let key = cacheKey(for: item)
-        if let cached = paletteCache[key] {
-            return cached
+        if let cached = colorCache[key] {
+            return cached ?? fallback
         }
-
         guard let icon = icon(for: item) else {
-            return [fallback]
+            return fallback
         }
-
-        let colors = dominantPalette(in: icon)
-        let palette = colors.isEmpty ? [fallback] : colors.map { Color(nsColor: $0) }
+        let color = dominantColor(in: icon).map { Color(nsColor: $0) }
         evictIfNeeded()
-        paletteCache[key] = palette
-        return palette
+        // `updateValue`: assigning a nil color through the subscript would drop the entry instead.
+        colorCache.updateValue(color, forKey: key)
+        return color ?? fallback
     }
 
     private static func cacheKey(for item: Clip) -> String {
@@ -81,7 +76,9 @@ enum SourceAppIconProvider {
         return copy
     }
 
-    private static func dominantPalette(in image: NSImage) -> [NSColor] {
+    /// The heaviest of 12 hue buckets over the icon's saturated, mid-bright pixels, normalized to a
+    /// tint that reads on the dark surfaces; nil when no bucket carries enough weight.
+    private static func dominantColor(in image: NSImage) -> NSColor? {
         let sampleSize = NSSize(width: 26, height: 26)
         guard let bitmap = NSBitmapImageRep(
             bitmapDataPlanes: nil,
@@ -95,7 +92,7 @@ enum SourceAppIconProvider {
             bytesPerRow: 0,
             bitsPerPixel: 0
         ) else {
-            return []
+            return nil
         }
 
         NSGraphicsContext.saveGraphicsState()
@@ -120,23 +117,11 @@ enum SourceAppIconProvider {
             }
         }
 
-        let rankedColors = buckets
+        return buckets
             .filter { $0.weight > 0.05 }
-            .sorted { $0.weight > $1.weight }
-            .compactMap(\.color)
-
-        var selected: [NSColor] = []
-        for color in rankedColors {
-            guard selected.allSatisfy({ color.hueDistance(from: $0) > 0.08 }) else { continue }
-            selected.append(normalized(color))
-            if selected.count == 3 { break }
-        }
-
-        if selected.count == 1, let companion = rankedColors.first(where: { selected[0].hueDistance(from: $0) > 0.05 }) {
-            selected.append(normalized(companion))
-        }
-
-        return selected
+            .max { $0.weight < $1.weight }?
+            .color
+            .map(normalized)
     }
 
     private static func normalized(_ color: NSColor) -> NSColor {
@@ -176,13 +161,5 @@ private extension NSColor {
         var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
         getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
         return (hue, saturation, brightness)
-    }
-
-    func hueDistance(from other: NSColor) -> CGFloat {
-        guard let lhs = usingColorSpace(.deviceRGB), let rhs = other.usingColorSpace(.deviceRGB) else {
-            return 1
-        }
-        let distance = abs(lhs.hsb.hue - rhs.hsb.hue)
-        return min(distance, 1 - distance)
     }
 }
