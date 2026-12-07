@@ -190,13 +190,13 @@ struct JSONInspectorView: View {
 /// One choice of the Formatted / Raw Text switch, drawn in the line ladder as a selected pinboard chip
 /// is: selected `l2` with `t1`, hovered `l1` with `t1`, otherwise `t2`. The system segmented control
 /// marks its selection in the system accent.
-private struct InspectorSegment: View {
+struct InspectorSegment: View {
     let label: String
     /// All the control's labels: what this one is centered by, so the two keep one baseline.
     let line: String
     let isSelected: Bool
     let action: () -> Void
-    @State private var hovering = false
+    @Hovering private var hovering
 
     private static let font = NSFont.systemFont(ofSize: Theme.FontSize.callout, weight: .semibold)
 

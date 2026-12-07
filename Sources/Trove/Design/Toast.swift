@@ -17,7 +17,7 @@ struct Toast: View {
 
     let message: String
     var action: Action?
-    @State private var hovering = false
+    @Hovering private var hovering
 
     static let font = NSFont.systemFont(ofSize: Theme.FontSize.callout)
 

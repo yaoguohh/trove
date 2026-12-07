@@ -12,7 +12,7 @@ struct ToolbarIconButtonStyle: ButtonStyle {
 
 private struct ToolbarIconFace: View {
     let configuration: ButtonStyleConfiguration
-    @State private var hovering = false
+    @Hovering private var hovering
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {

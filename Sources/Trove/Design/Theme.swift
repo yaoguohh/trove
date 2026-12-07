@@ -268,6 +268,8 @@ enum Theme {
             static let band: CGFloat = 0.6
             static let highlight = 0.75
             static let sweep: ClosedRange<CGFloat> = -0.6...1.2
+            /// One sweep at an even pace, over and over.
+            static var cycle: Animation { .linear(duration: period).repeatForever(autoreverses: false) }
         }
     }
 }

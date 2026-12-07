@@ -223,7 +223,7 @@ struct TopPinboardButton: View {
     /// The name's type; `PinboardNameEditor` measures its text with it.
     static let nameFont = NSFont.systemFont(ofSize: Theme.FontSize.body, weight: .semibold)
 
-    @State private var hovering = false
+    @Hovering private var hovering
     /// The catch: the dot grown to `Motion.pulse`, and the chip lit up the ladder.
     @State private var dotGrown = false
     @State private var lit = false

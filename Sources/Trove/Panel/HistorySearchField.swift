@@ -86,7 +86,7 @@ struct HistorySearchField: View {
 struct KindToken: View {
     let kind: ClipKind
     let clear: () -> Void
-    @State private var hovering = false
+    @Hovering private var hovering
 
     static let nameFont = NSFont.systemFont(ofSize: Theme.FontSize.callout, weight: .semibold)
 

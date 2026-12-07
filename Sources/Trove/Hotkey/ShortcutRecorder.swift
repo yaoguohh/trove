@@ -8,7 +8,7 @@ struct ShortcutRecorder: View {
     @ObservedObject var settings: AppSettings
 
     @State private var isRecording = false
-    @State private var hovering = false
+    @Hovering private var hovering
     @State private var liveModifiers: NSEvent.ModifierFlags = []
     @State private var monitor: Any?
     /// Counts the combos turned down; each one is a shake (`RecorderShake`).
@@ -189,7 +189,7 @@ private struct RecorderGlyphButtonStyle: ButtonStyle {
 
 private struct RecorderGlyphFace: View {
     let configuration: ButtonStyleConfiguration
-    @State private var hovering = false
+    @Hovering private var hovering
 
     var body: some View {
         configuration.label

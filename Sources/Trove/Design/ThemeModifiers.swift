@@ -118,7 +118,7 @@ struct ShimmerModifier: ViewModifier {
             }
             .onAppear {
                 guard !Theme.Motion.reduce else { return }
-                withAnimation(.linear(duration: Shimmer.period).repeatForever(autoreverses: false)) {
+                withAnimation(Shimmer.cycle) {
                     phase = Shimmer.sweep.upperBound
                 }
             }
@@ -166,7 +166,7 @@ private struct ControlButtonFace: View {
     let configuration: ButtonStyleConfiguration
     let isPrimary: Bool
     let shape: ControlButtonShape
-    @State private var hovering = false
+    @Hovering private var hovering
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -259,7 +259,7 @@ struct TextButtonStyle: ButtonStyle {
 
 private struct TextButtonFace: View {
     let configuration: ButtonStyleConfiguration
-    @State private var hovering = false
+    @Hovering private var hovering
 
     var body: some View {
         configuration.label

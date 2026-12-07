@@ -419,7 +419,7 @@ private extension EnvironmentValues {
 private struct MenuRow<Content: View>: View {
     var action: () -> Void
     @ViewBuilder var content: Content
-    @State private var hovering = false
+    @Hovering private var hovering
 
     var body: some View {
         Button(action: action) {
@@ -438,7 +438,7 @@ private struct MenuRow<Content: View>: View {
 /// A small switch drawn on the row (the row owns the click). On is the bright end of the neutral
 /// ladder, not ember: a `t1` track under a `coal` knob (docs/DESIGN.md "强调色与着色"). Off stays back
 /// with the row's other gray parts: an `l3` track under a `t2` knob (ADR 0035).
-private struct MiniSwitch: View {
+struct MiniSwitch: View {
     let isOn: Bool
 
     var body: some View {
