@@ -7,24 +7,18 @@ import Testing
 /// Renders each surface and measures it (see `AuditCanvas`). Opt-in: runs only with
 /// `TROVE_LAYOUT_AUDIT=<output directory>`, and writes `report.md` plus the renders there. The copy is
 /// in whatever language Trove's string bundle resolves to; `scripts/audit-layout.sh` hands it a bundle
-/// with one language and names that language in `TROVE_AUDIT_LANGUAGE`, which is checked.
+/// with one language (`RenderSetup`).
 @MainActor
 @Suite(.serialized)
 struct LayoutAuditTests {
     private static let output = ProcessInfo.processInfo.environment["TROVE_LAYOUT_AUDIT"].map {
         URL(fileURLWithPath: $0, isDirectory: true)
     }
-    private static let language = ProcessInfo.processInfo.environment["TROVE_AUDIT_LANGUAGE"]
     private static let report = AuditReport()
 
     private static func prepare() throws -> URL? {
         guard let output else { return nil }
-        if let language, AppInfo.language != language {
-            throw AuditError.language(requested: language, resolved: AppInfo.language)
-        }
-        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        _ = NSApplication.shared
-        NSApp.appearance = NSAppearance(named: .darkAqua)
+        try RenderSetup.prepare(output)
         return output
     }
 
@@ -33,14 +27,6 @@ struct LayoutAuditTests {
     private static var retinaScreen: NSScreen? {
         NSScreen.screens.first { $0.backingScaleFactor >= 2 && $0.localizedName.contains("Built-in") }
             ?? NSScreen.screens.first { $0.backingScaleFactor >= 2 }
-    }
-
-    /// The test process's own icon is a folder; with `TROVE_AUDIT_ICON` the app icon is Trove's.
-    /// Returns whether it is.
-    private static func useTroveIcon() -> Bool {
-        guard let trove = ProcessInfo.processInfo.environment["TROVE_AUDIT_ICON"].flatMap(NSImage.init(contentsOfFile:)) else { return false }
-        NSApp.applicationIconImage = trove
-        return true
     }
 
     /// The glass renders as flat gray off-screen; hiding it leaves the dark backdrop, which is close to
@@ -852,7 +838,7 @@ struct LayoutAuditTests {
 
     @Test func statusMenu() async throws {
         guard let output = try Self.prepare() else { return }
-        let trove = Self.useTroveIcon()
+        let trove = RenderSetup.useTroveIcon()
         for (missing, update) in [(true, false), (false, false), (false, true)] {
             try await Self.measureStatusMenu(missing: missing, update: update, troveIcon: trove, output: output)
         }
@@ -878,7 +864,7 @@ struct LayoutAuditTests {
                 + (missing ? "两项权限都缺，快捷键被占用且不是默认值，「登录时打开」要在系统设置里允许。"
                    : update ? "权限齐全，快捷键是默认值，登录时打开，定时检查发现了 \(Self.auditUpdateVersion)：页头出现「↑ 更新」。"
                    : "权限齐全，快捷键是默认值，登录时不打开：平时打开的样子。")
-                + (troveIcon ? "" : "没有设 TROVE_AUDIT_ICON，页头是测试进程的文件夹图标，不量它。")
+                + (troveIcon ? "" : "没有设 TROVE_RENDER_ICON，页头是测试进程的文件夹图标，不量它。")
         )
 
         let groups = Self.statusMenuGroups(canvas)
@@ -1096,7 +1082,7 @@ struct LayoutAuditTests {
         guard let output = try Self.prepare() else { return }
         let reason = state.reason
         let settings = AppSettings(defaults: UserDefaults(suiteName: "TroveAudit-\(UUID().uuidString)")!)
-        let trove = Self.useTroveIcon()
+        let trove = RenderSetup.useTroveIcon()
         let status = PermissionStatus(accessibilityGranted: state.granted, clipboardAllowed: state.granted)
         let controller = WelcomeController(guide: PermissionGuide(), settings: settings, status: status)
         // Trying it: something copied, the panel not summoned yet, so one step shows its tick and one its number.
@@ -1120,7 +1106,7 @@ struct LayoutAuditTests {
         let grid = WelcomeView.Layout.self
         report.section(state.title, String(format: "宽 %.0f，高 %.1f；内边距 %.0f。", W, canvas.size.height, grid.inset)
             + (state.granted ? "两项权限都已允许；「试一试」第 ① 步已打勾，第 ② 步还没有。" : "两项权限都缺。")
-            + (!trove ? "没有设 TROVE_AUDIT_ICON，页头是测试进程的文件夹图标，不量它的上边。" : ""))
+            + (!trove ? "没有设 TROVE_RENDER_ICON，页头是测试进程的文件夹图标，不量它的上边。" : ""))
         let rows = Self.rows(canvas, in: CGRect(x: 2, y: 2, width: W - 4, height: canvas.size.height - 4), outside: outside, rowGap: 3, gap: 6)
         for row in rows {
             canvas.mark(row.container, .systemTeal)
@@ -1878,9 +1864,9 @@ struct LayoutAuditTests {
 
     // MARK: App icon
 
-    /// `TROVE_AUDIT_ICON` points at an `.icns` made by `scripts/generate-app-icon.sh`.
+    /// The icon `scripts/generate-app-icon.sh` makes (`RenderSetup.iconPath`).
     @Test func appIcon() throws {
-        guard let output = try Self.prepare(), let path = ProcessInfo.processInfo.environment["TROVE_AUDIT_ICON"] else { return }
+        guard let output = try Self.prepare(), let path = RenderSetup.iconPath else { return }
         let image = try #require(NSImage(contentsOfFile: path))
         let canvas = AuditCanvas(name: "app-icon", image: image, size: CGSize(width: 512, height: 512), backdrop: NSColor(Theme.Surface.coal))
         let report = Self.report
@@ -2032,18 +2018,6 @@ struct LayoutAuditTests {
             report.check("开关「\(title)」辅助功能值（\(isOn ? "开" : "关")）", role == NSAccessibility.Role.checkBox.rawValue ? value : nil, isOn ? 1 : 0, tolerance: 0)
         }
         try report.write(to: output.appendingPathComponent("report.md"))
-    }
-}
-
-enum AuditError: Error, CustomStringConvertible {
-    /// Trove's strings came out in another language than the audit asked for.
-    case language(requested: String, resolved: String)
-
-    var description: String {
-        switch self {
-        case let .language(requested, resolved):
-            "asked for \(requested) copy, Trove's string bundle resolved to \(resolved)"
-        }
     }
 }
 

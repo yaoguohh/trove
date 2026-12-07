@@ -91,3 +91,43 @@ final class FakeLoginItem: LoginItem {
         status = afterChange ?? asked
     }
 }
+
+/// What the renders share, `LayoutAuditTests` and `ComponentSheetTests`: their scripts hand them Trove's
+/// string bundle with one language (`scripts/language-bundle.sh`), name that language in
+/// `TROVE_RENDER_LANGUAGE`, and point `TROVE_RENDER_ICON` at the app icon.
+@MainActor
+enum RenderSetup {
+    /// Makes `output`, pins the dark appearance as the app does, and checks that Trove's strings come out
+    /// in the language asked for.
+    static func prepare(_ output: URL) throws {
+        if let language = ProcessInfo.processInfo.environment["TROVE_RENDER_LANGUAGE"], AppInfo.language != language {
+            throw RenderError.language(requested: language, resolved: AppInfo.language)
+        }
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        _ = NSApplication.shared
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+    }
+
+    /// The `.icns` that `scripts/generate-app-icon.sh` makes, when the script hands one over.
+    static var iconPath: String? { ProcessInfo.processInfo.environment["TROVE_RENDER_ICON"] }
+
+    /// The test process's own icon is a folder; with `TROVE_RENDER_ICON` the app icon is Trove's.
+    /// Returns whether it is.
+    static func useTroveIcon() -> Bool {
+        guard let trove = iconPath.flatMap(NSImage.init(contentsOfFile:)) else { return false }
+        NSApp.applicationIconImage = trove
+        return true
+    }
+}
+
+enum RenderError: Error, CustomStringConvertible {
+    /// Trove's strings came out in another language than the script asked for.
+    case language(requested: String, resolved: String)
+
+    var description: String {
+        switch self {
+        case let .language(requested, resolved):
+            "asked for \(requested) copy, Trove's string bundle resolved to \(resolved)"
+        }
+    }
+}

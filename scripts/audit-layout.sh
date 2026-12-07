@@ -31,20 +31,13 @@ BUNDLE="$(swift build --show-bin-path)/Trove_Trove.bundle"
 STRINGS="$(mktemp -d)"
 trap 'rm -r "$STRINGS"' EXIT
 
+source "$ROOT_DIR/scripts/language-bundle.sh"
 off=0
 for lproj in "$BUNDLE"/Contents/Resources/*.lproj; do
   language="$(basename "$lproj" .lproj)"
-  # Trove's string bundle with this language only, also as its development language, so it resolves
-  # to it whatever the system's languages are. (Swift Testing's runner otherwise holds every bundle to
-  # English.) The debug build's `Bundle.module` looks in PACKAGE_RESOURCE_BUNDLE_PATH first.
-  mkdir "$STRINGS/$language"
-  cp -R "$BUNDLE" "$STRINGS/$language/"
-  find "$STRINGS/$language/Trove_Trove.bundle/Contents/Resources" -name '*.lproj' ! -name "$language.lproj" \
-    -prune -exec rm -r {} +
-  /usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion $language" \
-    "$STRINGS/$language/Trove_Trove.bundle/Contents/Info.plist"
-  PACKAGE_RESOURCE_BUNDLE_PATH="$STRINGS/$language" TROVE_AUDIT_LANGUAGE="$language" \
-    TROVE_LAYOUT_AUDIT="$OUT/$language" TROVE_AUDIT_ICON="$OUT/Trove.icns" \
+  language_bundle "$BUNDLE" "$language" "$STRINGS/$language"
+  PACKAGE_RESOURCE_BUNDLE_PATH="$STRINGS/$language" TROVE_RENDER_LANGUAGE="$language" \
+    TROVE_LAYOUT_AUDIT="$OUT/$language" TROVE_RENDER_ICON="$OUT/Trove.icns" \
     swift test --skip-build --filter LayoutAuditTests
   echo "Report ($language): $OUT/$language/report.md"
   if grep -E '\| (✗|⚠️) \|$' "$OUT/$language/report.md"; then
