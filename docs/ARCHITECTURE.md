@@ -42,7 +42,7 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | `Inspector/` | 独立的检查窗口及其内容判定 | `InspectorController`、`InspectorRenderer`、`InspectorViews`、`EditingShortcuts` |
 | `Links/` | 链接卡片的标题与图标 | `LinkMetadataProvider`、`LinkAddressGuard`、`HTMLHead`、`LinkCardText` |
 | `SourceApp/` | 来源应用的图标与配色 | `SourceAppIconProvider`、`SourceAppStyle` |
-| `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`Toast`、`TextLines`、`InkBand`（一行字按哪一带居中）、`PinboardColor`、`ImageUnavailableView`、`AppIconImage`、`TroveMark`（应用图标和菜单栏图标共用的图形） |
+| `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`ToolbarIconButtonStyle`、`Toast`、`Hovering`（悬停状态，组件样张能从外面打开）、`TextLines`、`InkBand`（一行字按哪一带居中）、`PinboardColor`、`ImageUnavailableView`、`AppIconImage`、`TroveMark`（应用图标和菜单栏图标共用的图形） |
 | `Welcome/` | 欢迎窗口与权限引导 | `WelcomeController`、`WelcomeView`、`PermissionStatus`、`PermissionGuide`、`TryItProgress` |
 | `App/` | 组合根、菜单栏图标、状态菜单、自动更新 | `AppDelegate`、`MenuBarIcon`、`StatusMenuController`、`StatusMenuView`、`OpenAtLogin`、`UpdaterController`、`UpdateReminder` |
 

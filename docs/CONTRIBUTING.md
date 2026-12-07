@@ -25,7 +25,8 @@ ad-hoc 签名，designated requirement 固定为 bundle id，所以重复打包�
 swift test                                  # 全部
 swift test --skip PanelControllerTests      # 跳过会在屏幕上弹出面板的那组
 bash scripts/check-localization.sh          # 文案键检查（CI 也会跑）
-bash scripts/audit-layout.sh                # 布局测量，改了布局才跑，只改颜色不用（见 DESIGN.md"对齐"）
+bash scripts/component-sheet.sh             # 组件样张，离屏画，不弹窗口（见 DESIGN.md"组件样张"）
+bash scripts/audit-layout.sh                # 布局测量，改了布局才跑，只改颜色不用（见 DESIGN.md"设计流程"）
 ```
 
 - `PanelControllerTests` 会真实显示面板窗口，跑的时候屏幕上会闪一下。
@@ -34,6 +35,10 @@ bash scripts/audit-layout.sh                # 布局测量，改了布局才跑�
   结果。玻璃对比度那项用 `screencapture` 拍真实屏幕，运行它的终端需要"录屏与系统录音"权限；照片被
   调度中心之类挡住时会重拍，拍三次都挡住就报出来，那张照片不保留。每种语言跑一遍，报告和渲染图默认
   写到 `.build/layout-audit/en/`、`.build/layout-audit/zh-Hans/`。
+- `ComponentSheetTests` 也平时跳过，只在 `scripts/component-sheet.sh` 设了 `TROVE_COMPONENT_SHEET` 时运行；
+  它离屏画图，屏幕上不出现窗口。每种语言一页，默认写到 `.build/component-sheet/`。
+- `ThemeUsageTests` 扫描 `Sources/Trove`，视图里写了颜色、字号、圆角、透明度、阴影或动效的字面量就不通过；
+  `SheetTokensTests` 检查样张的令牌表和 Theme.swift 一致。
 - 存储相关测试用 `Tests/TroveTests/TestSupport.swift` 里的 `makeTempStore()`、`makeTempDirectory()`。
   每个 store 有自己的临时根目录，测试不会读写 `~/Library/Application Support/Trove/`。
 - 有判断逻辑的地方先抽成纯函数再测（参考 `PanelKeyboard.intent`、`PasteboardIngest.decide`），
@@ -52,7 +57,8 @@ bash scripts/audit-layout.sh                # 布局测量，改了布局才跑�
 
 ### 视觉
 
-只从 `Theme` 取颜色、圆角、阴影、透明度和动效，规则与例外见 [DESIGN.md](DESIGN.md)。
+只从 `Theme` 取颜色、圆角、阴影、透明度和动效，规则与例外见 [DESIGN.md](DESIGN.md)。改外观照 DESIGN.md 的
+"设计流程"：先看组件样张，先改 Theme 和共享组件，再改界面。
 
 ### 文案
 

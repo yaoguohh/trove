@@ -41,6 +41,7 @@
 | [0034](0034-login-item-not-found-is-off.md) | 登录项报 `notFound` 时按「关」显示，开发版改看是不是在 `.app` 里运行 |
 | [0035](0035-status-menu-opaque-card.md) | 状态菜单改成不透明的 card：分组凹进，线条和行尾控件压暗 |
 | [0036](0036-vivid-identity-hues.md) | 身份色提高彩度：色相照旧，彩度拉到 0.125–0.16 |
+| [0037](0037-component-sheet.md) | 组件样张：正式组件离屏画成本地 HTML 页，设计流程写进规范，令牌规则由测试守住 |
 
 ## 新增一篇
 
