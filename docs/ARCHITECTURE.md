@@ -135,7 +135,7 @@ Welcome ──────────▶ Design
 ## 并发
 
 - 状态只在主线程（`@MainActor`）上改。项目开启 Swift 6 语言模式。
-- 耗时工作放到 `Task.detached`，只把 `Sendable` 的结果带回主线程：图片编码、缩略图回填、链接抓取、
+- 耗时工作放到 `Task.detached`，只把 `Sendable` 的结果带回主线程：图片编码、链接抓取、
   链接缓存清理。
 - 阻塞调用不占用协作线程池：DNS 解析（`getaddrinfo`）放到 GCD 队列。
 - 写盘由 `HistoryWriter` 串行化：去抖写入只有在其后没有新的写入请求时才落盘，退出时的 `flush`
@@ -183,5 +183,5 @@ Welcome ──────────▶ Design
 `WelcomeController.showsAtLaunch`、`WelcomeView.showsTryIt`、`TryItProgress`、`CopiedNotice.afterPaste`、`UpdateReminder`、
 `InkBand`、`ClipCard.accessibilityDescription`。Esc 的分层另由 `PanelControllerTests` 在真实面板上
 经 `handleKey` 一层一层按过去验证。存储相关测试用 `TestSupport` 里的
-`makeTempStore()`，每个 store 有自己的临时根目录，sidecar、启动清理、缩略图回填、淘汰删文件都真实
+`makeTempStore()`，每个 store 有自己的临时根目录，sidecar、启动清理、淘汰删文件都真实
 运行，不会碰到用户数据。
