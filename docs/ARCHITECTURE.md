@@ -37,11 +37,11 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | `Paste/` | 把 Clip 写回剪贴板并送进粘贴目标 | `ClipPasteboard`、`PasteExecutor`、`PasteTargetSnapshot`、`PasteDestination` |
 | `Hotkey/` | 全局快捷键的注册与录制 | `HotKeyManager`、`ShortcutRecorder` |
 | `Panel/` | 面板窗口、键盘路由、滚动方向、搜索与筛选、收藏板条、空状态、面板关闭以后的提示 | `PanelController`、`PanelView`、`PanelViewModel`、`PanelKeyboard`、`PanelKeyEvent`、`PanelScrollAxis`、`PanelWheelScroller`、`PinboardStrip`、`PanelEmptyState`、`PanelLayout`、`CopiedNotice`、`NoticeWindow` |
-| `Card/` | 卡片及其内容、拖拽、回声 | `ClipCard`、`CardMetrics`、`CardDragSurface`、`CardEcho` |
+| `Card/` | 卡片及其内容、拖拽、回声 | `ClipCard`、`CardMetrics`、`CardRenameButton`、`CardDragSurface`、`CardEcho` |
 | `Peek/` | 空格弹出的气泡 | `PeekController`、`PeekView` |
 | `Inspector/` | 独立的检查窗口及其内容判定 | `InspectorController`、`InspectorRenderer`、`InspectorViews`、`EditingShortcuts` |
-| `Links/` | 链接卡片的标题与图标 | `LinkMetadataProvider`、`LinkAddressGuard`、`HTMLHead`、`LinkCardText` |
-| `SourceApp/` | 来源应用的图标与配色 | `SourceAppIconProvider`、`SourceAppStyle` |
+| `Links/` | 链接卡片的标题与图标 | `LinkMetadataProvider`、`LinkAddressGuard`、`HTMLHead`、`LinkCardText`、`Favicon` |
+| `SourceApp/` | 来源应用的图标，取不到时的身份色与首字母 | `SourceAppIconProvider`、`SourceAppStyle` |
 | `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`ToolbarIconButtonStyle`、`Toast`、`Hovering`（悬停状态，组件样张能从外面打开）、`TextLines`、`InkBand`（一行字按哪一带居中）、`PinboardColor`、`ImageUnavailableView`、`AppIconImage`、`TroveMark`（应用图标和菜单栏图标共用的图形） |
 | `Welcome/` | 欢迎窗口与权限引导 | `WelcomeController`、`WelcomeView`、`PermissionStatus`、`PermissionGuide`、`TryItProgress` |
 | `App/` | 组合根、菜单栏图标、状态菜单、自动更新 | `AppDelegate`、`MenuBarIcon`、`StatusMenuController`、`StatusMenuView`、`OpenAtLogin`、`UpdaterController`、`UpdateReminder` |
