@@ -230,6 +230,7 @@ struct PanelView: View {
                                     renameFocus: $focus,
                                     now: model.shownAt,
                                     number: model.cardNumbers[item.id],
+                                    showsRenameButton: showsRenameButton(item),
                                     echo: model.echo?.clipID == item.id ? model.echo : nil
                                 )
                                 .id(item.id)
@@ -267,10 +268,9 @@ struct PanelView: View {
                                 }
                                 // Hover "rename" pencil, layered ABOVE the drag surface so it
                                 // stays clickable (the editor itself lives inside the header).
-                                // Not while ⌘ is held: the card's number is where it would be.
                                 .overlay(alignment: .topTrailing) {
-                                    if hoveredID == item.id, !model.isRenaming, model.cardNumbers.isEmpty {
-                                        renamePencil(for: item, metrics: metrics)
+                                    if showsRenameButton(item) {
+                                        CardRenameButton(metrics: metrics) { model.startRenaming(item) }
                                     }
                                 }
                                 .zIndex(hoveredID == item.id ? 20 : model.selectedID == item.id ? 10 : 0)
@@ -443,21 +443,10 @@ struct PanelView: View {
         .keyboardShortcut(.delete, modifiers: .command)
     }
 
-    /// Hover affordance: a square.and.pencil button at the end of the card's meta row, over the time,
-    /// centered on the row.
-    private func renamePencil(for item: Clip, metrics: CardMetrics) -> some View {
-        Button {
-            model.startRenaming(item)
-        } label: {
-            Image(systemName: "square.and.pencil")
-                .font(.system(size: metrics.detailSize, weight: .semibold))
-                .floatingDisc()
-                .contentShape(Circle())
-        }
-        .buttonStyle(.pressable)
-        .help(String(localized: "Rename", bundle: .module))
-        .padding(.trailing, metrics.contentInset - 4)
-        .padding(.top, metrics.metaSpace + (metrics.iconSize - FloatingDisc.size) / 2)
+    /// The rename button over the hovered card's time. Not while a name is being edited, nor while ⌘ is
+    /// held: the card's number is where it would be.
+    private func showsRenameButton(_ item: Clip) -> Bool {
+        hoveredID == item.id && !model.isRenaming && model.cardNumbers.isEmpty
     }
 
     /// A 1:1 snapshot of the on-screen card, used as the drag preview so the floating image

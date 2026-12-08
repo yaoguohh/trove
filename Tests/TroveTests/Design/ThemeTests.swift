@@ -44,7 +44,7 @@ struct ThemeTests {
         let scale = [Theme.FontSize.subheadline, Theme.FontSize.callout, Theme.FontSize.body, Theme.FontSize.title3, Theme.FontSize.title2]
         for size in CardMetrics.Size.allCases {
             let metrics = CardMetrics(size: size)
-            for value in [metrics.nameSize, metrics.detailSize, metrics.titleSize, metrics.bodySize, metrics.captionSize] {
+            for value in [metrics.nameSize, metrics.detailSize, metrics.bodySize, metrics.captionSize] {
                 #expect(scale.contains(value))
             }
         }

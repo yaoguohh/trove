@@ -246,7 +246,10 @@ struct ComponentSheetTests {
         let rows: [(String, Clip, Int?)] = [
             ("文字（显示来源应用名）", sample.text, nil),
             ("改过名的图片", sample.image, nil),
-            ("链接", sample.link, nil),
+            ("链接（预览关着，默认）", sample.link, nil),
+            ("链接 · 图标自带底色", sample.links[0], nil),
+            ("链接 · 深色透明图标，垫底板", sample.links[1], nil),
+            ("链接 · 彩色透明图标", sample.links[2], nil),
             ("置顶、在收藏板里", sample.pinnedInPinboard, nil),
             ("按住 ⌘ 时的序号", sample.text, 1)
         ]
@@ -258,6 +261,7 @@ struct ComponentSheetTests {
                 for state in states {
                     let card = SheetCard(item: clip, pinboard: sample.pinboard(of: clip), isSelected: state.selected, isHovered: state.hovered, metrics: metrics, number: number, now: sample.now)
                         .environment(\.clipFiles, sample.store.files)
+                        .environment(\.linkPreviews, sample.linkPreviews)
                         .padding(12)
                         .background(ground.view)
                     html += "<td>\(try await page.image(card))</td>"
@@ -265,19 +269,24 @@ struct ComponentSheetTests {
             }
             html += "</tr>"
         }
-        page.heading("内容与状态", "小号卡片。")
+        page.heading("内容与状态", "小号卡片。悬停时改名铅笔换下时间。链接的网站图标按图标判断要不要底板（<code>Favicon</code>），这里的图标是画出来的样例。")
         page.raw("<table class=\"specimens\">\(html)</table>")
 
         page.heading("三档尺寸", "按所在屏幕的高度选：低于 1200pt 小号，1200–1600pt 中号，更高大号。每档单独设计，不是整体缩放。")
-        var sizes = "<tr>"
-        for size in CardMetrics.Size.allCases {
-            let card = SheetCard(item: sample.text, pinboard: nil, isSelected: false, isHovered: false, metrics: CardMetrics(size: size), number: nil, now: sample.now)
-                .environment(\.clipFiles, sample.store.files)
-                .padding(12)
-                .background(SheetGround.glass(.dark).view)
-            sizes += "<td style=\"vertical-align: top\">\(try await page.image(card))</td>"
+        var sizes = ""
+        for clip in [sample.text, sample.links[0]] {
+            sizes += "<tr>"
+            for size in CardMetrics.Size.allCases {
+                let card = SheetCard(item: clip, pinboard: nil, isSelected: false, isHovered: false, metrics: CardMetrics(size: size), number: nil, now: sample.now)
+                    .environment(\.clipFiles, sample.store.files)
+                    .environment(\.linkPreviews, sample.linkPreviews)
+                    .padding(12)
+                    .background(SheetGround.glass(.dark).view)
+                sizes += "<td style=\"vertical-align: top\">\(try await page.image(card))</td>"
+            }
+            sizes += "</tr>"
         }
-        page.raw("<table class=\"specimens\">\(sizes)</tr></table>")
+        page.raw("<table class=\"specimens\">\(sizes)</table>")
     }
 
     // MARK: Surfaces
@@ -316,7 +325,8 @@ struct ComponentSheetTests {
     }
 }
 
-/// A clip card with the focus binding a card needs, outside a panel.
+/// A clip card with the focus binding a card needs, outside a panel. Hovered, it has the rename button over
+/// its time, as the panel lays it (`PanelView`).
 private struct SheetCard: View {
     let item: Clip
     let pinboard: Pinboard?
@@ -328,8 +338,12 @@ private struct SheetCard: View {
     @FocusState private var focus: PanelFocus?
 
     var body: some View {
+        let renameButton = isHovered && number == nil
         ClipCard(item: item, pinboard: pinboard, isSelected: isSelected, isHovered: isHovered, searchQuery: "", metrics: metrics,
-                 renameFocus: $focus, now: now, number: number)
+                 renameFocus: $focus, now: now, number: number, showsRenameButton: renameButton)
+            .overlay(alignment: .topTrailing) {
+                if renameButton { CardRenameButton(metrics: metrics) {} }
+            }
     }
 }
 
@@ -344,6 +358,11 @@ private struct Sample {
     let text: Clip
     let image: Clip
     let link: Clip
+    /// Links with a page title and a site icon, one of each kind of icon (`Favicon.Look`): its own
+    /// background, a dark mark (on the plate), a colored mark.
+    let links: [Clip]
+    /// The links' titles and icons, handed to the cards: the sheet never looks a link up.
+    let linkPreviews: [String: LinkPreview]
     let pinnedInPinboard: Clip
     let finderDestination: PasteDestination
 
@@ -351,6 +370,25 @@ private struct Sample {
         let store = ClipStore(files: ClipFiles(root: makeTempDirectory()))
         let finder = "/System/Library/CoreServices/Finder.app"
         let han = AppInfo.language.hasPrefix("zh")
+        // First, so they come last in the panel, after the cards the panel picture is about.
+        let linked: [(url: String, title: String, host: String, icon: NSImage)] = [
+            ("https://social.example/@lin_design/posts/1876543210987654321?s=20",
+             han ? "林设计：“周末去看了新开的美术馆，展陈和灯光都做得很好，推荐大家去看看”" : "Lin Design: “Saw the new gallery this weekend: the lighting and the hang are wonderful. Go and see it.”",
+             "social.example", Self.favicon(.ownBackground)),
+            ("https://code.example/acme/widgets/issues/12",
+             han ? "引导用户打开辅助功能权限 · Issue #12 · acme/widgets" : "Guide users to turn on Accessibility · Issue #12 · acme/widgets",
+             "code.example", Self.favicon(.onPlate)),
+            ("https://docs.example.com/guide/getting-started?lang=zh#install",
+             han ? "快速上手 | 示例文档" : "Getting Started | Example Docs",
+             "docs.example.com", Self.favicon(.bare))
+        ]
+        var previews: [String: LinkPreview] = [:]
+        for link in linked.reversed() {
+            store.add(text: link.url, sourceApp: "Safari", sourceAppPath: "/Applications/Safari.app")
+            previews[link.url] = LinkPreview(metadata: LinkMetadata(title: link.title, host: link.host, iconFileName: nil),
+                                             favicon: Favicon(image: link.icon))
+        }
+        linkPreviews = previews
         let imageID = UUID()
         let png = Self.screenshot()
         let stored = try ImageFiles.writeFiles(id: imageID, png: png, directory: store.files.imageDirectory)
@@ -376,10 +414,48 @@ private struct Sample {
         now = Date().addingTimeInterval(300)
         self.image = try #require(store.items.first { $0.id == imageID })
         text = try find("Hello")
-        link = try find("https://")
+        link = try find("https://github.com")
+        links = try linked.map { link in try #require(store.items.first { $0.text == link.url }) }
         pinnedInPinboard = try find(han ? "会议" : "The meeting")
         let running = try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
         finderDestination = .app(PasteTargetSnapshot(application: running, processIdentifier: running.processIdentifier, localizedName: "Finder", focusedElement: nil, capturedAt: Date()))
+    }
+
+    /// A made-up site icon of each kind a card draws differently (`Favicon.Look`).
+    static func favicon(_ look: Favicon.Look) -> NSImage {
+        NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
+            let center = CGPoint(x: rect.midX, y: rect.midY)
+            switch look {
+            case .ownBackground:
+                // Opaque to its edges, a light letter on dark.
+                NSColor.black.setFill()
+                rect.fill()
+                let letter = NSAttributedString(string: "S", attributes: [.font: NSFont.systemFont(ofSize: 40, weight: .heavy), .foregroundColor: NSColor.white])
+                letter.draw(at: CGPoint(x: center.x - letter.size().width / 2, y: center.y - letter.size().height / 2))
+            case .onPlate:
+                // A dark ring and dot on transparency.
+                NSColor(white: 0.08, alpha: 1).setFill()
+                let ring = NSBezierPath(ovalIn: rect.insetBy(dx: 4, dy: 4))
+                ring.append(NSBezierPath(ovalIn: rect.insetBy(dx: 14, dy: 14)).reversed)
+                ring.fill()
+                NSBezierPath(ovalIn: rect.insetBy(dx: 24, dy: 24)).fill()
+            case .bare:
+                // Three colored sectors round a blue dot, on transparency.
+                for (index, color) in [NSColor.systemRed, .systemYellow, .systemGreen].enumerated() {
+                    color.setFill()
+                    let sector = NSBezierPath()
+                    sector.move(to: center)
+                    sector.appendArc(withCenter: center, radius: 28, startAngle: CGFloat(90 + index * 120), endAngle: CGFloat(210 + index * 120))
+                    sector.close()
+                    sector.fill()
+                }
+                NSColor.white.setFill()
+                NSBezierPath(ovalIn: rect.insetBy(dx: 18, dy: 18)).fill()
+                NSColor.systemBlue.setFill()
+                NSBezierPath(ovalIn: rect.insetBy(dx: 21, dy: 21)).fill()
+            }
+            return true
+        }
     }
 
     func pinboard(of clip: Clip) -> Pinboard? {
@@ -420,6 +496,7 @@ private struct Sample {
         let actions = PanelActions(paste: { _ in }, copy: { _ in }, inspect: { _ in }, close: {}, reopen: {}, grantAccessibility: {})
         return PanelView(store: store, model: model, actions: actions)
             .environment(\.clipFiles, store.files)
+            .environment(\.linkPreviews, linkPreviews)
             .frame(width: Self.panelWidth)
             .background(desktop.material.color, in: RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
     }

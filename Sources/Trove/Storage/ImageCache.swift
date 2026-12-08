@@ -3,20 +3,23 @@ import AppKit
 /// Decoded-image caches keyed by file path, so SwiftUI bodies don't re-read and re-decode the same
 /// PNG on every render (hover/selection animations re-evaluate bodies constantly).
 ///
-/// Two tiers, because they have different lifetimes:
+/// Two tiers of pictures, because they have different lifetimes, and the site icons:
 /// - `thumbnails` backs the cards. Thumbnails are small (`ImageFiles.thumbnailMaxPixelSize`), so even a full strip
 ///   of image cards decodes to a few MB; this tier survives hide/show so re-summoning is instant.
 /// - `fullImages` backs the peek bubble, the inspector and drag-out. A single 4K screenshot
 ///   decodes to 33 MB, so this tier is purged whenever the panel hides — the footprint of a
 ///   background clipboard manager should not include every screenshot the user looked at.
+/// - `favicons` backs the link cards' site icons, each with how it is drawn (`Favicon`); it survives
+///   hide/show like the thumbnails.
 ///
-/// Both have cost limits: without one an NSCache only evicts under system memory pressure, so
+/// All have cost limits: without one an NSCache only evicts under system memory pressure, so
 /// decoded bitmaps would accumulate unbounded. Each entry is charged its approximate RGBA size
 /// (Apple: a 0-cost entry never counts against totalCostLimit).
 @MainActor
 enum ImageCache {
     private static let thumbnails: NSCache<NSString, NSImage> = makeCache(megabytes: 24)
     private static let fullImages: NSCache<NSString, NSImage> = makeCache(megabytes: 48)
+    private static let favicons: NSCache<NSString, Favicon> = makeCache(megabytes: 4)
 
     /// The card-sized rendition: the item's thumbnail, else (a failed thumbnail, or an image kept by
     /// v1.1.x, before thumbnails existed) the original.
@@ -32,10 +35,17 @@ enum ImageCache {
         files.imageURL(for: item).flatMap { cached($0, in: fullImages) }
     }
 
-    /// A small decorative image (a link's favicon). Kept with the thumbnails so it survives hide/show
-    /// instead of being decoded again on every summon.
-    static func icon(at url: URL) -> NSImage? {
-        cached(url, in: thumbnails)
+    /// A link's site icon, with how a card draws it (`Favicon.Look`), read off its pixels once. Kept like
+    /// the thumbnails, so it survives hide/show instead of being decoded and read again on every summon.
+    static func favicon(at url: URL) -> Favicon? {
+        let key = url.path as NSString
+        if let cached = favicons.object(forKey: key) {
+            return cached
+        }
+        guard let image = NSImage(contentsOf: url) else { return nil }
+        let favicon = Favicon(image: image)
+        favicons.setObject(favicon, forKey: key, cost: estimatedCost(of: image))
+        return favicon
     }
 
     /// Drop every full-size decode. Called when the panel hides; thumbnails stay.
@@ -53,8 +63,8 @@ enum ImageCache {
         return image
     }
 
-    private static func makeCache(megabytes: Int) -> NSCache<NSString, NSImage> {
-        let cache = NSCache<NSString, NSImage>()
+    private static func makeCache<Object: AnyObject>(megabytes: Int) -> NSCache<NSString, Object> {
+        let cache = NSCache<NSString, Object>()
         cache.totalCostLimit = megabytes * 1024 * 1024
         return cache
     }

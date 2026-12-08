@@ -24,15 +24,13 @@ struct ClipCard: View {
     var now: Date = .now
     /// While ⌘ is held, the card's number for ⌘1–⌘9 (`CardNumbering`), shown in place of the time.
     var number: Int?
+    /// The hover rename button (`CardRenameButton`) is over the end of the meta row: the time gives way to it.
+    var showsRenameButton = false
     /// The panel pointing this card out once (`CardEcho`), or nil.
     var echo: CardEcho?
 
     private var sourceStyle: SourceAppStyle {
         SourceAppStyle.resolve(for: item.sourceApp)
-    }
-
-    private var sourceColor: Color {
-        SourceAppIconProvider.sourceColor(for: item, fallback: sourceStyle.color)
     }
 
     /// The selected card's ember line, inside the edge. With the card one step up the glass it is all the
@@ -49,6 +47,7 @@ struct ClipCard: View {
                 metrics: metrics,
                 now: now,
                 number: number,
+                hidesTime: showsRenameButton,
                 isRenaming: isRenaming,
                 renameText: renameText,
                 renameFocus: renameFocus,
@@ -89,8 +88,9 @@ struct ClipCard: View {
         // Hover and selection change colors (the glass step, the line), so they ease.
         .animation(Theme.Motion.ease, value: isHovered)
         .animation(Theme.Motion.ease, value: isSelected)
-        // The number and the time fade into each other, in place.
+        // The number and the time fade into each other, in place; so do the time and the rename button.
         .animation(Theme.Motion.ease, value: number)
+        .animation(Theme.Motion.ease, value: showsRenameButton)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityDescription(of: item, source: sourceStyle.displayName, pinboard: pinboard))
         .accessibilityAddTraits(.isButton)
@@ -112,7 +112,7 @@ struct ClipCard: View {
         if item.kind == .image {
             ImageCardBody(item: item)
         } else if item.kind == .link {
-            LinkCardBody(item: item, sourceColor: sourceColor, searchQuery: searchQuery, metrics: metrics)
+            LinkCardBody(item: item, searchQuery: searchQuery, metrics: metrics)
         } else {
             let lines = metrics.bodyLines
             HighlightedText(text: item.excerpt, query: searchQuery)
@@ -133,6 +133,8 @@ struct ClipCardMetaRow: View {
     let metrics: CardMetrics
     let now: Date
     let number: Int?
+    /// Under the hover rename button: the time is there, unseen, so nothing in the row moves.
+    let hidesTime: Bool
     let isRenaming: Bool
     let renameText: Binding<String>
     let renameFocus: FocusState<PanelFocus?>.Binding
@@ -180,7 +182,7 @@ struct ClipCardMetaRow: View {
         let time = Self.time(of: item, relativeTo: now)
         let rowText = Self.line(of: item, sourceName: sourceStyle.displayName, time: time)
         let rowFont = item.isRenamed ? nameFont : sourceNameFont
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+        return HStack(alignment: .firstTextBaseline, spacing: metrics.iconGap) {
             SourceIcon(item: item, style: sourceStyle, size: metrics.iconSize)
                 .alignmentGuide(.firstTextBaseline, computeValue: onCapitals)
             if isRenaming {
@@ -248,6 +250,7 @@ struct ClipCardMetaRow: View {
                     .lineLimit(1)
                     .fixedSize()
                     .inkCentered(rowText, font: rowFont)
+                    .opacity(hidesTime ? 0 : 1)
                     .transition(.opacity)
             }
         }

@@ -563,14 +563,13 @@ struct LayoutAuditTests {
                 report.line("\(name) 左缘（距卡片左缘）", [("来源图标", icon.map { $0.minX - card.minX }), ("正文", firstBody.map { $0.minX - card.minX })], at: cardInset, tolerance: AuditReport.glyphTolerance)
             }
             if index == 2 {
-                // The link's site icon: a tinted rounded square with a link glyph. A thin strip near its
-                // left edge, above the URL line, finds it vertically; the shape scan then gives its edges.
-                // Seeded where the layout puts it (the body's top-left); the scan finds its edges against
-                // the card just left of it.
+                // The link's site icon, without a fetched one: an `l1` rounded square with a link glyph, as
+                // large as the source icon and under it. Seeded where the layout puts it (the body's
+                // top-left); the shape scan finds its edges against the card just left of it.
                 let left = card.minX + cardInset
-                let seedY = rowBottom + space + metrics.siteIconSize / 2
+                let seedY = rowBottom + space + metrics.iconSize / 2
                 let beside = canvas.color(at: CGPoint(x: left - 5, y: seedY))
-                let square = Self.shape(canvas, row: CGPoint(x: left + 3, y: seedY), column: CGPoint(x: left + metrics.siteIconSize / 2, y: seedY), outside: beside).rect
+                let square = Self.shape(canvas, row: CGPoint(x: left + 3, y: seedY), column: CGPoint(x: left + metrics.iconSize / 2, y: seedY), outside: beside).rect
                 let squareFill = canvas.color(at: CGPoint(x: square.minX + 3, y: square.midY))
                 let glyph = canvas.ink(in: square.insetBy(dx: 2, dy: 2), bg: squareFill, relative: 0.35)
                 canvas.mark(square, .systemTeal)
@@ -583,13 +582,15 @@ struct LayoutAuditTests {
                 canvas.mark(hero, .systemYellow)
                 if let hero {
                     let title = LinkCardText.make(rawURL: store.items[index].text, metadata: nil).primary
-                    Self.checkTextMiddle(canvas, "链接标题首行", box: hero, bg: heroBg, text: title, font: .systemFont(ofSize: metrics.titleSize, weight: .semibold), reference: square.midY, against: "图标中心")
+                    Self.checkTextMiddle(canvas, "链接标题首行", box: hero, bg: heroBg, text: title, font: .systemFont(ofSize: metrics.bodySize, weight: .semibold), reference: square.midY, against: "图标中心")
                 } else {
                     report.check("链接标题首行", nil, 0)
                 }
-                // The URL line: the first line below the icon (a long title wraps beside the icon).
+                // The address: the first line below the icon (the sample's title is one line beside it).
                 let route = bodyInk.first { $0.minY > square.maxY + 1 }.flatMap { canvas.segments(in: $0.rect.insetBy(dx: -1, dy: -1), bg: bodyBg, minDiff: 30, gap: 5).first }
-                report.line("链接卡 左缘（距卡片左缘）", [("来源图标", icon.map { $0.minX - card.minX }), ("图标方块", square.minX - card.minX), ("网址行", route.map { $0.minX - card.minX })], at: cardInset, tolerance: AuditReport.glyphTolerance)
+                report.check("链接图标 边长（来源图标）", square.width, metrics.iconSize)
+                report.line("链接卡 图标列左缘（距卡片左缘）", [("来源图标", icon.map { $0.minX - card.minX }), ("图标方块", square.minX - card.minX)], at: cardInset, tolerance: AuditReport.glyphTolerance)
+                report.line("链接卡 文字列左缘（距卡片左缘）", [("名称", title.map { $0.minX - card.minX }), ("链接标题", hero.map { $0.minX - card.minX }), ("网址", route.map { $0.minX - card.minX })], at: cardInset + metrics.iconSize + metrics.iconGap, tolerance: AuditReport.glyphTolerance)
             }
             canvas.crop(CGRect(x: card.minX - 8, y: card.minY - 8, width: card.width + 16, height: card.height + 16), "card\(index + 1)")
         }

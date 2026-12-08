@@ -22,22 +22,23 @@ struct CardMetrics {
     let width: CGFloat
     let height: CGFloat
     /// The meta row's source app icon, its visible rounded square (`AppIconImage`); the row is this tall.
+    /// A link card's site icon is as large, in the column under it.
     let iconSize: CGFloat
-    /// A link card's site icon, beside the page title.
-    let siteIconSize: CGFloat
     /// The clip's name, in the semibold weight.
     let nameSize: CGFloat
     /// The time beside the name.
     let detailSize: CGFloat
-    /// A link card's page title, in the semibold weight.
-    let titleSize: CGFloat
-    /// The body text, in the regular weight.
+    /// The body text, in the regular weight; a link card's title is this size, semibold.
     let bodySize: CGFloat
     /// Between two lines of the body, for a line pitch of about 1.5 times its size: SwiftUI sets 12, 13 and
     /// 15pt on lines 15, 16 and 19pt tall, so 18, 19 and 23 apart.
     let bodyLineSpacing: CGFloat
-    /// Small print inside the body (a link's URL and host).
+    /// Small print inside the body (a link's address).
     let captionSize: CGFloat
+
+    /// From an icon to the text after it: the source icon to the name, a link's site icon to its title, so
+    /// the title starts on the name's edge.
+    let iconGap: CGFloat = 6
 
     /// The card's inset on the left, right and bottom: the meta row and the body keep it from those edges.
     /// Equal to the radius, so content keeps the same distance from the corner arcs as from the straight
@@ -57,18 +58,18 @@ struct CardMetrics {
         switch size {
         case .small:
             width = 200; height = 176
-            iconSize = 18; siteIconSize = 24
-            nameSize = Scale.callout; detailSize = Scale.subheadline; titleSize = Scale.body
+            iconSize = 18
+            nameSize = Scale.callout; detailSize = Scale.subheadline
             bodySize = Scale.callout; bodyLineSpacing = 3; captionSize = Scale.subheadline
         case .medium:
             width = 224; height = 200
-            iconSize = 20; siteIconSize = 26
-            nameSize = Scale.body; detailSize = Scale.subheadline; titleSize = Scale.title3
+            iconSize = 20
+            nameSize = Scale.body; detailSize = Scale.subheadline
             bodySize = Scale.body; bodyLineSpacing = 3; captionSize = Scale.subheadline
         case .large:
             width = 272; height = 240
-            iconSize = 24; siteIconSize = 32
-            nameSize = Scale.title3; detailSize = Scale.callout; titleSize = Scale.title2
+            iconSize = 24
+            nameSize = Scale.title3; detailSize = Scale.callout
             bodySize = Scale.title3; bodyLineSpacing = 4; captionSize = Scale.callout
         }
     }

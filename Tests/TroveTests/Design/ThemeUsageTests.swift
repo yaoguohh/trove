@@ -22,8 +22,7 @@ struct ThemeUsageTests {
 
     /// Lines that match a rule and are not a design value, with why.
     private static let allowed: [(file: String, line: String, why: String)] = [
-        ("Panel/PanelChrome.swift", "NSColor.black.setFill()", "玻璃的圆角遮罩：只用它的不透明度，不是看得见的颜色"),
-        ("SourceApp/SourceAppIconProvider.swift", "NSColor(deviceRed: red / weight", "按应用图标的像素算出的平均色，不是字面量")
+        ("Panel/PanelChrome.swift", "NSColor.black.setFill()", "玻璃的圆角遮罩：只用它的不透明度，不是看得见的颜色")
     ]
 
     @Test func viewsTakeDesignValuesFromTheme() throws {
