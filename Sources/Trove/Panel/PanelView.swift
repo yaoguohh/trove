@@ -101,6 +101,10 @@ struct PanelView: View {
     /// what is left equally, so the middle stays centered in the panel. The left end is an empty slot as
     /// wide as ⋯; the right end holds ⋯, where Return sends the card left of it, and the toast left of
     /// that while there is one.
+    ///
+    /// The middle is laid out first (`layoutPriority`). Without it the stack gives each flexible column an
+    /// equal share: the pinboards got a third of the room past the search field and cut their names
+    /// short while the ends stood empty.
     private var pasteToolbar: some View {
         HStack(alignment: .center, spacing: PanelLayout.toolbarSpacing) {
             Color.clear
@@ -117,11 +121,13 @@ struct PanelView: View {
                 clearKind: { model.filter.kind = nil }
             )
             .frame(height: PanelLayout.toolbarHeight)
+            .layoutPriority(1)
 
             // Not even an empty strip without pinboards: it would still take a spacing and push the
             // search field off center.
             if !store.pinboards.isEmpty {
                 PinboardStrip(store: store, model: model, focus: $focus, spacing: PanelLayout.toolbarSpacing, itemHeight: PanelLayout.toolbarHeight)
+                    .layoutPriority(1)
             }
 
             // Short of room (a narrow panel, many pinboards), where Return goes gives way first, then the
