@@ -1,7 +1,7 @@
 import AppKit
 
 /// Where Return sends a clip. The panel's toolbar says it when the panel shows ("Paste to Safari ↩"), and
-/// the paste does it, from this one decision (docs/adr/0028-paste-target-when-trove-is-in-front.md).
+/// the paste does it, from this one decision (docs/adr/paste.md).
 enum PasteDestination {
     /// Into this app: Trove has Accessibility and an app to paste into.
     case app(PasteTargetSnapshot)

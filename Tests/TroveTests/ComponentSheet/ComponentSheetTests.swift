@@ -294,7 +294,7 @@ struct ComponentSheetTests {
     private static func surfaces(_ page: SheetPage, _ sample: Sample) async throws {
         page.section("界面", "整块界面，用正式视图和假数据画出来。面板和提示的玻璃是材质压平以后的近似色，真实的样子随桌面变。")
 
-        page.heading("状态菜单", "不透明的 card，分组凹进（ADR 0035）。三种状态：缺权限、平时、有新版本。")
+        page.heading("状态菜单", "不透明的 card，分组凹进（docs/adr/menu-bar-and-settings.md）。三种状态：缺权限、平时、有新版本。")
         var menus = "<tr>"
         for (missing, update) in [(true, false), (false, false), (false, true)] {
             menus += "<td style=\"vertical-align: top\">\(try await page.image(sample.statusMenu(missing: missing, update: update).padding(12)))</td>"

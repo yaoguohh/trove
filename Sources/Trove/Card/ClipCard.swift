@@ -3,7 +3,7 @@ import SwiftUI
 /// A clip as a card: one meta row along the top (source icon and name at the left; the pin, the pinboard
 /// dot, truncation and the time at the right, or the card's number while ⌘ is held), then the content.
 /// The card is a light pane of the panel's glass; the source app shows as its icon, not as a color on
-/// the card. See docs/adr/0019-card-meta-row.md and docs/adr/0024-card-names-source-app.md.
+/// the card. See docs/adr/cards.md.
 struct ClipCard: View {
     let item: Clip
     let pinboard: Pinboard?
@@ -34,7 +34,7 @@ struct ClipCard: View {
     }
 
     /// The selected card's ember line, inside the edge. With the card one step up the glass it is all the
-    /// selection needs; an outer ember ring turned brown over the glass (ADR 0022).
+    /// selection needs; an outer ember ring turned brown over the glass (docs/adr/visual.md).
     private static let selectedLineWidth: CGFloat = 1.5
 
     var body: some View {
@@ -213,7 +213,7 @@ struct ClipCardMetaRow: View {
             }
             Spacer(minLength: 6)
             // Pinned and in a pinboard are two things, each with its own mark; a clip can have both
-            // (docs/adr/0025-pins-and-pinboards-apart.md).
+            // (docs/adr/history-and-pinboards.md).
             if item.isPinned {
                 PinMark(size: metrics.detailSize)
                     .foregroundStyle(Theme.Text.t2)

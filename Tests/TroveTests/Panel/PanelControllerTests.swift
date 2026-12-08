@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct PanelControllerTests {
-    // The content stays mounted between shows (ADR 0015): a reshow reuses the same hosting view instead
+    // The content stays mounted between shows (docs/adr/panel.md): a reshow reuses the same hosting view instead
     // of rebuilding the SwiftUI tree.
     @Test func hiddenPanelKeepsContentMountedAndReopens() async throws {
         let (controller, directory) = makePanel()
@@ -28,7 +28,7 @@ struct PanelControllerTests {
         // SwiftUI hands the search field focus a few run-loop turns after the show; a fixed 100ms was
         // enough locally and flaky on a loaded CI runner, so wait for the condition instead.
         #expect(await eventually { hosting.window?.firstResponder is NSTextView })
-        // The fade plays even under reduced motion (ADR 0029), and the panel orders out when it ends:
+        // The fade plays even under reduced motion (docs/adr/visual.md), and the panel orders out when it ends:
         // on a loaded CI runner that came later than a fixed 350ms, so wait for the condition.
         controller.hide(animated: true)
         #expect(await eventually { !controller.isVisible })

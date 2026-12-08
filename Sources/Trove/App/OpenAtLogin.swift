@@ -2,7 +2,7 @@ import Foundation
 
 /// The status menu's "Open at Login" row. It shows the login item's status as the system reports it,
 /// read when the menu opens (each opening makes a new one) and again after each change, so a change made
-/// in System Settings shows the next time the menu opens (ADR 0026).
+/// in System Settings shows the next time the menu opens (docs/adr/menu-bar-and-settings.md).
 @MainActor
 final class OpenAtLogin: ObservableObject {
     /// How the row shows the login item.

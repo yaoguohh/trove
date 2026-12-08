@@ -32,7 +32,7 @@ final class PeekController {
     static let gap: CGFloat = 6
     /// How far the expand hint's disc sits in from the bubble's top and right edges: concentric with
     /// the bubble's corner. It floats over the content and shows only while the pointer is over the
-    /// bubble, so the content keeps the bubble's whole width (ADR 0033).
+    /// bubble, so the content keeps the bubble's whole width (docs/adr/panel.md).
     static var hintInset: CGFloat { Theme.Radius.panel - FloatingDisc.size / 2 }
     /// The bubble's lines, set solid: 16pt at 13pt. A capped bubble ends on a whole line.
     static let textLines = TextLines(font: .systemFont(ofSize: Theme.FontSize.body))

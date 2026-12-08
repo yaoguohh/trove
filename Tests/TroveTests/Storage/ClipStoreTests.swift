@@ -46,7 +46,7 @@ struct ClipStoreMutationTests {
     }
 }
 
-/// Pinning and pinboards are independent (docs/adr/0025-pins-and-pinboards-apart.md): the pin only puts
+/// Pinning and pinboards are independent (docs/adr/history-and-pinboards.md): the pin only puts
 /// a clip first, a pinboard only groups it, and either keeps it in the history.
 @MainActor
 struct ClipStorePinAndPinboardTests {
@@ -87,7 +87,7 @@ struct ClipStorePinAndPinboardTests {
     }
 
     // Kept clips never age out and don't count toward the cap: the plain history keeps the full cap,
-    // and the oldest of it goes (ADR 0032).
+    // and the oldest of it goes (docs/adr/history-and-pinboards.md).
     @Test func onlyClipsThatArentKeptAgeOut() {
         let store = ClipStore(files: ClipFiles(root: makeTempDirectory()), maxItems: 4)
         store.add(text: "pinned", sourceApp: "X")

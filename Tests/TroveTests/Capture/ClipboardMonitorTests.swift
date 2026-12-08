@@ -60,7 +60,7 @@ struct ClipboardMonitorTests {
     }
 }
 
-/// A paused monitor records nothing, and resuming doesn't record what was copied meanwhile (ADR 0027).
+/// A paused monitor records nothing, and resuming doesn't record what was copied meanwhile (docs/adr/capture-and-storage.md).
 @MainActor
 struct ClipboardMonitorPauseTests {
     private func write(_ text: String, to pasteboard: NSPasteboard) {

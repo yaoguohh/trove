@@ -63,7 +63,7 @@ final class PasteExecutor {
     /// Whether to try Accessibility insertion before ⌘V. Only when the target is NOT frontmost (Trove
     /// itself became active, e.g. the inspector is open): reaching it by ⌘V would mean activating it,
     /// and activation raises the app's windows; AX insertion doesn't need it frontmost. In the usual
-    /// case the panel never took activation (ADR 0003), the target is still frontmost, and ⌘V — the
+    /// case the panel never took activation (docs/adr/panel.md), the target is still frontmost, and ⌘V — the
     /// app's own paste, with its undo and editor handling — reaches it with no window raised. AX there
     /// would gain nothing and is unreliable: Chromium/Electron text areas report success for
     /// AXSelectedText without writing anything.

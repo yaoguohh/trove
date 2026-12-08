@@ -4,7 +4,7 @@ import AppKit
 /// Each size is designed on its own, the way the macOS sidebar's small, medium and large sizes are: the
 /// type steps along the macOS text styles (`Theme.FontSize`), the icons along their usual sizes, and a
 /// larger card holds more text rather than the same text enlarged. The insets, hairlines and corners stay
-/// the same in every size. See docs/adr/0020-card-sizes.md.
+/// the same in every size. See docs/adr/cards.md.
 struct CardMetrics {
     /// The card sizes. A display tall in points (a large display set to "More Space") sits farther away
     /// and leaves the panel a small share of its height, so it gets a larger card; a laptop gets the
@@ -53,7 +53,7 @@ struct CardMetrics {
 
     init(size: Size) {
         self.size = size
-        // From the type scale; a larger card takes the next step (the table in ADR 0020).
+        // From the type scale; a larger card takes the next step (the table in docs/DESIGN.md "卡片").
         typealias Scale = Theme.FontSize
         switch size {
         case .small:

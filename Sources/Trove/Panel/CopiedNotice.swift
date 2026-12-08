@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// What the panel says after it has closed on a copy (docs/DESIGN.md "轻提示",
-/// docs/adr/0030-copied-notice.md). A paste says nothing: the clip showing up in the app is the answer.
+/// docs/adr/panel.md). A paste says nothing: the clip showing up in the app is the answer.
 enum CopiedNotice: Equatable {
     /// ⌘C or the card menu's Copy: on the clipboard, as asked.
     case copied

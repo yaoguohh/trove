@@ -3,7 +3,7 @@ import SwiftUI
 import Testing
 @testable import Trove
 
-/// The one judgment of how a line of text reads in height (docs/DESIGN.md "对齐", ADR 0031). The cases
+/// The one judgment of how a line of text reads in height (docs/DESIGN.md "对齐", docs/adr/visual.md). The cases
 /// are ulegal's (`ink.test.ts`, the rule's source) and the words Trove shows.
 struct InkBandTests {
     @Test(arguments: [

@@ -2,7 +2,7 @@ import Foundation
 
 /// Every user preference, persisted in `UserDefaults` under the keys below. Views bind to the
 /// published properties directly, so a setting has exactly one in-memory value. Not whether Trove opens
-/// at login: the system keeps that (`LoginItem`, ADR 0026).
+/// at login: the system keeps that (`LoginItem`, docs/adr/menu-bar-and-settings.md).
 @MainActor
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
@@ -36,13 +36,13 @@ final class AppSettings: ObservableObject {
     }
 
     /// Whether Trove shows an icon in the Dock as well. Off by default: it lives in the menu bar, like other
-    /// menu-bar utilities (ADR 0008).
+    /// menu-bar utilities (docs/adr/menu-bar-and-settings.md).
     @Published var showsDockIcon: Bool {
         didSet { defaults.set(showsDockIcon, forKey: Key.showsDockIcon) }
     }
 
     /// History cap: how many clips the plain history keeps, pinned ones and those in a pinboard aside
-    /// (ADR 0032). Read once at launch.
+    /// (docs/adr/history-and-pinboards.md). Read once at launch.
     let maxItems: Int
 
     /// Whether the welcome window has been shown once; it opens on its own only before that.

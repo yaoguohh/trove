@@ -70,7 +70,7 @@ struct Clip: Identifiable, Codable, Equatable, Sendable {
     var thumbnailFileName: String?
     var createdAt: Date
     /// Shown ahead of the unpinned clips wherever the clip is listed. Independent of `pinboardID`
-    /// (docs/adr/0025-pins-and-pinboards-apart.md).
+    /// (docs/adr/history-and-pinboards.md).
     var isPinned: Bool
     var kind: ClipKind
     /// The pinboard the clip is in, if any. Independent of `isPinned`.
@@ -111,13 +111,13 @@ struct Clip: Identifiable, Codable, Equatable, Sendable {
     }
 
     /// Whether the user named the clip (Rename). A renamed card shows its name in the meta row; any other
-    /// card shows its source app's name there (docs/adr/0024-card-names-source-app.md).
+    /// card shows its source app's name there (docs/adr/cards.md).
     var isRenamed: Bool {
         title?.isEmpty == false
     }
 
     /// Pinned or in a pinboard: the clip never ages out of the history, and Clear History leaves it.
-    /// Either one is enough, and neither changes the other (docs/adr/0025-pins-and-pinboards-apart.md).
+    /// Either one is enough, and neither changes the other (docs/adr/history-and-pinboards.md).
     var isKept: Bool {
         isPinned || pinboardID != nil
     }

@@ -46,7 +46,7 @@ struct ShortcutRecorder: View {
                 Color.clear.frame(width: Self.slot, height: Self.slot)
             }
 
-            // The shortcut in gray, as a menu writes one (ADR 0035); click to (re)record. While recording
+            // The shortcut in gray, as a menu writes one (docs/adr/menu-bar-and-settings.md); click to (re)record. While recording
             // it shows the live-held modifiers, or "Recording" until the first modifier goes down.
             Button {
                 isRecording ? stopRecording() : startRecording()
@@ -88,7 +88,7 @@ struct ShortcutRecorder: View {
             .onHover { hovering = $0 }
             .animation(Theme.Motion.ease, value: hovering)
         }
-        // The recorder ends where its text does (ADR 0017): the pill's padding and outline hang past
+        // The recorder ends where its text does (docs/adr/visual.md): the pill's padding and outline hang past
         // that edge, so the shortcut sits on a row's content edge like a switch.
         .padding(.trailing, -Self.pillPadding)
         .onDisappear {

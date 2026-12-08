@@ -9,7 +9,7 @@ final class ClipStore: ObservableObject {
 
     /// History cap (`AppSettings.maxItems`): how many clips the plain history keeps. Kept clips
     /// (`Clip.isKept`: pinned or in a pinboard) don't count and never age out; past the cap, the oldest
-    /// of the others go (ADR 0032).
+    /// of the others go (docs/adr/history-and-pinboards.md).
     let maxItems: Int
 
     /// Where this history's files live. The app uses `.live`; tests inject a temporary root.
@@ -225,7 +225,7 @@ final class ClipStore: ObservableObject {
     }
 
     /// Pins or unpins the clip. The pin only orders it; the clip stays in its pinboard, or in none
-    /// (docs/adr/0025-pins-and-pinboards-apart.md).
+    /// (docs/adr/history-and-pinboards.md).
     func togglePin(_ item: Clip) {
         guard let index = index(of: item) else { return }
         items[index].isPinned.toggle()
@@ -293,7 +293,7 @@ final class ClipStore: ObservableObject {
     }
 
     /// Puts the clip in a pinboard, or in none (nil). Its pin stays as it is, and with it the clip's
-    /// place in the display order (docs/adr/0025-pins-and-pinboards-apart.md).
+    /// place in the display order (docs/adr/history-and-pinboards.md).
     func move(_ item: Clip, to pinboard: Pinboard?) {
         guard let index = index(of: item) else { return }
         items[index].pinboardID = pinboard?.id
@@ -354,7 +354,7 @@ final class ClipStore: ObservableObject {
 
     /// Deleting a pinboard only dissolves the group: its clips leave it, each with its pin as it was. A
     /// pinned one stays kept; the others are history like any other and age out in time
-    /// (docs/adr/0025-pins-and-pinboards-apart.md). Nothing ages out here: a later `add` trims as
+    /// (docs/adr/history-and-pinboards.md). Nothing ages out here: a later `add` trims as
     /// always. The pins decide the order, so it needs no re-sort.
     func deletePinboard(_ pinboard: Pinboard) {
         pinboards.removeAll { $0.id == pinboard.id }

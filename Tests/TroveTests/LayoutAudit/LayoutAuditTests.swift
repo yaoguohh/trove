@@ -742,7 +742,7 @@ struct LayoutAuditTests {
 
     /// Checks a line of text against what it is centered on (`reference`: an icon's center, a box's middle
     /// line) by the band it reads as, decided as the view decides it: `InkBand` of `text`, the words of the
-    /// whole line (docs/DESIGN.md "对齐", ADR 0031). `box` is the ink of the line, or of the run on it that
+    /// whole line (docs/DESIGN.md "对齐", docs/adr/visual.md). `box` is the ink of the line, or of the run on it that
     /// shows it best; `shown`, that run's words when they aren't all of `text`. Chinese: the middle of its
     /// face. Latin: from the baseline read off the render, up half the font's cap height (capitals and
     /// digits, or a Latin run on a line that reads as Chinese, like the card row "Finder 5分钟前") or half
@@ -851,7 +851,7 @@ struct LayoutAuditTests {
         let (window, _) = try await Self.showStatusMenu(missing: missing, updateVersion: update ? Self.auditUpdateVersion : nil,
                                                         openAtLogin: missing ? .needsApproval : update ? .on : .off)
         let content = try #require(window.contentView)
-        // The menu's ground is opaque `card` (ADR 0035): no glass to hide, and it is what's outside the groups.
+        // The menu's ground is opaque `card` (docs/adr/menu-bar-and-settings.md): no glass to hide, and it is what's outside the groups.
         let canvas = AuditCanvas(name: missing ? "status-menu" : update ? "status-menu-update" : "status-menu-ready", view: content, backdrop: NSColor(Theme.Surface.card))
         let report = Self.report
         let W = canvas.size.width
@@ -1016,7 +1016,7 @@ struct LayoutAuditTests {
         report.line("文字起点 x", texts, at: textStart, tolerance: AuditReport.glyphTolerance)
         report.line("右侧可见边（距菜单右缘）", rights, at: grid.inset, tolerance: AuditReport.glyphTolerance)
 
-        // At rest the menu has no color but Trove's icon: ember is only for "now" (ADR 0022). With a new
+        // At rest the menu has no color but Trove's icon: ember is only for "now" (docs/adr/visual.md). With a new
         // version waiting, the update pill's label is the one ember.
         if !missing {
             let iconBox = troveIcon ? header.first?.rect.insetBy(dx: -2, dy: -2) : nil
@@ -1672,7 +1672,7 @@ struct LayoutAuditTests {
     @Test func glass() async throws {
         guard let output = try Self.prepare() else { return }
         let report = Self.report
-        report.section("玻璃", "真实屏幕截图：窗口放在纯色窗口前，读空白处的玻璃颜色，按 WCAG 算各级文字的对比度。面板对标 Tern 的窗口玻璃；状态菜单不是玻璃，是不透明的 card（ADR 0035），同样实拍，量它的底和凹进的分组。")
+        report.section("玻璃", "真实屏幕截图：窗口放在纯色窗口前，读空白处的玻璃颜色，按 WCAG 算各级文字的对比度。面板对标 Tern 的窗口玻璃；状态菜单不是玻璃，是不透明的 card（docs/adr/menu-bar-and-settings.md），同样实拍，量它的底和凹进的分组。")
         let screenHeight = try #require(NSScreen.screens.first).frame.height
         let backdrops = [("白", NSColor.white), ("中灰", NSColor(white: 0.5, alpha: 1)), ("黑", NSColor.black)]
 
@@ -1761,7 +1761,7 @@ struct LayoutAuditTests {
             for (backdrop, card) in cards {
                 report.info("卡片 \(backdrop)色桌面前的底色", card.hex)
                 report.atLeast("卡片 \(backdrop)色桌面 t1 对比度（改过的名称、正文）", t1.contrast(with: card), 4.5)
-                // The glass card's accepted cost (ADR 0019, 0024): over a white desktop the source app's
+                // The glass card's accepted cost (docs/adr/cards.md): over a white desktop the source app's
                 // name and the time read at about 3.2:1. The floor catches them getting fainter.
                 report.atLeast("卡片 \(backdrop)色桌面 t2 对比度（来源应用名、时间）", t2.contrast(with: card), 2.5)
                 report.atLeast("卡片 \(backdrop)色桌面 warn 对比度（截断标记）", warn.contrast(with: card), 3)
@@ -1777,7 +1777,7 @@ struct LayoutAuditTests {
             controller.hide()
         }
 
-        // The status menu: its opaque `card` ground (ADR 0035), read in the header between the clip
+        // The status menu: its opaque `card` ground (docs/adr/menu-bar-and-settings.md), read in the header between the clip
         // count and the show button; and a group sunk into it, read in the group's left padding, left
         // of the icons. Both permissions are missing, so the group has warn icons. Opaque, the menu
         // reads the same before every desktop; it is photographed all the same, as it ships.

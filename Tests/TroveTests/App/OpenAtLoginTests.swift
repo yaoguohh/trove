@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Trove
 
-/// The status menu's "Open at Login" row over a fake login item (ADR 0026).
+/// The status menu's "Open at Login" row over a fake login item (docs/adr/menu-bar-and-settings.md).
 @MainActor
 struct OpenAtLoginTests {
     private struct Refused: Error {}

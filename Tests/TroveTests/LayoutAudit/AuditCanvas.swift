@@ -511,7 +511,7 @@ final class AuditReport {
     }
 
     func write(to url: URL) throws {
-        let header = "# 布局测量（\(AppInfo.language)）\n\n2 倍渲染，按看得见的像素量，单位 pt；偏差超过 0.5pt 记 ✗。比较文字和符号边缘的对齐线放宽到 \(String(format: "%g", Self.glyphTolerance))pt、文字居中和符号对文字的中线放宽到 \(String(format: "%g", Self.glyphCenterTolerance))pt：每个字形自带 0.5–1.5pt 的左右留白，随字母和符号变\(Self.hanCopy ? "；汉字的字面在字身框里留白更大（句末「。」尤其大），没有基线，底边量字面底边" : "")。西文文字的中线按 `InkBand` 取：小写为主的取 x 高的一半，其余取大写高度的一半（ADR 0031）。\n"
+        let header = "# 布局测量（\(AppInfo.language)）\n\n2 倍渲染，按看得见的像素量，单位 pt；偏差超过 0.5pt 记 ✗。比较文字和符号边缘的对齐线放宽到 \(String(format: "%g", Self.glyphTolerance))pt、文字居中和符号对文字的中线放宽到 \(String(format: "%g", Self.glyphCenterTolerance))pt：每个字形自带 0.5–1.5pt 的左右留白，随字母和符号变\(Self.hanCopy ? "；汉字的字面在字身框里留白更大（句末「。」尤其大），没有基线，底边量字面底边" : "")。西文文字的中线按 `InkBand` 取：小写为主的取 x 高的一半，其余取大写高度的一半（docs/adr/visual.md）。\n"
         try (header + lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
     }
 

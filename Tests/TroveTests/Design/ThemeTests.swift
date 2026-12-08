@@ -28,7 +28,7 @@ struct ThemeTests {
         #expect(PinboardColor.color(named: "pink") == Theme.Hue.pink)
     }
 
-    // Reduced motion drops what moves or scales and keeps what fades (ADR 0029). `ease` has no reduced
+    // Reduced motion drops what moves or scales and keeps what fades (docs/adr/visual.md). `ease` has no reduced
     // form at all: it returns an `Animation`, not an optional one.
     @Test func reducedMotionDropsMovementOnly() {
         let move = Theme.Motion.Duration.move

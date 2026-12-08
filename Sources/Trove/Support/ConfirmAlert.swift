@@ -1,7 +1,7 @@
 import AppKit
 
 /// The confirmations Trove asks before a change ⌘Z can't take back. The destructive button comes first,
-/// but Return chooses Cancel (docs/adr/0010-undoable-delete.md).
+/// but Return chooses Cancel (docs/adr/history-and-pinboards.md).
 enum ConfirmAlert {
     /// "Clear History" in the status menu removes every clip that isn't kept (pinned or in a pinboard)
     /// and their files at once.
@@ -15,7 +15,7 @@ enum ConfirmAlert {
     }
 
     /// Deleting a pinboard that holds clips: they only leave the group, each with its pin as it was
-    /// (docs/adr/0025-pins-and-pinboards-apart.md).
+    /// (docs/adr/history-and-pinboards.md).
     @MainActor
     static func deletePinboard(named name: String, clipCount: Int, pinnedCount: Int) -> Bool {
         run(

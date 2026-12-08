@@ -450,7 +450,7 @@ struct PanelView: View {
     }
 
     /// A 1:1 snapshot of the on-screen card, used as the drag preview so the floating image
-    /// matches exactly (gradient header, source icon, body, footer, rounded corners).
+    /// matches exactly (meta row, content, rounded corners).
     @MainActor
     private func dragImage(for item: Clip, metrics: CardMetrics) -> NSImage? {
         let card = ClipCard(

@@ -16,7 +16,7 @@ struct ImageUnavailableView: View {
                 .fontWeight(.medium)
                 .frame(height: symbolHeight)
                 .foregroundStyle(Theme.Text.t3)
-            // The words are t2: a glass card over a light desktop takes t3 down to 1.5:1 (ADR 0019).
+            // The words are t2: a glass card over a light desktop takes t3 down to 1.5:1 (docs/adr/cards.md).
             Text("Image unavailable", bundle: .module)
                 .font(.system(size: textSize, weight: .semibold))
                 .foregroundStyle(Theme.Text.t2)

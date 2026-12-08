@@ -9,10 +9,11 @@ import SwiftUI
 enum Theme {
     /// Surfaces step lighter as they rise: coal → card → raise.
     enum Surface {
-        /// Ground: inspector background.
+        /// Ground: inspector background. Also the glass's tint (`Glass.tint`), which a dragged card's
+        /// image is laid on, so the pane of glass still reads over other apps (docs/adr/cards.md).
         static let coal = Color(hex: 0x121419)
-        /// Opaque panes: the peek bubble, the welcome window's permission card, a dragged card's image,
-        /// the status menu's ground (ADR 0035).
+        /// Opaque panes: the peek bubble, the welcome window's permission card, the status menu's ground
+        /// (docs/adr/menu-bar-and-settings.md).
         static let card = Color(hex: 0x1A1E25)
         /// A small control laid over content (`FloatingDisc`): the rename button on a card, the peek
         /// bubble's expand hint.
@@ -23,7 +24,7 @@ enum Theme {
         /// A hovered or selected clip card: one step up.
         static let glassCardRaised = Text.t1.opacity(0.09)
         /// A group sunk into the status menu's `card` ground: `coal` at 60%, five steps darker, edged
-        /// with an `l1` hairline (ADR 0035). The menu is opaque, so its groups can sink where a clip
+        /// with an `l1` hairline (docs/adr/menu-bar-and-settings.md). The menu is opaque, so its groups can sink where a clip
         /// card on glass would read as a hole.
         static let sunken = coal.opacity(0.6)
         /// The plate behind a link's favicon. Favicons are drawn for light browser chrome, so a dark
@@ -43,7 +44,7 @@ enum Theme {
         /// white, gray and black: #47484C, #2F3136, #13151B).
         static let windowOpacity = 0.64
         /// The copied notice, as Tern's menus and popovers (`--pop-glass`). The status menu had it too
-        /// until it turned opaque (ADR 0035): its lighter ground, with a light desktop showing through,
+        /// until it turned opaque (docs/adr/menu-bar-and-settings.md): its lighter ground, with a light desktop showing through,
         /// left the update pill's ember under 4.5:1.
         static let popOpacity = 0.88
     }
@@ -57,7 +58,7 @@ enum Theme {
 
     /// Type sizes: the macOS text styles at their default sizes, nothing in between, and nothing
     /// readable under `subheadline`. SF Symbols set by a font take these too. The card sizes pick from
-    /// them (`CardMetrics`, ADR 0020).
+    /// them (`CardMetrics`, docs/adr/cards.md).
     enum FontSize {
         static let subheadline: CGFloat = 11
         static let callout: CGFloat = 12
@@ -79,20 +80,21 @@ enum Theme {
 
     /// The alpha steps for tinting an identity hue into a fill or a line, so every tinted surface in the
     /// app reads at the same strength. Warm colors never fill (docs/DESIGN.md "强调色与着色"): `fill` is
-    /// only the placeholder behind a source app or site that has no icon of its own.
+    /// only the placeholder behind a source app that has no icon of its own (a link without a site icon
+    /// gets a neutral `l1` one, docs/adr/cards.md).
     enum Tint {
         static let fill = 0.16
     }
 
-    /// The one accent, ember, and only for "now": the selection, the one primary action, a search
-    /// match, a shortcut being recorded. Never a second brand hue, and never a fill: ember is a line, a
-    /// label or an icon (ADR 0022).
+    /// The one accent, ember, and only for "now": the selection, a new version, the one primary action,
+    /// a search match, a shortcut being recorded. Never a second brand hue, and never a fill: ember is a line, a
+    /// label or an icon (docs/adr/visual.md).
     static let accent = Color(hex: 0xE8734A)        // ember: lines and icons — the selected card, recording
     /// The accent ladder.
     enum Accent {
-        /// Ember one step lighter on the same hue, for a primary button's label. The button's neutral
-        /// pane (`Control.fill`) over a white desktop takes plain ember to 4.1:1; this keeps 4.8:1 even
-        /// under the pointer. Only for button labels.
+        /// Ember one step lighter on the same hue, for a primary button's label. Plain ember on the
+        /// button's neutral pane (`Control.fill`) fell to 4.1:1 on the status menu's glass, back when it was
+        /// glass; this one's worst case now is the pane hovered on `card`, 5.3:1. Only for button labels.
         static let label = Color(hex: 0xFC8A62)
         static let highlight = Theme.accent.opacity(0.28)          // search-match highlight
     }
@@ -104,7 +106,7 @@ enum Theme {
     }
 
     /// The identity hues: anthracite's bright terminal hues with their chroma raised to 0.125–0.16 in
-    /// OKLCH (ADR 0036). As the terminal set, blue, teal and purple were half as vivid as red and read
+    /// OKLCH (docs/adr/visual.md). As the terminal set, blue, teal and purple were half as vivid as red and read
     /// as gray on an 11pt dot. Pinboards pick one by name; a source app without a readable icon gets
     /// one by its name's hash.
     /// Never used for chrome or state — that is the accent's job. There is no orange: it was the
@@ -161,7 +163,7 @@ enum Theme {
     /// `scale` + a `Nudge`; presses are `scale`. When the system asks for reduced motion, what moves or
     /// scales doesn't animate (the `out` helpers, `press`, `spring` return nil or 0, and the entrances
     /// keep only their fade), while color and opacity still ease: a fade is not motion
-    /// (docs/adr/0029-reduce-motion-keeps-fades.md).
+    /// (docs/adr/visual.md).
     enum Motion {
         static var reduce: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 

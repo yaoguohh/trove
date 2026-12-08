@@ -40,7 +40,7 @@ struct PeekView: View {
                 .padding(.bottom, tail) // keep content clear of the tail notch
         }
         // Over the content's top-right corner, only while the pointer is over the bubble: at rest the
-        // content has the bubble's whole width (ADR 0033).
+        // content has the bubble's whole width (docs/adr/panel.md).
         .overlay(alignment: .topTrailing) {
             expandHint(item)
                 .opacity(pop.hovering ? 1 : 0)

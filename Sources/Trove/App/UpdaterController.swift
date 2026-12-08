@@ -9,7 +9,7 @@ import Sparkle
 ///
 /// A new version found by a scheduled check doesn't put Sparkle's window up: it becomes a `reminder`,
 /// which the status menu offers in its header and the menu-bar icon marks with a dot, and Sparkle shows
-/// the update when the user asks for it (gentle reminders, ADR 0023).
+/// the update when the user asks for it (gentle reminders, docs/adr/distribution.md).
 ///
 /// Note: the update runtime (Sparkle.framework's embedded Autoupdate.app / XPC services) only
 /// exists in the packaged `.app`. In a raw `swift run` dev build there's no SUFeedURL/SUPublicEDKey

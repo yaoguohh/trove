@@ -17,7 +17,7 @@ struct SystemLoginItemTests {
     }
 
     // An app the system has never registered reports `notFound` too: the switch shows off, so it can be
-    // turned on. Read as unavailable, the row was hidden and never could be (ADR 0034).
+    // turned on. Read as unavailable, the row was hidden and never could be (docs/adr/menu-bar-and-settings.md).
     @Test(arguments: [
         (SMAppService.Status.enabled, LoginItemStatus.on),
         (.notRegistered, .off),

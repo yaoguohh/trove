@@ -2,7 +2,7 @@ import AppKit
 
 /// Watches the system pasteboard and adds every new copy to the history. Writing clips back (copy,
 /// paste) is `ClipPasteboard`'s job; it tells the monitor about its own writes. The user can pause it
-/// (`isPaused`, ADR 0027): nothing copied meanwhile is recorded, not even once it resumes.
+/// (`isPaused`, docs/adr/capture-and-storage.md): nothing copied meanwhile is recorded, not even once it resumes.
 @MainActor
 final class ClipboardMonitor: ObservableObject {
     /// `changeCount` is the only change signal NSPasteboard offers (no notification API), so every

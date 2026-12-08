@@ -10,9 +10,9 @@ import SwiftUI
 /// the snapshot values and actions.
 struct StatusMenuView: View {
     @ObservedObject var settings: AppSettings
-    /// Whether Trove opens at login: the system's, not a setting of Trove's (ADR 0026).
+    /// Whether Trove opens at login: the system's, not a setting of Trove's (docs/adr/menu-bar-and-settings.md).
     @ObservedObject var openAtLogin: OpenAtLogin
-    /// Whether recording is paused: the monitor's, for this launch only (ADR 0027).
+    /// Whether recording is paused: the monitor's, for this launch only (docs/adr/capture-and-storage.md).
     @ObservedObject var monitor: ClipboardMonitor
     let clipCount: Int
     let version: String
@@ -63,7 +63,7 @@ struct StatusMenuView: View {
         static let headerPadding: CGFloat = 12
         /// The show button's square (`ToolbarIconButtonStyle`, as tall as the panel's toolbar) is wider
         /// than its glyph: `dock.rectangle` at `title3` inks 18pt of the 28. The square hangs past the
-        /// content edge by half the difference, so the glyph's visible edge sits on it (ADR 0017).
+        /// content edge by half the difference, so the glyph's visible edge sits on it (docs/adr/visual.md).
         static let showButtonOverhang: CGFloat = 5
         /// The update pill's arrow to its label.
         static let pillIconGap: CGFloat = 4
@@ -92,7 +92,7 @@ struct StatusMenuView: View {
         .fixedSize(horizontal: false, vertical: true)
         // Tern's `popIn` for the content; the window only fades (`NSWindow.fadeIn`).
         .popIn(nudge: -Theme.Motion.Nudge.small)
-        // Opaque `card`, not glass (ADR 0035): the same before every desktop, with its groups sunk into
+        // Opaque `card`, not glass (docs/adr/menu-bar-and-settings.md): the same before every desktop, with its groups sunk into
         // it. Glass lightened to match would let a light desktop push it lighter still, past what the
         // ember of the update pill can stand out on.
         .background(Theme.Surface.card)
@@ -132,7 +132,7 @@ struct StatusMenuView: View {
             }
             Spacer(minLength: Layout.iconGap)
             // The header's trailing controls, right to left: showing the panel, then (when a new version
-            // waits) the update pill, the menu's one ember (ADR 0023).
+            // waits) the update pill, the menu's one ember (docs/adr/distribution.md).
             if let updateVersion {
                 Button(action: onCheckUpdates) {
                     HStack(spacing: Layout.pillIconGap) {
@@ -323,7 +323,7 @@ struct StatusMenuView: View {
 }
 
 /// A group sunk into the menu's ground (`sunken`) with an `l1` hairline, as the lines between its rows
-/// (ADR 0035). Its rows' hover fills are clipped to its corners.
+/// (docs/adr/menu-bar-and-settings.md). Its rows' hover fills are clipped to its corners.
 private struct MenuGroup<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -437,7 +437,7 @@ private struct MenuRow<Content: View>: View {
 
 /// A small switch drawn on the row (the row owns the click). On is the bright end of the neutral
 /// ladder, not ember: a `t1` track under a `coal` knob (docs/DESIGN.md "强调色与着色"). Off stays back
-/// with the row's other gray parts: an `l3` track under a `t2` knob (ADR 0035).
+/// with the row's other gray parts: an `l3` track under a `t2` knob (docs/adr/menu-bar-and-settings.md).
 struct MiniSwitch: View {
     let isOn: Bool
 

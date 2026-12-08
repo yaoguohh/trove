@@ -1,7 +1,7 @@
 import Testing
 @testable import Trove
 
-/// How Sparkle's reports of an update session move the status menu's update reminder (ADR 0023). The
+/// How Sparkle's reports of an update session move the status menu's update reminder (docs/adr/distribution.md). The
 /// reports are replayed in the order Sparkle's standard user driver sends them; no network, no Sparkle.
 struct UpdateReminderTests {
     @Test func startsWithNothingToOffer() {

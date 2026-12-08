@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The band a line of text reads as, for centering it on an icon or in a box (docs/DESIGN.md "对齐",
-/// ADR 0031). Chinese and Latin share one baseline. Han, kana and hangul fill the em; capitals and digits
+/// docs/adr/visual.md). Chinese and Latin share one baseline. Han, kana and hangul fill the em; capitals and digits
 /// reach the cap height; lowercase letters only the x-height, so a mostly lowercase word centered on its
 /// capitals reads about 1pt low (11–15pt, measured in the layout audit). That one is raised.
 ///

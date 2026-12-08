@@ -142,7 +142,7 @@ final class PanelController {
         peek.hide()
         hideCardNumbers()
         removeClickAwayMonitor()
-        // The content stays mounted while hidden, so the next show doesn't rebuild it (ADR 0015); the
+        // The content stays mounted while hidden, so the next show doesn't rebuild it (docs/adr/panel.md); the
         // model stops following history until then.
         model.didHide()
         guard let panel, panel.isVisible, animated else {
@@ -373,7 +373,7 @@ final class PanelController {
         // Never below the minimum width, or AppKit would clamp the width while the origin below stays
         // centered on the smaller value, mis-centering / overflowing the panel on a very narrow display.
         let width = max(Self.minimumSize.width, vis.width - 16)
-        // Exactly the toolbar and one row of cards, in the card size for this display (ADR 0020).
+        // Exactly the toolbar and one row of cards, in the card size for this display (docs/adr/cards.md).
         let cardSize = CardMetrics.Size(screenHeight: screen?.frame.height ?? vis.height)
         model.cardSize = cardSize
         panel.wheelScroller.cardPitch = cardPitch

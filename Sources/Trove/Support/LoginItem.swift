@@ -2,7 +2,7 @@ import Foundation
 import ServiceManagement
 
 /// Whether Trove opens at login, as the system's login items have it (System Settings › General › Login
-/// Items). Trove keeps no copy of its own (ADR 0026).
+/// Items). Trove keeps no copy of its own (docs/adr/menu-bar-and-settings.md).
 enum LoginItemStatus: Equatable {
     case on
     case off
@@ -42,7 +42,7 @@ protocol LoginItem {
 final class SystemLoginItem: LoginItem {
     private let service = SMAppService.mainApp
     /// Only an app can be a login item. The system's status can't tell: it reports `notFound` both
-    /// outside an app bundle and for an app it has never registered (ADR 0034).
+    /// outside an app bundle and for an app it has never registered (docs/adr/menu-bar-and-settings.md).
     private let inAppBundle = Bundle.main.bundleURL.pathExtension == "app"
 
     var status: LoginItemStatus {

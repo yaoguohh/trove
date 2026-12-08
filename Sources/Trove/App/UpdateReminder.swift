@@ -1,6 +1,6 @@
 /// A new version that a scheduled update check found and the user hasn't looked at yet. The status menu
 /// offers it in its header ("↑ 更新") instead of Sparkle putting its window up over whatever the user
-/// is doing (ADR 0023). `UpdaterController` reports Sparkle's update session into it; it knows nothing
+/// is doing (docs/adr/distribution.md). `UpdaterController` reports Sparkle's update session into it; it knows nothing
 /// of Sparkle, so its transitions are tested without a network.
 struct UpdateReminder: Equatable {
     /// The new version's display string while there is one to offer; nil otherwise.

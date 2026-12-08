@@ -2,7 +2,7 @@ import Testing
 @testable import Trove
 
 /// Deleting a pinboard says what becomes of its clips: all stay in the history, pinned ones still pinned,
-/// and the others can be cleared from then on (docs/adr/0025-pins-and-pinboards-apart.md).
+/// and the others can be cleared from then on (docs/adr/history-and-pinboards.md).
 struct ConfirmAlertDeletePinboardTests {
     private func detail(_ clipCount: Int, pinned: Int) -> String {
         ConfirmAlert.deletePinboardDetail(clipCount: clipCount, pinnedCount: pinned)
