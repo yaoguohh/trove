@@ -35,7 +35,7 @@ enum PanelKeyIntent: Equatable {
     case copySelectedCard      // ⌘C : copy the selected card without pasting it
     case renameSelectedCard    // ⌘R : name the selected card in place
     case pasteNumbered(Int)    // ⌘1–⌘9 : paste the card showing that number (`CardNumbering`)
-    case togglePeek       // Space over a selected card with an empty search
+    case togglePeek       // Space over a selected card with an empty search, ⌘Y any time; Space closes an open peek
     // Esc steps back one layer at a time, in this order:
     case dismissPeek      // the peek bubble is open
     case clearQuery            // the search has text
@@ -97,8 +97,9 @@ enum PanelKeyboard {
         // an EMPTY query: while the user is editing search text, ⌘Z must reach the field's native
         // text-undo, so it only resurrects a card in the browse (empty-search) state — or right after a
         // delete, while the toast offers "Undo ⌘Z". ⌘P, ⌘C and ⌘R act on the selected card, the ones its
-        // context menu lists them for; ⌘C leaves selected search text to the field. ⌘1–⌘9 paste a
-        // numbered card without moving the selection.
+        // context menu lists them for; ⌘C leaves selected search text to the field. ⌘Y peeks, as it
+        // Quick Looks in Finder: the one way to peek while the search has text, where Space types.
+        // ⌘1–⌘9 paste a numbered card without moving the selection.
         if mods == .command {
             switch key {
             case .leftArrow: return .pageSelection(-1)
@@ -108,6 +109,7 @@ enum PanelKeyboard {
             case "p", "P": return state.hasSelection ? .togglePin : .passThrough
             case "c", "C": return state.hasSelection && !state.searchHasSelection ? .copySelectedCard : .passThrough
             case "r", "R": return state.hasSelection ? .renameSelectedCard : .passThrough
+            case "y", "Y": return state.hasSelection || state.peekVisible ? .togglePeek : .passThrough
             default:
                 if let number = key.character.wholeNumberValue, (1...CardNumbering.limit).contains(number) {
                     return .pasteNumbered(number)
@@ -125,10 +127,12 @@ enum PanelKeyboard {
         case .rightArrow: return .moveSelection(1)
         case .deleteForward: return .deleteSelectedCard       // ⌦ deletes a card; plain ⌫ does not
         case .space:
-            // Peek the selected card. IME composition is handled UPSTREAM (the controller bails on
-            // marked text), so a Space that commits a candidate never reaches here. With nothing
-            // selected (empty results) the space just types.
-            return state.hasSelection ? .togglePeek : .passThrough
+            // Peek the selected card while the search is empty. Once it has text, a space is part of the
+            // query ("claude code"), and ⌘Y peeks instead. An open peek closes on Space either way, as
+            // Quick Look does. IME composition is handled UPSTREAM (the controller bails on marked text),
+            // so a Space that commits a candidate never reaches here.
+            if state.peekVisible { return .togglePeek }
+            return state.hasSelection && state.queryIsEmpty ? .togglePeek : .passThrough
         default:
             return .passThrough                               // printable keys, ⌫ with text, etc. edit the search
         }

@@ -98,7 +98,8 @@ struct PanelControllerTests {
         model.filter.kind = clip.kind
         model.query = "fixture"
         #expect(model.filteredItems.map(\.id) == [clip.id])
-        #expect(controller.handleKey(.space, []))
+        // ⌘Y: with text in the search, Space types.
+        #expect(controller.handleKey("y", [.command]))
         #expect(controller.isPeekVisible)
 
         #expect(controller.handleKey(.escape, []))

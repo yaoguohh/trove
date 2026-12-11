@@ -105,14 +105,29 @@ struct PanelKeyboardDeleteTests {
     }
 }
 
+/// Space peeks in the browse state; once the search has text it types (a query can have spaces), and ⌘Y
+/// peeks, as in Finder. An open peek closes on Space either way. IME composition is filtered out upstream.
 struct PanelKeyboardSpaceTests {
-    @Test func spacePeeksWheneverSomethingIsSelected() {
-        // Peek works regardless of the search query (IME composition is filtered out upstream).
+    @Test func spacePeeksWhileTheSearchIsEmpty() {
         #expect(decide(.space, queryEmpty: true, hasSelection: true) == .togglePeek)
-        #expect(decide(.space, queryEmpty: false, hasSelection: true) == .togglePeek)
+    }
+    @Test func spaceTypesOnceTheSearchHasText() {
+        #expect(decide(.space, queryEmpty: false, hasSelection: true) == .passThrough)
     }
     @Test func spaceTypesWhenNothingSelected() {
         #expect(decide(.space, hasSelection: false) == .passThrough)
+    }
+    @Test func spaceClosesAnOpenPeekEvenMidSearch() {
+        #expect(decide(.space, queryEmpty: false, peek: true) == .togglePeek)
+    }
+    @Test func commandYPeeksWhateverTheSearchHolds() {
+        #expect(decide("y", [.command], queryEmpty: true) == .togglePeek)
+        #expect(decide("y", [.command], queryEmpty: false) == .togglePeek)
+        #expect(decide("Y", [.command], queryEmpty: false) == .togglePeek)
+    }
+    @Test func commandYClosesAnOpenPeekAndPassesThroughWithNothingSelected() {
+        #expect(decide("y", [.command], hasSelection: false, peek: true) == .togglePeek)
+        #expect(decide("y", [.command], hasSelection: false) == .passThrough)
     }
 }
 

@@ -15,7 +15,7 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | Clip | Trove 存下的一条内容（文本或图片），类型 `Clip`。 |
 | 卡片（Card） | Clip 在面板上的样子，类型 `ClipCard`。 |
 | 面板（Panel） | 快捷键唤出的悬浮窗，类型 `PanelController`、`PanelView`、`PanelWindow`。 |
-| Peek | 在面板里按空格弹出的气泡，只看一眼，选中一变就关。 |
+| Peek | 在面板里按空格（搜索框有字时按 ⌘Y）弹出的气泡，只看一眼，选中一变就关。 |
 | Inspector | 点击 Peek 或右键「预览」打开的独立窗口，可以选中文字、并排比较。 |
 | 置顶（Pin）、收藏板（Pinboard） | 两件互不影响的事：置顶的 Clip 排在最前，收藏板把 Clip 分组。置顶的和收藏板里的都是保留的（`Clip.isKept`），不会被淘汰。 |
 | Sidecar | 存在 `history.json` 之外的文件：图片、缩略图、超长文本。 |

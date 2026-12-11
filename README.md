@@ -17,7 +17,7 @@ natively in Swift / AppKit + SwiftUI.
 - Visual horizontal timeline of clipboard history (text, links, images, code, email)
 - **Keyboard-first**: the search field is always focused, so you just type to filter; ←/→ navigate the cards and Return pastes — no clicking, no lost first keystroke
 - Global hotkey (default `⇧⌘V`), re-recordable right from the menu-bar menu
-- **Space** peeks the selected card; tap the peek (or right-click **Preview**) to open a full-size inspect window with Keep-on-Top
+- **Space** peeks the selected card (`⌘Y` while the search has text, where Space types); tap the peek (or right-click **Preview**) to open a full-size inspect window with Keep-on-Top
 - **Rich inspect window**: natively selectable text (⌘C / right-click Copy), pretty-printed JSON; a single URL opens in your default browser
 - **⌘Z restores a just-deleted clip** — multi-level undo
 - Handles huge clips gracefully — display & search stay snappy, large content spills to sidecar files
@@ -42,7 +42,8 @@ Summon with `⇧⌘V`, then it's all keyboard:
 | `←` / `→` | Move the card selection |
 | `⌘←` / `⌘→` | Jump a screenful at a time |
 | `Return` | Paste the selected clip; the toolbar's right end says where (“Paste to [icon] Notes ↩”, or “Copy Only ↩” without Accessibility) |
-| `Space` | Quick-look peek bubble for the selected card |
+| `Space` | Quick-look peek bubble for the selected card, with an empty search; once the search has text, Space types |
+| `⌘Y` | Peek the selected card, also while searching |
 | `⌘C` | Copy the selected clip without pasting it (selected search text is copied as usual) |
 | `⌘P` | Pin or unpin the selected clip |
 | `⌘R` | Rename the selected clip |
