@@ -336,7 +336,7 @@ final class PanelController {
     }
 
     /// Window-level keyboard router. Intercepts navigation/action keys (←/→, ⌘←/⌘→, ⌦, ⌘⌫, Return,
-    /// Space, Esc, ⌘Z, ⌘P, ⌘C, ⌘R, ⌘1–⌘9) via the pure `PanelKeyboard.intent` model and returns true to
+    /// Space, Esc, ⌘Z, ⌘P, ⌘C, ⌘R, ⌘Y, ⌘1–⌘9) via the pure `PanelKeyboard.intent` model and returns true to
     /// consume them, so they keep working even if SwiftUI has dropped the search field's focus. Steps
     /// aside (returns false → event falls through to the focused field) while a card or a pinboard is
     /// being renamed — that editor owns its keys — or when the main panel isn't key. Printable keys /
