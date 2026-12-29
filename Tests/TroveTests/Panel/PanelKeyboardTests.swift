@@ -14,7 +14,9 @@ private func decide(
     peek: Bool = false,
     canUndo: Bool = false,
     offersUndo: Bool = false,
-    searchSelection: Bool = false
+    searchSelection: Bool = false,
+    caret: SearchCaret = .atEnd,
+    atFirstCard: Bool = false
 ) -> PanelKeyIntent {
     PanelKeyboard.intent(
         key: key,
@@ -27,7 +29,9 @@ private func decide(
             peekVisible: peek,
             canUndoDelete: canUndo,
             offersUndo: offersUndo,
-            searchHasSelection: searchSelection
+            searchHasSelection: searchSelection,
+            searchCaret: caret,
+            atFirstCard: atFirstCard
         )
     )
 }
@@ -89,6 +93,55 @@ struct PanelKeyboardNavigationTests {
     }
     @Test func shiftDoesNotBlockArrowNavigation() {
         #expect(decide(.leftArrow, [.shift]) == .moveSelection(-1))
+    }
+}
+
+/// Once the search has text, the arrows and deletes edit it while the caret is inside it, and act on the cards
+/// while the caret is at its end.
+struct PanelKeyboardSearchTextTests {
+    @Test func atTheEndOfTheTextTheArrowsStillPickAResult() {
+        #expect(decide(.rightArrow, queryEmpty: false, atFirstCard: true) == .moveSelection(1))
+        #expect(decide(.leftArrow, queryEmpty: false) == .moveSelection(-1))
+        #expect(decide(.rightArrow, [.command], queryEmpty: false) == .pageSelection(1))
+        #expect(decide(.leftArrow, [.command], queryEmpty: false) == .pageSelection(-1))
+    }
+    @Test func leftGoesIntoTheTextWithNoCardToGoTo() {
+        #expect(decide(.leftArrow, queryEmpty: false, atFirstCard: true) == .passThrough)
+        #expect(decide(.leftArrow, [.command], queryEmpty: false, atFirstCard: true) == .passThrough)
+    }
+    @Test func shiftLeftSelectsText() {
+        #expect(decide(.leftArrow, [.shift], queryEmpty: false) == .passThrough)
+    }
+    @Test func insideTheTextTheArrowsMoveTheCaret() {
+        for modifiers in [EventModifiers(), .shift, .command] {
+            #expect(decide(.leftArrow, modifiers, queryEmpty: false, caret: .inside) == .passThrough)
+            #expect(decide(.rightArrow, modifiers, queryEmpty: false, caret: .inside) == .passThrough)
+        }
+    }
+    @Test func insideTheTextTheDeletesTakeTextNotACard() {
+        #expect(decide(.deleteForward, queryEmpty: false, caret: .inside) == .passThrough)
+        #expect(decide(.delete, [.command], queryEmpty: false, caret: .inside) == .passThrough)
+        // At its end there is nothing after the caret to delete: the card goes, as the menu says.
+        #expect(decide(.deleteForward, queryEmpty: false) == .deleteSelectedCard)
+        #expect(decide(.delete, [.command], queryEmpty: false) == .deleteSelectedCard)
+    }
+    @Test func withoutTheKeyboardInTheFieldTheyActOnTheCards() {
+        #expect(decide(.leftArrow, queryEmpty: false, caret: .none, atFirstCard: true) == .moveSelection(-1))
+        #expect(decide(.deleteForward, queryEmpty: false, caret: .none) == .deleteSelectedCard)
+    }
+
+    @MainActor
+    @Test func theCaretIsReadFromTheFieldEditor() {
+        let editor = NSTextView()
+        editor.string = "搜索 a👍"
+        let end = (editor.string as NSString).length
+        editor.setSelectedRange(NSRange(location: end, length: 0))
+        #expect(PanelController.searchCaret(in: editor) == .atEnd)
+        editor.setSelectedRange(NSRange(location: 1, length: 0))
+        #expect(PanelController.searchCaret(in: editor) == .inside)
+        editor.setSelectedRange(NSRange(location: 0, length: end))
+        #expect(PanelController.searchCaret(in: editor) == .inside)
+        #expect(PanelController.searchCaret(in: nil) == .none)
     }
 }
 

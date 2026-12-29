@@ -23,7 +23,7 @@ enum RenameTarget: Hashable {
 /// regression-prone surface exhaustively unit-testable.
 enum PanelKeyIntent: Equatable {
     /// Don't intercept — let the focused search field handle it (printable keys, ⌫ with text, ↑/↓, a space
-    /// mid-search).
+    /// mid-search, the arrows and deletes that edit the search text).
     case passThrough
 
     case moveSelection(Int)    // ←/→ : move the card selection
@@ -42,6 +42,16 @@ enum PanelKeyIntent: Equatable {
     case clearKind             // a type token is in the search field (also ⌫ in an empty search)
     case leavePinboard         // a pinboard is selected
     case closePanel            // nothing left to clear
+}
+
+/// Where the caret is in the search text.
+enum SearchCaret: Equatable {
+    /// The search field doesn't have the keyboard (deleting a card can take it away).
+    case none
+    /// After the last character, where typing leaves it, with nothing selected.
+    case atEnd
+    /// Before some of the text, or part of the text is selected.
+    case inside
 }
 
 /// The minimal panel state the keyboard decision depends on — a value type so tests construct it
@@ -63,6 +73,9 @@ struct PanelInputState: Equatable {
     var offersUndo = false
     /// Part of the search text is selected: ⌘C copies that, as in any text field, not the card.
     var searchHasSelection = false
+    var searchCaret = SearchCaret.atEnd
+    /// No card is left of the selected one, so ← has none to go to.
+    var atFirstCard = false
 }
 
 enum PanelKeyboard {
@@ -79,6 +92,8 @@ enum PanelKeyboard {
             if state.inPinboard { return .leavePinboard }
             return .closePanel
         }
+
+        if editsSearchText(key: key, mods: mods, state: state) { return .passThrough }
 
         // ⌫ in an empty search takes the type token out, as it would a character before the caret.
         if key == .delete, mods.isEmpty, state.queryIsEmpty, state.hasKindFilter {
@@ -135,6 +150,22 @@ enum PanelKeyboard {
             return state.hasSelection && state.queryIsEmpty ? .togglePeek : .passThrough
         default:
             return .passThrough                               // printable keys, ⌫ with text, etc. edit the search
+        }
+    }
+
+    /// Whether an arrow or a delete belongs to the search text rather than the cards. With the caret at the
+    /// end of the text they stay with the cards, so typing, then → and Return, still picks a result; there
+    /// only ← goes into the text, once it has no card to go to, and ⇧←, which selects text. With the caret
+    /// inside the text they all edit it (docs/adr/panel.md).
+    private static func editsSearchText(key: KeyEquivalent, mods: EventModifiers, state: PanelInputState) -> Bool {
+        guard !state.queryIsEmpty, state.searchCaret != .none else { return false }
+        switch key {
+        case .leftArrow:
+            return state.searchCaret == .inside || state.atFirstCard || mods.contains(.shift)
+        case .rightArrow, .deleteForward, .delete:
+            return state.searchCaret == .inside
+        default:
+            return false
         }
     }
 }

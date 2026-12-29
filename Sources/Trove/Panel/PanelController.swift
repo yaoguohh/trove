@@ -411,7 +411,9 @@ final class PanelController {
                 peekVisible: peek.isVisible,
                 canUndoDelete: store.canUndoDelete,
                 offersUndo: model.offersUndo,
-                searchHasSelection: searchHasSelection()
+                searchHasSelection: searchHasSelection(),
+                searchCaret: Self.searchCaret(in: panel.firstResponder as? NSTextView),
+                atFirstCard: model.selectedID == model.filteredItems.first?.id
             )
         ) {
         case .passThrough:
@@ -465,6 +467,14 @@ final class PanelController {
     private func searchHasSelection() -> Bool {
         guard let editor = panel?.firstResponder as? NSTextView else { return false }
         return editor.selectedRange().length > 0
+    }
+
+    /// Where the caret is in the field editor the search field edits through; nil when another view, or none,
+    /// has the keyboard.
+    static func searchCaret(in editor: NSTextView?) -> SearchCaret {
+        guard let editor else { return .none }
+        let selected = editor.selectedRange()
+        return selected.length == 0 && selected.location == (editor.string as NSString).length ? .atEnd : .inside
     }
 
     /// Hide first (instantly), then paste into the remembered target.

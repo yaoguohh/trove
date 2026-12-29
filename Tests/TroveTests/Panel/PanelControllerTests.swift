@@ -121,6 +121,47 @@ struct PanelControllerTests {
         #expect(await eventually { !controller.isVisible })
     }
 
+    // With text in the search, the arrows go to the cards or the caret by where the caret is, read from the
+    // panel's real field editor. A key the panel leaves alone reaches the editor as the command it stands for.
+    @Test func arrowsMoveTheCaretOrTheSelectionByWhereTheCaretIs() async throws {
+        let (controller, directory) = makePanel()
+        defer {
+            controller.hide()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let model = controller.model
+        model.store.add(text: "arrow one", sourceApp: "X")
+        model.store.add(text: "arrow two", sourceApp: "X")
+        controller.show()
+        let window = try #require(hostingView()?.window)
+        #expect(await eventually { window.firstResponder is NSTextView })
+        let editor = try #require(window.firstResponder as? NSTextView)
+        editor.insertText("arrow", replacementRange: editor.selectedRange())
+        #expect(await eventually { model.query == "arrow" && model.filteredItems.count == 2 })
+        let cards = model.filteredItems.map(\.id)
+
+        // Typed, the caret is at the end: the cards, and back.
+        #expect(controller.handleKey(.rightArrow, []))
+        #expect(model.selectedID == cards[1])
+        #expect(controller.handleKey(.leftArrow, []))
+        #expect(model.selectedID == cards[0])
+
+        // No card further left: the caret goes into the text, and the arrows and ⌦ stay with it.
+        #expect(!controller.handleKey(.leftArrow, []))
+        editor.doCommand(by: #selector(NSResponder.moveLeft(_:)))
+        #expect(editor.selectedRange() == NSRange(location: 4, length: 0))
+        #expect(!controller.handleKey(.leftArrow, []))
+        #expect(!controller.handleKey(.deleteForward, []))
+        #expect(!controller.handleKey(.rightArrow, []))
+        editor.doCommand(by: #selector(NSResponder.moveRight(_:)))
+        #expect(model.selectedID == cards[0])
+
+        // Back at the end, the cards again.
+        #expect(controller.handleKey(.rightArrow, []))
+        #expect(model.selectedID == cards[1])
+        #expect(model.store.items.filter { cards.contains($0.id) }.count == 2)
+    }
+
     // A new pinboard is named in its chip: the chip's editor takes the focus with the default name all
     // selected, so typing replaces it; Return saves, and Esc on a later rename keeps the saved name.
     // Text goes in through the field editor of the panel's own window; nothing reaches the desktop.

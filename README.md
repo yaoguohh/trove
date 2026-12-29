@@ -40,7 +40,7 @@ Summon with `⇧⌘V`, then it's all keyboard:
 | Key | Action |
 |---|---|
 | *type* | Filter the history (the search field is always focused) |
-| `←` / `→` | Move the card selection |
+| `←` / `→` | Move the card selection. While searching, `←` on the first card moves the caret into the text; the arrows then move the caret, and from the end of the text `→` moves the selection again |
 | `⌘←` / `⌘→` | Jump a screenful at a time |
 | `Return` | Paste the selected clip; the toolbar's right end says where (“Paste to [icon] Notes ↩”, or “Copy Only ↩” without Accessibility) |
 | `Space` | Quick-look peek bubble for the selected card, with an empty search; once the search has text, Space types |
@@ -49,7 +49,7 @@ Summon with `⇧⌘V`, then it's all keyboard:
 | `⌘P` | Pin or unpin the selected clip |
 | `⌘R` | Rename the selected clip |
 | `⌘1`–`⌘9` | Paste the card with that number: hold `⌘` and the cards in view show theirs |
-| `⌦` / `⌘⌫` | Delete the selected clip |
+| `⌦` / `⌘⌫` | Delete the selected clip (or text, with the caret inside the search text) |
 | `⌘Z` | Restore the clip you just deleted (with an empty search, or while the panel offers “Undo”) |
 | `⌫` | In an empty search, clear the type |
 | `Esc` | One step back at a time: dismiss the peek → clear the search → clear the type → leave the pinboard → close the panel |

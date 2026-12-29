@@ -113,7 +113,8 @@ Welcome ──────────▶ Design
    面板内容一直挂着，`PanelViewModel.prepareForShow()` 在禁用动画的事务里重置搜索、选中和滚动位置；
    窗口淡入，内容由图层动画弹入。
 4. 键盘事件由面板窗口级的本地监听统一接收，经纯函数 `PanelKeyEvent.decode` 与
-   `PanelKeyboard.intent` 决定意图，`PanelController.handleKey` 执行；可打印字符交给搜索框。Esc 一次只退
+   `PanelKeyboard.intent` 决定意图，`PanelController.handleKey` 执行；可打印字符交给搜索框；搜索框有字时，
+   方向键和删除键按光标的位置分给文字或卡片（决定见[面板](adr/panel.md)）。Esc 一次只退
    一层：收起预览 → 清搜索文字 → 清类型词元 → 退出收藏板 → 关面板，前面几层都没有了才关面板。搜索在当前
    筛选里找：选了收藏板就只搜这个收藏板，选了类型再按类型缩小。
 5. 回车或点击卡片：面板立即隐藏，`ClipPasteboard.paste` 把内容写回剪贴板（并告知 `ClipboardMonitor`
