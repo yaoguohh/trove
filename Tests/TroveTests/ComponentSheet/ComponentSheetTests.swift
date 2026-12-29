@@ -474,13 +474,14 @@ private struct Sample {
             ? HotKeyShortcut(keyCode: HotKeyShortcut.defaultShowPanel.keyCode, carbonModifiers: UInt32(cmdKey | optionKey))
             : .defaultShowPanel)
         let pasteboard = NSPasteboard.withUniqueName()
-        let monitor = ClipboardMonitor(store: ClipStore(files: ClipFiles(root: makeTempDirectory())), pasteboard: pasteboard)
+        let clips = ClipStore(files: ClipFiles(root: makeTempDirectory()))
+        let monitor = ClipboardMonitor(store: clips, pasteboard: pasteboard)
         return StatusMenuView(
             settings: settings, openAtLogin: OpenAtLogin(item: FakeLoginItem(missing ? .needsApproval : update ? .on : .off), openSystemSettings: {}),
-            monitor: monitor, clipCount: store.items.count, version: "1.6.0", accessibilityTrusted: !missing,
+            monitor: monitor, screenshots: ScreenshotWatcher(store: clips), clipCount: store.items.count, version: "1.6.0", accessibilityTrusted: !missing,
             clipboardAccessNeedsAction: missing, shortcutRegistered: !missing, canCheckForUpdates: true,
             updateVersion: update ? "1.6.1" : nil, onShow: {}, onClearHistory: {}, onCheckUpdates: {}, onClose: {}, onGrantAccessibility: {},
-            onAllowClipboardAccess: {}, onQuit: {}
+            onAllowClipboardAccess: {}, onAllowScreenshotFolder: {}, onQuit: {}
         )
     }
 

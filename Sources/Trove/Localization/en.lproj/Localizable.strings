@@ -23,6 +23,8 @@
 "Show Trove (%@)" = "Show Trove (%@)";
 "Link Previews" = "Link Previews";
 "Show in Dock" = "Show in Dock";
+"Record Screenshot Files" = "Record Screenshot Files";
+"Needs approval in Files & Folders" = "Needs approval in Files & Folders";
 "Pause Recording" = "Pause Recording";
 /* The menu-bar icon's tooltip while recording is paused */
 "Trove is paused" = "Trove is paused";

@@ -9,6 +9,7 @@ import SwiftUI
 final class StatusMenuController {
     private let store: ClipStore
     private let monitor: ClipboardMonitor
+    private let screenshots: ScreenshotWatcher
     private let settings: AppSettings
     private let updater: UpdaterController
     private let hotKeys: HotKeyManager
@@ -26,6 +27,7 @@ final class StatusMenuController {
     init(
         store: ClipStore,
         monitor: ClipboardMonitor,
+        screenshots: ScreenshotWatcher,
         settings: AppSettings,
         updater: UpdaterController,
         hotKeys: HotKeyManager,
@@ -35,6 +37,7 @@ final class StatusMenuController {
     ) {
         self.store = store
         self.monitor = monitor
+        self.screenshots = screenshots
         self.settings = settings
         self.updater = updater
         self.hotKeys = hotKeys
@@ -69,8 +72,15 @@ final class StatusMenuController {
         panel = nil
         lastClosed = Date()
         guard let closing else { return }
-        guard fading else {
+        // Shown once: the next menu has the switch back, to try again with. Not one that arrives during the
+        // fade, which this menu didn't show; and not before the menu is gone, or its row would change.
+        let shownDenial = screenshots.accessDenied
+        let gone: @MainActor @Sendable () -> Void = { [screenshots] in
             closing.orderOut(nil)
+            if shownDenial { screenshots.acknowledgeAccessDenied() }
+        }
+        guard fading else {
+            gone()
             return
         }
         // Not a target any more: a click during the fade goes through to what is behind it.
@@ -81,7 +91,7 @@ final class StatusMenuController {
             closing.animator().alphaValue = 0
         }, completionHandler: {
             // NSAnimationContext completion runs on the main thread.
-            MainActor.assumeIsolated { closing.orderOut(nil) }
+            MainActor.assumeIsolated { gone() }
         })
     }
 
@@ -96,6 +106,7 @@ final class StatusMenuController {
                 self?.loginItem.openSystemSettings()
             },
             monitor: monitor,
+            screenshots: screenshots,
             clipCount: store.items.count,
             version: AppInfo.version,
             accessibilityTrusted: AccessibilityPermission.isTrusted,
@@ -115,6 +126,7 @@ final class StatusMenuController {
             onClose: { [weak self] in self?.close(fading: true) },
             onGrantAccessibility: { [weak self] in self?.close(); self?.guide.guideAccessibility() },
             onAllowClipboardAccess: { [weak self] in self?.close(); ClipboardAccessPermission.openSettings() },
+            onAllowScreenshotFolder: { [weak self] in self?.close(); FolderAccessPermission.openSettings() },
             onQuit: { NSApp.terminate(nil) }
         )
         let hosting = NSHostingController(rootView: view)

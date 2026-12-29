@@ -77,7 +77,7 @@ final class ClipboardMonitor: ObservableObject {
         case .nothing:
             break
         case .text(let text):
-            let source = Self.sourceApplication()
+            let source = SourceApplication.frontmost
             store.add(
                 text: text,
                 sourceApp: source.name,
@@ -86,23 +86,8 @@ final class ClipboardMonitor: ObservableObject {
             )
         case .image(let type):
             guard let data = pasteboard.data(forType: type.pasteboardType) else { return }
-            ingest(PasteboardImagePayload(data: data, type: type), source: Self.sourceApplication())
+            ingest(PasteboardImagePayload(data: data, type: type), source: SourceApplication.frontmost)
         }
-    }
-
-    private struct SourceApplication {
-        let name: String
-        let bundleIdentifier: String?
-        let path: String?
-    }
-
-    private static func sourceApplication() -> SourceApplication {
-        let application = NSWorkspace.shared.frontmostApplication
-        return SourceApplication(
-            name: application?.localizedName ?? "Unknown",
-            bundleIdentifier: application?.bundleIdentifier,
-            path: application?.bundleURL?.path
-        )
     }
 
     /// Normalise, thumbnail and write the bitmap OFF the main thread, then hand the finished files to
@@ -113,7 +98,6 @@ final class ClipboardMonitor: ObservableObject {
             Log.images.notice("skipped a \(payload.data.count) byte pasteboard image (over the \(ImageIngest.maxImageBytes) byte cap)")
             return
         }
-        let id = UUID()
         let capturedAt = Date()
         let directory = store.files.imageDirectory
         let store = self.store
@@ -122,25 +106,7 @@ final class ClipboardMonitor: ObservableObject {
                 Log.images.error("pasteboard image could not be decoded; dropped")
                 return
             }
-            let contentHash = Clip.hash(png)
-            let files: ImageFiles.StoredFiles
-            do {
-                files = try ImageFiles.writeFiles(id: id, png: png, directory: directory)
-            } catch {
-                Log.images.error("image save failed: \(error.localizedDescription, privacy: .public)")
-                return
-            }
-            await MainActor.run {
-                store.addPreparedImage(
-                    id: id,
-                    files: files,
-                    contentHash: contentHash,
-                    sourceApp: source.name,
-                    sourceBundleIdentifier: source.bundleIdentifier,
-                    sourceAppPath: source.path,
-                    createdAt: capturedAt
-                )
-            }
+            await ImageIngest.save(png, capturedAt: capturedAt, source: source, directory: directory, to: store)
         }
     }
 }

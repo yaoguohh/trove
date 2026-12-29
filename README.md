@@ -25,7 +25,8 @@ natively in Swift / AppKit + SwiftUI.
 - **Pin** a clip to keep it first; put it in a **pinboard** — each gets its own color — to group it. The two are independent, and either keeps the clip from being cleared
 - Pinboards reorder with home-screen-style dragging; make one from the **⋯** menu or a card's **Move to Pinboard** menu and name it right in its chip
 - Dock-style translucent glass panel in a single dark "anthracite" palette — one accent, three surface tiers, hairline edges
-- Right-click the menu-bar icon for a compact menu — shortcut, link previews, Show in Dock, Open at Login, and Pause Recording, all inline (no separate Preferences window)
+- Right-click the menu-bar icon for a compact menu — shortcut, link previews, Show in Dock, Open at Login, Record Screenshot Files, and Pause Recording, all inline (no separate Preferences window)
+- **Screenshots saved as files** (`⇧⌘3`, `⇧⌘4`) can join the history too: off by default, turn on **Record Screenshot Files** in the menu-bar menu; the files stay where they are
 - Link title + favicon previews with local metadata caching (off by default — turn on **Link Previews** in the menu-bar menu; fetching tells the link's site that you copied it)
 - In-app auto-updates via [Sparkle](https://sparkle-project.org)
 - A welcome window on first launch; granting Accessibility is a drag of Trove's icon into the list System Settings opens, guided by [PermissionFlow](https://github.com/jaywcjlove/PermissionFlow). Once it's granted, **Try It** walks you through a first round: copy something, then press the shortcut in that app
@@ -86,11 +87,15 @@ the menu-bar menu shows a warning row while either is missing:
   Trove there, or macOS asks every time Trove records a copy — and Trove records nothing when it is
   denied. The menu's **Allow Clipboard Access** row opens that page.
 
+Turning on **Record Screenshot Files** makes macOS ask once more, for the folder screenshots are saved
+to (the Desktop by default).
+
 ## Privacy
 
 Everything stays on your Mac.
 
-- **What is kept**: text and images you copy, with the name of the app you copied from. Anything
+- **What is kept**: text and images you copy, with the name of the app you copied from; with **Record
+  Screenshot Files** on, new screenshots too (no other file in that folder is opened). Anything
   marked as concealed or transient — password managers, text expanders — is skipped before it is
   read.
 - **Where**: `~/Library/Application Support/Trove/` — `history.json`, plus `images/` and `texts/`

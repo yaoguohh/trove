@@ -58,6 +58,8 @@ done
 bash "$ROOT_DIR/scripts/generate-app-icon.sh" "$ICON_FILE"
 
 cp "$ROOT_DIR/scripts/Info.plist" "$CONTENTS_DIR/Info.plist"
+# Its copy in the other languages: what the system shows when it asks for a folder.
+cp -R "$ROOT_DIR"/scripts/InfoPlist/*.lproj "$RESOURCES_DIR/"
 PLB=/usr/libexec/PlistBuddy
 BUNDLE_ID="$("$PLB" -c "Print :CFBundleIdentifier" "$CONTENTS_DIR/Info.plist")"
 

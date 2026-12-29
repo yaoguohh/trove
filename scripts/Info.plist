@@ -28,6 +28,14 @@
   <true/>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
+  <!-- Why Trove asks for the folder screenshots are saved to, in the system's own question. Other
+       languages: scripts/InfoPlist/<language>.lproj/InfoPlist.strings. -->
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>With “Record Screenshot Files” on, Trove adds new screenshots saved here to your history. It doesn't open any other file.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>With “Record Screenshot Files” on, Trove adds new screenshots saved here to your history. It doesn't open any other file.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>With “Record Screenshot Files” on, Trove adds new screenshots saved here to your history. It doesn't open any other file.</string>
   <key>NSHumanReadableCopyright</key>
   <string>Copyright © 2026 yaoguohh</string>
 </dict>

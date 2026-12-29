@@ -15,6 +15,7 @@ struct AppSettingsTests {
         let settings = AppSettings(defaults: freshDefaults())
         #expect(settings.linkPreviews == false)
         #expect(settings.showsDockIcon == false)
+        #expect(settings.recordsScreenshotFiles == false)
         #expect(settings.shortcut == .defaultShowPanel)
         #expect(settings.maxItems == AppSettings.defaultMaxItems)
         #expect(settings.defaultPinboardSeeded == false)
@@ -38,6 +39,7 @@ struct AppSettingsTests {
         settings.shortcut = shortcut
         settings.linkPreviews = true
         settings.showsDockIcon = true
+        settings.recordsScreenshotFiles = true
         settings.defaultPinboardSeeded = true
         settings.firstCardEchoPending = true
 
@@ -45,6 +47,7 @@ struct AppSettingsTests {
         #expect(reloaded.shortcut == shortcut)
         #expect(reloaded.linkPreviews == true)
         #expect(reloaded.showsDockIcon == true)
+        #expect(reloaded.recordsScreenshotFiles == true)
         #expect(reloaded.defaultPinboardSeeded == true)
         #expect(reloaded.firstCardEchoPending == true)
     }

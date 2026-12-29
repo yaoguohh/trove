@@ -14,6 +14,7 @@ struct StatusMenuView: View {
     @ObservedObject var openAtLogin: OpenAtLogin
     /// Whether recording is paused: the monitor's, for this launch only (docs/adr/capture-and-storage.md).
     @ObservedObject var monitor: ClipboardMonitor
+    @ObservedObject var screenshots: ScreenshotWatcher
     let clipCount: Int
     let version: String
     let accessibilityTrusted: Bool
@@ -33,6 +34,7 @@ struct StatusMenuView: View {
     var onClose: () -> Void
     var onGrantAccessibility: () -> Void
     var onAllowClipboardAccess: () -> Void
+    var onAllowScreenshotFolder: () -> Void
     var onQuit: () -> Void
 
     /// One grid for the whole menu (docs/DESIGN.md "对齐"): content keeps `inset` from both menu edges,
@@ -209,6 +211,8 @@ struct StatusMenuView: View {
                 openAtLoginRow
                 rowHairline
             }
+            screenshotFilesRow
+            rowHairline
             // Beside clearing the history: both are about what Trove keeps.
             toggleRow(icon: "pause.circle", title: String(localized: "Pause Recording", bundle: .module), isOn: Binding(
                 get: { monitor.isPaused },
@@ -260,6 +264,25 @@ struct StatusMenuView: View {
                 Spacer(minLength: Layout.iconGap)
                 RowChevron()
             }
+        }
+    }
+
+    /// A switch, or, when the user hasn't let Trove into the folder, a row to System Settings: the system
+    /// asks only once.
+    @ViewBuilder private var screenshotFilesRow: some View {
+        let icon = "camera.viewfinder"
+        let title = String(localized: "Record Screenshot Files", bundle: .module)
+        if screenshots.accessDenied {
+            MenuRow(action: onAllowScreenshotFolder) {
+                RowLabel(
+                    icon: icon, warn: true, title: title,
+                    detail: String(localized: "Needs approval in Files & Folders", bundle: .module)
+                )
+                Spacer(minLength: Layout.iconGap)
+                RowChevron()
+            }
+        } else {
+            toggleRow(icon: icon, title: title, isOn: $settings.recordsScreenshotFiles)
         }
     }
 

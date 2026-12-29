@@ -23,6 +23,8 @@
 "Show Trove (%@)" = "显示 Trove（%@）";
 "Link Previews" = "链接预览";
 "Show in Dock" = "在 Dock 显示图标";
+"Record Screenshot Files" = "记录截图文件";
+"Needs approval in Files & Folders" = "需要在「文件与文件夹」里允许";
 "Pause Recording" = "暂停记录";
 /* The menu-bar icon's tooltip while recording is paused */
 "Trove is paused" = "Trove 已暂停记录";

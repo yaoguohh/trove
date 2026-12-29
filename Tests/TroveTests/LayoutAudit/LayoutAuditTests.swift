@@ -784,12 +784,13 @@ struct LayoutAuditTests {
         }
         // Recording, on a pasteboard of its own: the audit doesn't read the user's.
         let pasteboard = NSPasteboard.withUniqueName()
-        let monitor = ClipboardMonitor(store: ClipStore(files: ClipFiles(root: makeTempDirectory())), pasteboard: pasteboard)
+        let clips = ClipStore(files: ClipFiles(root: makeTempDirectory()))
+        let monitor = ClipboardMonitor(store: clips, pasteboard: pasteboard)
         let view = StatusMenuView(
-            settings: settings, openAtLogin: OpenAtLogin(item: FakeLoginItem(openAtLogin), openSystemSettings: {}), monitor: monitor, clipCount: 3, version: "1.3.0", accessibilityTrusted: !missing,
+            settings: settings, openAtLogin: OpenAtLogin(item: FakeLoginItem(openAtLogin), openSystemSettings: {}), monitor: monitor, screenshots: ScreenshotWatcher(store: clips), clipCount: 3, version: "1.3.0", accessibilityTrusted: !missing,
             clipboardAccessNeedsAction: missing, shortcutRegistered: !missing, canCheckForUpdates: true,
             updateVersion: updateVersion, onShow: {}, onClearHistory: {}, onCheckUpdates: {}, onClose: {}, onGrantAccessibility: {},
-            onAllowClipboardAccess: {}, onQuit: {}
+            onAllowClipboardAccess: {}, onAllowScreenshotFolder: {}, onQuit: {}
         )
         let hosting = NSHostingController(rootView: view)
         let size = hosting.view.fittingSize
@@ -922,9 +923,9 @@ struct LayoutAuditTests {
 
         // Rows: split each card at its hairlines, inside the corner radius so the corners' curves don't
         // read as content.
-        let rowLabels = (missing ? ["开启自动粘贴", "允许访问剪贴板"] : []) + ["快捷键", "链接预览", "在 Dock 显示图标", "登录时打开", "暂停记录", "清空历史"]
+        let rowLabels = (missing ? ["开启自动粘贴", "允许访问剪贴板"] : []) + ["快捷键", "链接预览", "在 Dock 显示图标", "登录时打开", "记录截图文件", "暂停记录", "清空历史"]
         // What each row's title says, in the same order.
-        let rowTitles = ((missing ? ["Turn On Auto-Paste", "Allow Clipboard Access"] : []) + ["Shortcut", "Link Previews", "Show in Dock", "Open at Login", "Pause Recording", "Clear History"])
+        let rowTitles = ((missing ? ["Turn On Auto-Paste", "Allow Clipboard Access"] : []) + ["Shortcut", "Link Previews", "Show in Dock", "Open at Login", "Record Screenshot Files", "Pause Recording", "Clear History"])
             .map { String(localized: String.LocalizationValue($0), bundle: .module) }
         var rowIndex = 0
         for card in groups {
@@ -2011,6 +2012,7 @@ struct LayoutAuditTests {
         for (title, isOn) in [(String(localized: "Link Previews", bundle: .module), settings.linkPreviews),
                               (String(localized: "Show in Dock", bundle: .module), settings.showsDockIcon),
                               (String(localized: "Open at Login", bundle: .module), true),
+                              (String(localized: "Record Screenshot Files", bundle: .module), settings.recordsScreenshotFiles),
                               (String(localized: "Pause Recording", bundle: .module), false)] {
             let element = all.first { call($0, "accessibilityLabel") as? String == title }
             let role = element.flatMap { call($0, "accessibilityRole") as? String } ?? "—"

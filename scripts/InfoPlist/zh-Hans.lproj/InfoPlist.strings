@@ -1,0 +1,4 @@
+/* 系统询问能不能访问截图所在的文件夹时显示 */
+"NSDesktopFolderUsageDescription" = "打开「记录截图文件」后，Trove 会把存到这里的新截图收进历史，不打开其他文件。";
+"NSDocumentsFolderUsageDescription" = "打开「记录截图文件」后，Trove 会把存到这里的新截图收进历史，不打开其他文件。";
+"NSDownloadsFolderUsageDescription" = "打开「记录截图文件」后，Trove 会把存到这里的新截图收进历史，不打开其他文件。";

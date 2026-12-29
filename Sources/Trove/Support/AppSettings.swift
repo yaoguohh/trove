@@ -11,6 +11,7 @@ final class AppSettings: ObservableObject {
         static let shortcut = "Trove.showPanelShortcut"
         static let linkPreviews = "Trove.linkMetadataAutoFetch"
         static let showsDockIcon = "Trove.showsDockIcon"
+        static let recordsScreenshotFiles = "Trove.recordsScreenshotFiles"
         /// No UI: `defaults write io.github.yaoguohh.trove Trove.maxItems 1000`.
         static let maxItems = "Trove.maxItems"
         static let welcomeSeen = "Trove.welcomeSeen"
@@ -39,6 +40,12 @@ final class AppSettings: ObservableObject {
     /// menu-bar utilities (docs/adr/menu-bar-and-settings.md).
     @Published var showsDockIcon: Bool {
         didSet { defaults.set(showsDockIcon, forKey: Key.showsDockIcon) }
+    }
+
+    /// Whether screenshots saved as files join the history (`ScreenshotWatcher`). Off by default: it needs
+    /// the user to let Trove into the folder they are saved to (docs/adr/capture-and-storage.md).
+    @Published var recordsScreenshotFiles: Bool {
+        didSet { defaults.set(recordsScreenshotFiles, forKey: Key.recordsScreenshotFiles) }
     }
 
     /// History cap: how many clips the plain history keeps, pinned ones and those in a pinboard aside
@@ -87,6 +94,7 @@ final class AppSettings: ObservableObject {
         linkPreviews = defaults.bool(forKey: Key.linkPreviews)
         Self.migrateRunInBackground(in: defaults)
         showsDockIcon = defaults.bool(forKey: Key.showsDockIcon)
+        recordsScreenshotFiles = defaults.bool(forKey: Key.recordsScreenshotFiles)
         let configured = defaults.integer(forKey: Key.maxItems)
         maxItems = configured == 0
             ? Self.defaultMaxItems

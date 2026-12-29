@@ -10,6 +10,15 @@ enum AccessibilityPermission {
     }
 }
 
+/// macOS asks the user before an app reads the Desktop, Documents or Downloads, once: after a no, only
+/// System Settings can change it.
+enum FolderAccessPermission {
+    static func openSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") else { return }
+        NSWorkspace.shared.open(url)
+    }
+}
+
 /// macOS 15.4+ asks the user before an app reads the general pasteboard programmatically, which is
 /// all Trove's history does. Until the user picks "Always Allow" for Trove, copies are either
 /// prompted for or (when denied) silently missing from history.

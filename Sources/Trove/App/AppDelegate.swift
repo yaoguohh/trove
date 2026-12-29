@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings.shared
     private lazy var store = ClipStore(maxItems: settings.maxItems)
     private var monitor: ClipboardMonitor?
+    private var screenshotWatcher: ScreenshotWatcher?
     private var clipPasteboard: ClipPasteboard?
     private var hotKeyManager: HotKeyManager?
     private var statusItem: NSStatusItem?
@@ -27,6 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         monitor = clipboardMonitor
         clipboardMonitor.start()
         Log.clipboard.notice("clipboard access behavior: \(ClipboardAccessPermission.logDescription, privacy: .public)")
+        let screenshots = ScreenshotWatcher(store: store)
+        screenshotWatcher = screenshots
+        // No access, so nothing is recorded: the switch goes back to off.
+        screenshots.onAccessDenied = { [settings] in settings.recordsScreenshotFiles = false }
         let pasteboard = ClipPasteboard(store: store, monitor: clipboardMonitor)
         clipPasteboard = pasteboard
         let welcome = WelcomeController(guide: permissionGuide, settings: settings, status: PermissionStatus())
@@ -67,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu = StatusMenuController(
             store: store,
             monitor: clipboardMonitor,
+            screenshots: screenshots,
             settings: settings,
             updater: updater,
             hotKeys: hotKeys,
@@ -81,6 +87,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &subscriptions)
         settings.$showsDockIcon
             .sink { NSApp.setActivationPolicy($0 ? .regular : .accessory) }
+            .store(in: &subscriptions)
+        settings.$recordsScreenshotFiles
+            .combineLatest(clipboardMonitor.$isPaused) { $0 && !$1 }
+            .removeDuplicates()
+            .sink { [weak screenshots] in $0 ? screenshots?.start() : screenshots?.stop() }
             .store(in: &subscriptions)
 
         configureMenuBar()

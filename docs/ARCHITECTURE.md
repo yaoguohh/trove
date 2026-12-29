@@ -30,10 +30,10 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 
 | 目录 | 职责 | 主要类型 |
 |---|---|---|
-| `Support/` | 被各处引用的基础设施：设置、登录项、日志、版本信息、权限、路径、键码 | `AppSettings`、`LoginItem`、`Log`、`AppInfo`、`AccessibilityPermission`、`ClipboardAccessPermission`、`AppPaths`、`KeyCode`、`HotKeyShortcut` |
+| `Support/` | 被各处引用的基础设施：设置、登录项、日志、版本信息、权限、路径、键码 | `AppSettings`、`LoginItem`、`Log`、`AppInfo`、`AccessibilityPermission`、`ClipboardAccessPermission`、`FolderAccessPermission`、`AppPaths`、`KeyCode`、`HotKeyShortcut` |
 | `Model/` | 数据模型与纯规则 | `Clip`、`ClipKind`、`Pinboard` |
 | `Storage/` | 历史的唯一来源与落盘 | `ClipStore`、`ClipFiles`、`HistoryPersistence`、`HistoryWriter`、`ImageFiles`、`ImageCache`、`ClipSearch` |
-| `Capture/` | 监听系统剪贴板，决定收不收、收成什么 | `ClipboardMonitor`、`PasteboardIngest`、`ImageIngest` |
+| `Capture/` | 监听系统剪贴板和截图文件夹，决定收不收、收成什么 | `ClipboardMonitor`、`PasteboardIngest`、`ScreenshotWatcher`、`ScreenshotFolder`、`FolderEvents`、`ImageIngest`、`SourceApplication` |
 | `Paste/` | 把 Clip 写回剪贴板并送进粘贴目标 | `ClipPasteboard`、`PasteExecutor`、`PasteTargetSnapshot`、`PasteDestination` |
 | `Hotkey/` | 全局快捷键的注册与录制 | `HotKeyManager`、`ShortcutRecorder` |
 | `Panel/` | 面板窗口、键盘路由、滚动方向、搜索与筛选、收藏板条、空状态、面板关闭以后的提示 | `PanelController`、`PanelView`、`PanelViewModel`、`PanelKeyboard`、`PanelKeyEvent`、`PanelScrollAxis`、`PanelWheelScroller`、`PinboardStrip`、`PanelEmptyState`、`PanelLayout`、`CopiedNotice`、`NoticeWindow` |
@@ -76,8 +76,9 @@ Welcome ──────────▶ Design
 | 搜索词、筛选（类型、收藏板）、选中、重命名中的卡片和收藏板、删除后的撤销提示 | `PanelViewModel` | 筛选结果和为什么为空（`emptyReason`）每次变化只算一次并缓存；面板隐藏期间不跟随历史，唤出时重算。选中总是显示着的卡：选中的卡离开列表时，落到同一位置的卡；置顶和「收藏到」经它来做：置顶后列表跟着卡走，收到卡的收藏板标签接住它 |
 | 面板是否显示、Peek、Inspector 窗口 | `PanelController` | 面板上的窗口级动作（粘贴、复制、预览）也由它执行；面板内容隐藏时保留，不重建（决定见[面板](adr/panel.md)） |
 | 粘贴目标 | `ClipPasteboard` | 唤出面板前记下，用一次即清 |
-| 用户设置 | `AppSettings.shared` | 视图直接绑定；`AppDelegate` 订阅快捷键与「在 Dock 显示图标」的变化 |
+| 用户设置 | `AppSettings.shared` | 视图直接绑定；`AppDelegate` 订阅快捷键、「在 Dock 显示图标」和「记录截图文件」的变化 |
 | 是否暂停记录 | `ClipboardMonitor`（`isPaused`） | 不存盘，每次启动都在记录；状态菜单的开关和 ⌥ 点菜单栏图标都改它，`AppDelegate` 订阅它让菜单栏图标变淡（决定见[捕获与存储](adr/capture-and-storage.md)） |
+| 截图文件夹能不能访问 | `ScreenshotWatcher`（`accessDenied`） | 「记录截图文件」开着、又没暂停时才读文件夹；读不了就停下，`AppDelegate` 把开关退回关，状态菜单提示一次（决定见[捕获与存储](adr/capture-and-storage.md)） |
 | 是否登录时打开 | 系统登录项（`LoginItem`，即 `SMAppService.mainApp`） | 不在 `AppSettings`；状态菜单打开时读一次（`OpenAtLogin`），点开关后再读一次（决定见[菜单栏与设置](adr/menu-bar-and-settings.md)） |
 | 快捷键是否注册成功 | `HotKeyManager` | 状态菜单打开时读取 |
 | 有没有新版本等着用户（「↑ 更新」、菜单栏图标的圆点） | `UpdaterController`（`UpdateReminder`） | 只有 Sparkle 经用户驱动委托改它；状态菜单打开时读一次；变了就通知 `AppDelegate`，给菜单栏图标加上或去掉圆点（决定见[分发与更新](adr/distribution.md)） |
@@ -98,7 +99,9 @@ Welcome ──────────▶ Design
 4. 图片：在后台任务里转成 PNG（`ImageIngest`：PNG 原样保留，TIFF 转码时带上分辨率、方向和色彩描述，
    Retina 截图因此仍是像素数一半的点数）、写文件并生成缩略图（`ImageFiles`），算出 PNG 字节的
    哈希，再回到主线程交给 `ClipStore.addPreparedImage`。
-5. `ClipStore` 每次变更只发布一次 `items`，去抖 0.3 秒后由 `HistoryWriter` 在串行队列里写盘。
+5. 存成文件的截图不经过剪贴板。「记录截图文件」打开时，`ScreenshotWatcher` 在截图文件夹有变化时读一遍，把带系统
+   截图标记的新图片照第 4 步存下（决定见[捕获与存储](adr/capture-and-storage.md)）。
+6. `ClipStore` 每次变更只发布一次 `items`，去抖 0.3 秒后由 `HistoryWriter` 在串行队列里写盘。
 
 ### 唤出 → 粘贴
 
@@ -137,7 +140,8 @@ Welcome ──────────▶ Design
 - 状态只在主线程（`@MainActor`）上改。项目开启 Swift 6 语言模式。
 - 耗时工作放到 `Task.detached`，只把 `Sendable` 的结果带回主线程：图片编码、链接抓取、
   链接缓存清理。
-- 阻塞调用不占用协作线程池：DNS 解析（`getaddrinfo`）放到 GCD 队列。
+- 阻塞调用不占用协作线程池：DNS 解析（`getaddrinfo`）、读截图文件夹（第一次要等用户
+  回答系统的询问）放到 GCD 队列。
 - 写盘由 `HistoryWriter` 串行化：去抖写入只有在其后没有新的写入请求时才落盘，退出时的 `flush`
   同步写入并让所有未完成的写入作废。
 
@@ -177,7 +181,7 @@ Welcome ──────────▶ Design
 ## 测试
 
 纯判断都抽成了纯函数并有单元测试：`PanelKeyboard.intent`、`PanelKeyEvent.decode`、`PanelScrollAxis`、
-`PanelWheel.forwardNotches`、`PasteboardIngest.decide`、`ClipSearch.filter`、`LinkCardText.make`、`InspectorRenderer`、
+`PanelWheel.forwardNotches`、`PasteboardIngest.decide`、`ScreenshotFolder`、`ClipSearch.filter`、`LinkCardText.make`、`InspectorRenderer`、
 `EditingShortcuts`、`ImageFit`、`LinkAddressGuard`、`HTMLHead`、`PasteExecutor.triesAccessibilityFirst`、
 `PasteDestination.resolve`、`CardNumbering`、`Theme.Motion`（减弱动态效果开、关时各给出什么）、
 `WelcomeController.showsAtLaunch`、`WelcomeView.showsTryIt`、`TryItProgress`、`CopiedNotice.afterPaste`、`UpdateReminder`、
