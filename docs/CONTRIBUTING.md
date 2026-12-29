@@ -37,6 +37,9 @@ bash scripts/audit-layout.sh                # 布局测量，改了布局才跑�
   写到 `.build/layout-audit/en/`、`.build/layout-audit/zh-Hans/`。
 - `ComponentSheetTests` 也平时跳过，只在 `scripts/component-sheet.sh` 设了 `TROVE_COMPONENT_SHEET` 时运行；
   它离屏画图，屏幕上不出现窗口。每种语言一页，默认写到 `.build/component-sheet/`。
+- `ImageTextRecognitionTests` 平时跳过，改了图片文字识别才跑：
+  `TROVE_TEXT_RECOGNITION=1 swift test --filter ImageTextRecognitionTests`。它真的调用系统识别，测试每次重新编译后
+  第一次要等将近半分钟。
 - `ThemeUsageTests` 扫描 `Sources/Trove`，视图里写了颜色、字号、圆角、透明度、阴影或动效的字面量就不通过；
   `SheetTokensTests` 检查样张的令牌表和 Theme.swift 一致。
 - 存储相关测试用 `Tests/TroveTests/TestSupport.swift` 里的 `makeTempStore()`、`makeTempDirectory()`。

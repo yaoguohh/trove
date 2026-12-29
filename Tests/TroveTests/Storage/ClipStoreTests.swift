@@ -690,6 +690,66 @@ struct ClipStoreContentIdentityTests {
     }
 }
 
+/// The words read in an image clip: saved with it, and there for as long as it is.
+@MainActor
+struct ClipStoreRecognizedTextTests {
+    private func makeStoreWithImage() throws -> (ClipStore, URL, Clip) {
+        let (store, url) = makeTempStore()
+        store.addImage(data: Data("png".utf8), sourceApp: "X")
+        return (store, url, try #require(store.items.first))
+    }
+
+    @Test func itIsSavedWithTheClip() throws {
+        let (store, url, image) = try makeStoreWithImage()
+        store.setRecognizedText("two\nwords", for: image.id)
+        store.flush()
+        let reloaded = ClipStore(files: ClipFiles(root: url.deletingLastPathComponent()))
+        #expect(reloaded.items.first?.recognizedText == "two words")
+        // Nothing shows it, and the clip is still an image without text.
+        #expect(reloaded.items.first?.text == "")
+        #expect(reloaded.items.first?.displayTitle == ClipKind.image.title)
+    }
+
+    @Test func itIsCapped() throws {
+        let (store, _, image) = try makeStoreWithImage()
+        store.setRecognizedText(String(repeating: "字", count: Clip.recognizedTextCap + 1), for: image.id)
+        #expect(store.items.first?.recognizedText?.count == Clip.recognizedTextCap)
+    }
+
+    @Test func aClipDeletedWhileBeingReadComesBackWithIt() throws {
+        let (store, _, image) = try makeStoreWithImage()
+        store.delete(image)
+        store.setRecognizedText("words", for: image.id)
+        #expect(store.items.isEmpty)
+        #expect(store.undoDelete()?.recognizedText == "words")
+    }
+
+    @Test func copyingTheImageAgainKeepsIt() throws {
+        let (store, _, image) = try makeStoreWithImage()
+        store.setRecognizedText("words", for: image.id)
+        store.addImage(data: Data("png".utf8), sourceApp: "Y")
+        #expect(store.items.map(\.recognizedText) == ["words"])
+    }
+
+    // An image saved by version 3 has never been read, which is not the same as having no words.
+    @Test func versionThreeDocumentMigrates() throws {
+        let url = makeTempDirectory().appendingPathComponent("history.json")
+        let old = """
+        {"version":3,"items":[{"id":"\(UUID().uuidString)","text":"","sourceApp":"X","createdAt":700000000,"isPinned":false,"kind":"image","imageFileName":"a.png","contentHash":"a","characterCount":0,"isTruncated":false,"originalCharacterCount":0}],"pinboards":[]}
+        """
+        try Data(old.utf8).write(to: url)
+
+        let store = ClipStore(files: ClipFiles(root: url.deletingLastPathComponent()))
+        let image = try #require(store.items.first)
+        #expect(image.recognizedText == nil)
+        #expect(image.contentHash == "a")
+
+        store.flush()
+        let written = try String(contentsOf: url, encoding: .utf8)
+        #expect(written.contains("\"version\" : \(StoreDocument.currentVersion)"))
+    }
+}
+
 /// Loading `history.json`: a clip that names a pinboard the document doesn't have goes back to the
 /// plain history, and the cleaned document is written back. Only a temporary directory is read.
 @MainActor

@@ -16,6 +16,7 @@ natively in Swift / AppKit + SwiftUI.
 - Menu bar app — no Dock icon by default
 - Visual horizontal timeline of clipboard history (text, links, images, code, email)
 - **Keyboard-first**: the search field is always focused, so you just type to filter; ←/→ navigate the cards and Return pastes — no clicking, no lost first keystroke
+- **Search the text in images**: words in a copied screenshot or photo find it too, read on your Mac by the system's own text recognition
 - Global hotkey (default `⇧⌘V`), re-recordable right from the menu-bar menu
 - **Space** peeks the selected card (`⌘Y` while the search has text, where Space types); tap the peek (or right-click **Preview**) to open a full-size inspect window with Keep-on-Top
 - **Rich inspect window**: natively selectable text (⌘C / right-click Copy), pretty-printed JSON; a single URL opens in your default browser
@@ -97,7 +98,7 @@ Everything stays on your Mac.
 - **What is kept**: text and images you copy, with the name of the app you copied from; with **Record
   Screenshot Files** on, new screenshots too (no other file in that folder is opened). Anything
   marked as concealed or transient — password managers, text expanders — is skipped before it is
-  read.
+  read. The text in copied images is read on your Mac too, and kept so the search can find them.
 - **Where**: `~/Library/Application Support/Trove/` — `history.json`, plus `images/` and `texts/`
   for images and very large text. It is not encrypted. Deleting a clip keeps its files until the
   undo history (25 deletes) moves past it; **Clear History** removes every clip that isn't pinned or

@@ -52,6 +52,55 @@ struct ClipSearchScopeTests {
     }
 }
 
+/// The search finds an image by the words read in it.
+struct ClipSearchImageTextTests {
+    private func image(_ words: String?) -> Clip {
+        var clip = Clip(text: "", sourceApp: "X", imageFileName: "a.png", kind: .image)
+        clip.recognizedText = words.map(ClipSearch.normalized)
+        return clip
+    }
+
+    private func finds(_ query: String, in words: String?) -> Bool {
+        !ClipSearch.filter([image(words)], query: query, filter: ClipFilter()).isEmpty
+    }
+
+    @Test func findsAnImageByItsWords() {
+        #expect(finds("图片里的文字", in: "我以为可以搜图片里的文字"))
+        #expect(finds("CONNECTION", in: "Error: connection refused"))
+        #expect(!finds("别的", in: "我以为可以搜图片里的文字"))
+        #expect(!finds("别的", in: nil))
+    }
+
+    // Recognition breaks lines where the image does, and spaces Chinese and Latin text its own way.
+    @Test func spacesAndLineBreaksDontMatter() {
+        #expect(finds("专业标准设计", in: "要找专业标准设\n计，或者方案"))
+        #expect(finds("订单号 2026", in: "订单号2026"))
+        #expect(finds("订单号2026", in: "订单号 2026"))
+        #expect(finds("connection refused", in: "connection\nrefused"))
+        #expect(finds("订单号　2026", in: "订单号 2026"))   // a full-width space, as a Chinese input method types it
+        #expect(finds("Error: refused", in: "Error:refused"))
+    }
+
+    // Words run together would match across the space between them.
+    @Test func aWordIsNotFoundAcrossTwoOthers() {
+        #expect(!finds("cat", in: "magic attack"))
+        #expect(!finds("api", in: "a pinned card"))
+        #expect(!finds("cat", in: "magic\nattack"))
+    }
+
+    @Test func normalizingKeepsOneSpaceBetweenWordsOnly() {
+        #expect(ClipSearch.normalized(" 会议 改到\n周四  the  server\nrefused ( 3 ) 次 ") == "会议改到周四the server refused(3)次")
+        #expect(ClipSearch.normalized("クリップ ボード 클립 보드") == "クリップボード클립 보드")
+        #expect(ClipSearch.normalized(" \n　") == "")
+    }
+
+    // Only an image's words are matched this way: text clips are still searched as written.
+    @Test func textClipsAreMatchedAsWritten() {
+        let text = Clip(text: "a b", sourceApp: "X")
+        #expect(ClipSearch.filter([text], query: "ab", filter: ClipFilter()).isEmpty)
+    }
+}
+
 /// Which clips a filter keeps, the one rule the search and the empty panel's reason share.
 @MainActor
 struct ClipFilterTests {

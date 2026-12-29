@@ -33,7 +33,7 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | `Support/` | 被各处引用的基础设施：设置、登录项、日志、版本信息、权限、路径、键码 | `AppSettings`、`LoginItem`、`Log`、`AppInfo`、`AccessibilityPermission`、`ClipboardAccessPermission`、`FolderAccessPermission`、`AppPaths`、`KeyCode`、`HotKeyShortcut` |
 | `Model/` | 数据模型与纯规则 | `Clip`、`ClipKind`、`Pinboard` |
 | `Storage/` | 历史的唯一来源与落盘 | `ClipStore`、`ClipFiles`、`HistoryPersistence`、`HistoryWriter`、`ImageFiles`、`ImageCache`、`ClipSearch` |
-| `Capture/` | 监听系统剪贴板和截图文件夹，决定收不收、收成什么 | `ClipboardMonitor`、`PasteboardIngest`、`ScreenshotWatcher`、`ScreenshotFolder`、`FolderEvents`、`ImageIngest`、`SourceApplication` |
+| `Capture/` | 监听系统剪贴板和截图文件夹，决定收不收、收成什么；识别图片里的文字 | `ClipboardMonitor`、`PasteboardIngest`、`ScreenshotWatcher`、`ScreenshotFolder`、`FolderEvents`、`ImageIngest`、`SourceApplication`、`ImageTextIndexer`、`ImageTextRecognizer` |
 | `Paste/` | 把 Clip 写回剪贴板并送进粘贴目标 | `ClipPasteboard`、`PasteExecutor`、`PasteTargetSnapshot`、`PasteDestination` |
 | `Hotkey/` | 全局快捷键的注册与录制 | `HotKeyManager`、`ShortcutRecorder` |
 | `Panel/` | 面板窗口、键盘路由、滚动方向、搜索与筛选、收藏板条、空状态、面板关闭以后的提示 | `PanelController`、`PanelView`、`PanelViewModel`、`PanelKeyboard`、`PanelKeyEvent`、`PanelScrollAxis`、`PanelWheelScroller`、`PinboardStrip`、`PanelEmptyState`、`PanelLayout`、`CopiedNotice`、`NoticeWindow` |
@@ -102,6 +102,9 @@ Welcome ──────────▶ Design
 5. 存成文件的截图不经过剪贴板。「记录截图文件」打开时，`ScreenshotWatcher` 在截图文件夹有变化时读一遍，把带系统
    截图标记的新图片照第 4 步存下（决定见[捕获与存储](adr/capture-and-storage.md)）。
 6. `ClipStore` 每次变更只发布一次 `items`，去抖 0.3 秒后由 `HistoryWriter` 在串行队列里写盘。
+7. `ImageTextIndexer` 订阅 `items`，把还没识别过的图片一张一张交给 `ImageTextRecognizer`，最近复制的先来，结果经
+   `ClipStore.setRecognizedText` 存进 `recognizedText`，供搜索用。卡片不等它，先显示出来（决定见
+   [捕获与存储](adr/capture-and-storage.md)）。
 
 ### 唤出 → 粘贴
 
@@ -141,7 +144,7 @@ Welcome ──────────▶ Design
 - 状态只在主线程（`@MainActor`）上改。项目开启 Swift 6 语言模式。
 - 耗时工作放到 `Task.detached`，只把 `Sendable` 的结果带回主线程：图片编码、链接抓取、
   链接缓存清理。
-- 阻塞调用不占用协作线程池：DNS 解析（`getaddrinfo`）、读截图文件夹（第一次要等用户
+- 阻塞调用不占用协作线程池：DNS 解析（`getaddrinfo`）、图片文字识别（Vision）、读截图文件夹（第一次要等用户
   回答系统的询问）放到 GCD 队列。
 - 写盘由 `HistoryWriter` 串行化：去抖写入只有在其后没有新的写入请求时才落盘，退出时的 `flush`
   同步写入并让所有未完成的写入作废。
@@ -150,7 +153,7 @@ Welcome ──────────▶ Design
 
 | 位置 | 内容 |
 |---|---|
-| `~/Library/Application Support/Trove/history.json` | 全部 Clip 与收藏板，带 `version` 字段 |
+| `~/Library/Application Support/Trove/history.json` | 全部 Clip 与收藏板，包括图片里识别出的文字，带 `version` 字段 |
 | `…/Trove/images/` | 图片原样的 PNG（`<id>.png`）与缩略图（`<id>.thumb.png`，原图够小时就是原图本身） |
 | `…/Trove/texts/` | 超过 2 万字符的全文（`<id>.txt`） |
 | `~/Library/Caches/Trove/link-metadata/` | 链接标题与图标的缓存，可随时删除 |
@@ -176,13 +179,14 @@ Welcome ──────────▶ Design
   清空历史也保留它们。置顶和收藏板互不影响：只有既没置顶、又不在收藏板里，Clip 才会按时间淘汰。删除收藏板只解散分组，
   其中的 Clip 置顶保持原样（决定见[历史与收藏板](adr/history-and-pinboards.md)）。
 - **自己写回的不再入库**：`ClipPasteboard` 每次写剪贴板后都调用 `ClipboardMonitor.acknowledgeOwnWrite()`。
-- **大内容不拖慢界面**：展示和搜索只处理有上限的前缀（`Clip.excerptCap`、`ClipSearch.scanCap`），
+- **大内容不拖慢界面**：展示和搜索只处理有上限的文字（`Clip.excerptCap`、`ClipSearch.scanCap`、`Clip.recognizedTextCap`），
   检查窗口最多排版 256 KB（`InspectorController.textBudget`）。
 
 ## 测试
 
 纯判断都抽成了纯函数并有单元测试：`PanelKeyboard.intent`、`PanelKeyEvent.decode`、`PanelScrollAxis`、
-`PanelWheel.forwardNotches`、`PasteboardIngest.decide`、`ScreenshotFolder`、`ClipSearch.filter`、`LinkCardText.make`、`InspectorRenderer`、
+`PanelWheel.forwardNotches`、`PasteboardIngest.decide`、`ScreenshotFolder`、`ImageTextRecognizer.tiles`、
+`ImageTextIndexer.next`、`ClipSearch.filter`、`ClipSearch.normalized`、`LinkCardText.make`、`InspectorRenderer`、
 `EditingShortcuts`、`ImageFit`、`LinkAddressGuard`、`HTMLHead`、`PasteExecutor.triesAccessibilityFirst`、
 `PasteDestination.resolve`、`CardNumbering`、`Theme.Motion`（减弱动态效果开、关时各给出什么）、
 `WelcomeController.showsAtLaunch`、`WelcomeView.showsTryIt`、`TryItProgress`、`CopiedNotice.afterPaste`、`UpdateReminder`、

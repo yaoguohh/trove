@@ -92,7 +92,11 @@ final class PanelViewModel: ObservableObject {
             if isHidden {
                 resultIsStale = true
             } else {
+                // Cards coming to an empty row (an image just copied is found once its words are read):
+                // the first is what Return pastes, so it is selected.
+                let wasEmpty = filteredItems.isEmpty
                 refilter(items: items)
+                if wasEmpty, selectedID == nil { selectFirst() }
             }
         }
     }

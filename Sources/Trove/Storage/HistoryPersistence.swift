@@ -8,8 +8,9 @@ import Foundation
 ///   clips had an identity (`fullTextHash`).
 /// - 2: every clip carries `contentHash`; image clips have empty text and no placeholder title.
 /// - 3: `link` means a single bare URL (version 2 also marked paragraphs that start with one).
+/// - 5: image clips carry `recognizedText`; one without it has not been read yet. There is no version 4.
 struct StoreDocument: Codable, Sendable {
-    static let currentVersion = 3
+    static let currentVersion = 5
 
     var version: Int
     var items: [Clip]

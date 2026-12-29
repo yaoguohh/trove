@@ -39,6 +39,7 @@ enum ClipSearch {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let candidates = items.filter(filter.keeps)
         guard !trimmed.isEmpty else { return candidates }
+        let words = normalized(trimmed)
         return candidates.filter {
             // `prefix(_:)` is O(scanCap); scanning only the bounded prefix keeps each keystroke cheap
             // regardless of clip size. (`localizedCaseInsensitiveContains` bridges the prefix to
@@ -46,7 +47,35 @@ enum ClipSearch {
             $0.text.prefix(scanCap).localizedCaseInsensitiveContains(trimmed) ||
             ($0.title?.localizedCaseInsensitiveContains(trimmed) ?? false) ||
             $0.sourceApp.localizedCaseInsensitiveContains(trimmed) ||
-            $0.kind.title.localizedCaseInsensitiveContains(trimmed)
+            $0.kind.title.localizedCaseInsensitiveContains(trimmed) ||
+            ($0.recognizedText?.localizedCaseInsensitiveContains(words) ?? false)
         }
+    }
+
+    /// Recognized text as the search matches it, applied once when it is stored and to each query.
+    /// Recognition breaks a sentence where the image wraps it, and adds or drops spaces around Chinese and
+    /// punctuation, so only a space between two words of a script that separates them stays ("magic attack"
+    /// has no "cat" in it), as a single one.
+    static func normalized(_ recognized: String) -> String {
+        var result = ""
+        var pendingSpace = false
+        for character in recognized {
+            if character.isWhitespace {
+                pendingSpace = true
+                continue
+            }
+            if pendingSpace, let last = result.last, isSpacedWord(last), isSpacedWord(character) {
+                result.append(" ")
+            }
+            pendingSpace = false
+            result.append(character)
+        }
+        return result
+    }
+
+    /// A letter or digit of a script that puts spaces between words: not Chinese characters or kana.
+    private static func isSpacedWord(_ character: Character) -> Bool {
+        guard character.isLetter || character.isNumber, let scalar = character.unicodeScalars.first else { return false }
+        return !scalar.properties.isIdeographic && !(0x3040...0x30FF).contains(scalar.value)
     }
 }

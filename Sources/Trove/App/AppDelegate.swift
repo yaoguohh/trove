@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var store = ClipStore(maxItems: settings.maxItems)
     private var monitor: ClipboardMonitor?
     private var screenshotWatcher: ScreenshotWatcher?
+    private var imageTextIndexer: ImageTextIndexer?
     private var clipPasteboard: ClipPasteboard?
     private var hotKeyManager: HotKeyManager?
     private var statusItem: NSStatusItem?
@@ -114,6 +115,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task.detached(priority: .utility) {
             LinkMetadataProvider.pruneCache(keepingLinksIn: linkTexts)
         }
+        let indexer = ImageTextIndexer(store: store)
+        imageTextIndexer = indexer
+        indexer.start()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

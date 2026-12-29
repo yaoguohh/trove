@@ -224,6 +224,18 @@ final class ClipStore: ObservableObject {
         commit(next)
     }
 
+    /// Keeps the words found in an image clip, for the search. A clip deleted while it was being read gets
+    /// them on the undo stack, so it comes back searchable; one that is gone for good is left alone.
+    func setRecognizedText(_ text: String, for id: Clip.ID) {
+        let kept = String(ClipSearch.normalized(text).prefix(Clip.recognizedTextCap))
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            items[index].recognizedText = kept
+            scheduleSave()
+        } else if let index = deletedUndoStack.firstIndex(where: { $0.id == id }) {
+            deletedUndoStack[index].recognizedText = kept
+        }
+    }
+
     /// Pins or unpins the clip. The pin only orders it; the clip stays in its pinboard, or in none
     /// (docs/adr/history-and-pinboards.md).
     func togglePin(_ item: Clip) {

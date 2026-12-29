@@ -68,6 +68,10 @@ struct Clip: Identifiable, Codable, Equatable, Sendable {
     /// Card-sized rendition of an image clip (`ImageFiles.thumbnailMaxPixelSize`). Equal to `imageFileName`
     /// when the original is already small; nil when it couldn't be made, or for an image kept by v1.1.x.
     var thumbnailFileName: String?
+    /// The words found in an image clip, as the search matches them (`ClipSearch.normalized`). Only the
+    /// search reads them: nothing shows them, and copy and paste give the image. nil until the image has
+    /// been read (`ImageTextIndexer`), empty when it has no words.
+    var recognizedText: String?
     var createdAt: Date
     /// Shown ahead of the unpinned clips wherever the clip is listed. Independent of `pinboardID`
     /// (docs/adr/history-and-pinboards.md).
@@ -149,6 +153,9 @@ struct Clip: Identifiable, Codable, Equatable, Sendable {
     /// cache and memory are all bounded even against a pathological multi-hundred-MB paste. 5M chars
     /// ≈ a 200-column × 5,000-row table — far beyond any human-copied document.
     static let ultimateSidecarCeiling = 5_000_000
+    /// Most characters kept of an image's `recognizedText`, as many as the search scans of a text clip. The
+    /// tiles a large image is read in overlap, so an image with some 12,000 characters reaches it.
+    static let recognizedTextCap = 20_000
 
     static func hash(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -181,6 +188,7 @@ struct Clip: Identifiable, Codable, Equatable, Sendable {
         self.sourceAppPath = sourceAppPath
         self.imageFileName = imageFileName
         self.thumbnailFileName = nil
+        self.recognizedText = nil
         self.createdAt = createdAt
         self.isPinned = isPinned
         self.kind = kind
@@ -205,6 +213,7 @@ struct Clip: Identifiable, Codable, Equatable, Sendable {
         sourceAppPath = try container.decodeIfPresent(String.self, forKey: .sourceAppPath)
         imageFileName = try container.decodeIfPresent(String.self, forKey: .imageFileName)
         thumbnailFileName = try container.decodeIfPresent(String.self, forKey: .thumbnailFileName)
+        recognizedText = try container.decodeIfPresent(String.self, forKey: .recognizedText)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         isPinned = try container.decode(Bool.self, forKey: .isPinned)
         // A kind this version doesn't know (a removed case, or one from a newer version) is

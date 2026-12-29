@@ -186,6 +186,44 @@ struct PanelViewModelFollowTests {
     }
 }
 
+/// An image copied just before the search is found only once its words are read: the card that then comes
+/// to the empty row is the one Return pastes, so it is selected.
+@MainActor
+struct PanelViewModelLateMatchTests {
+    @Test func theFirstCardToMatchIsSelected() throws {
+        let (store, _) = makeTempStore()
+        store.addImage(data: Data("png".utf8), sourceApp: "X")
+        let image = try #require(store.items.first)
+        let model = PanelViewModel(store: store)
+        model.prepareForShow()
+        model.query = "invoice"
+        #expect(model.filteredItems.isEmpty)
+        #expect(model.selectedID == nil)
+
+        store.setRecognizedText("Invoice 2026", for: image.id)
+
+        #expect(model.filteredItems.map(\.id) == [image.id])
+        #expect(model.selectedID == image.id)
+        #expect(model.emptyReason == nil)
+    }
+
+    @Test func aLaterMatchLeavesTheSelectionAlone() throws {
+        let (store, _) = makeTempStore()
+        store.add(text: "invoice draft", sourceApp: "X")
+        store.addImage(data: Data("png".utf8), sourceApp: "X")
+        let image = try #require(store.items.first { $0.kind == .image })
+        let model = PanelViewModel(store: store)
+        model.prepareForShow()
+        model.query = "invoice"
+        let selected = model.selectedID
+
+        store.setRecognizedText("Invoice 2026", for: image.id)
+
+        #expect(model.filteredItems.count == 2)
+        #expect(model.selectedID == selected)
+    }
+}
+
 /// "Move to Pinboard" from a card's menu: the pinboard the card arrives in catches it, so its chip can show
 /// where the card went.
 @MainActor
