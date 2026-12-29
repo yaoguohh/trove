@@ -74,25 +74,12 @@ final class AppSettings: ObservableObject {
 
     private let defaults: UserDefaults
 
-    /// Versions up to 1.5.1 kept the same choice the other way round, as "Run in Background" (on: no Dock
-    /// icon). Its value moves to `showsDockIcon`, inverted, once; then the old key goes. A value already
-    /// under the new key wins. TODO(v1.7): remove, with the old key's name.
-    private static func migrateRunInBackground(in defaults: UserDefaults) {
-        let runInBackground = "Trove.runInBackground"
-        guard let value = defaults.object(forKey: runInBackground) as? Bool else { return }
-        if defaults.object(forKey: Key.showsDockIcon) == nil {
-            defaults.set(!value, forKey: Key.showsDockIcon)
-        }
-        defaults.removeObject(forKey: runInBackground)
-    }
-
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         shortcut = defaults.data(forKey: Key.shortcut)
             .flatMap { try? JSONDecoder().decode(HotKeyShortcut.self, from: $0) }
             ?? .defaultShowPanel
         linkPreviews = defaults.bool(forKey: Key.linkPreviews)
-        Self.migrateRunInBackground(in: defaults)
         showsDockIcon = defaults.bool(forKey: Key.showsDockIcon)
         recordsScreenshotFiles = defaults.bool(forKey: Key.recordsScreenshotFiles)
         let configured = defaults.integer(forKey: Key.maxItems)

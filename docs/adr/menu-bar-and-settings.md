@@ -5,7 +5,7 @@
 ## 默认只在菜单栏运行，「在 Dock 显示图标」默认关
 
 - `Info.plist` 声明 `LSUIElement`，启动时就以 accessory 身份运行。
-- 状态菜单的「在 Dock 显示图标」打开后切换成常规应用，选择存在 `AppSettings`（键 `Trove.showsDockIcon`）。1.5.1 及以前这个开关叫「后台运行」、方向相反（键 `Trove.runInBackground`），启动时把旧值取反迁到新键。
+- 状态菜单的「在 Dock 显示图标」打开后切换成常规应用，选择存在 `AppSettings`（键 `Trove.showsDockIcon`）。1.5.1 及以前这个开关叫「后台运行」、方向相反（键 `Trove.runInBackground`）；1.6 各版启动时把旧值取反迁到新键，1.7.0 起不再迁移，从 1.5.1 及以前直接升上来的用户回到默认的关。
 - Trove 没有主菜单，系统编辑菜单的快捷键（⌘C、⌘V、⌘A、⌘W）要自己接到窗口上（`EditingShortcuts`、`InspectorWindow`）。
 
 - **为什么**：剪贴板管理器常驻后台，Dock 图标没有用处（Maccy、Ice 也是如此）。只在启动后切换激活策略的话，Dock 图标会先出现再消失，所以在 `Info.plist` 里声明。
@@ -120,3 +120,4 @@
 | 2026-12-04 | 「后台运行」改名「在 Dock 显示图标」、默认关，设置键改为 `Trove.showsDockIcon`，启动时迁移旧键 | [0008](archive/0008-menu-bar-only.md) |
 | 2026-12-05 | 登录项报 `notFound` 时按「关」显示，开发版改看是不是在 `.app` 里运行 | [0034](archive/0034-login-item-not-found-is-off.md) |
 | 2026-12-05 | 状态菜单改成不透明的 `card`：分组凹进，线条和行尾控件压暗 | [0035](archive/0035-status-menu-opaque-card.md) |
+| 2026-12-29 | 删掉旧键 `Trove.runInBackground` 的迁移，v1.7 到期 | 约定的待办 |

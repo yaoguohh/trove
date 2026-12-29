@@ -90,10 +90,7 @@ bash scripts/audit-layout.sh                # 布局测量，改了布局才跑�
 
 ### 待办
 
-需要将来删掉的代码，在代码里标 `TODO(v<版本>)` 并写明条件。当前的待办：
-
-- `TODO(v1.7)`：删除 `AppSettings` 里把旧设置键 `Trove.runInBackground` 取反迁到 `Trove.showsDockIcon` 的
-  代码（只服务从 v1.5.1 及以前升级的用户）。
+需要将来删掉的代码，在代码里标 `TODO(v<版本>)` 并写明条件，再列到这里。现在没有。
 
 ### 提交说明
 

@@ -51,27 +51,4 @@ struct AppSettingsTests {
         #expect(reloaded.defaultPinboardSeeded == true)
         #expect(reloaded.firstCardEchoPending == true)
     }
-
-    /// Up to 1.5.1 the same choice was "Run in Background", the other way round, under another key: its value
-    /// moves over inverted, and the old key goes.
-    @Test func runInBackgroundMovesToShowsDockIcon() {
-        let on = freshDefaults()
-        on.set(true, forKey: "Trove.runInBackground")
-        #expect(AppSettings(defaults: on).showsDockIcon == false)
-        #expect(on.object(forKey: "Trove.runInBackground") == nil)
-        #expect(on.object(forKey: AppSettings.Key.showsDockIcon) as? Bool == false)
-
-        let off = freshDefaults()
-        off.set(false, forKey: "Trove.runInBackground")
-        #expect(AppSettings(defaults: off).showsDockIcon == true)
-        #expect(off.object(forKey: "Trove.runInBackground") == nil)
-    }
-
-    @Test func aValueUnderTheNewKeyWins() {
-        let both = freshDefaults()
-        both.set(true, forKey: AppSettings.Key.showsDockIcon)
-        both.set(true, forKey: "Trove.runInBackground")
-        #expect(AppSettings(defaults: both).showsDockIcon == true)
-        #expect(both.object(forKey: "Trove.runInBackground") == nil)
-    }
 }
