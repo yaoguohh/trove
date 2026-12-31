@@ -17,12 +17,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let permissionGuide = PermissionGuide()
     private var welcome: WelcomeController?
     private var subscriptions: Set<AnyCancellable> = []
+    /// Whether this copy is the running Trove. Until then it hasn't touched the history, and quitting must
+    /// not write it: another copy may be running.
+    private var started = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Dark-only by design: the panel is a Dock/HUD-class floating surface, and every color in the
         // app is a single anthracite token (see Theme). Pinning the appearance app-wide keeps the
         // inspector, menus and alerts on the same side.
         NSApp.appearance = NSAppearance(named: .darkAqua)
+        guard AppInstaller.needsInstalling(Bundle.main.bundleURL) else {
+            start()
+            return
+        }
+        let wanted: Bool
+        switch AppInstaller.occupant(of: AppInstaller.applicationsCopy) {
+        case .nothing: wanted = InstallAlert.offer(installed: nil)
+        case .trove(let version): wanted = InstallAlert.offer(installed: version)
+        case .other:
+            InstallAlert.nameTaken()
+            wanted = false
+        }
+        // Not installed, it doesn't stay either: a Trove already running goes on as it was, and opening this
+        // one again asks again.
+        guard wanted, RunningCopies.quitEarlier() else {
+            NSApp.terminate(nil)
+            return
+        }
+        Task { await installAndReopen() }
+    }
+
+    /// Replaces the copy in Applications with this one and hands over to it: opened last, it is the one
+    /// that stays (`RunningCopies`).
+    private func installAndReopen() async {
+        do {
+            try AppInstaller.install(Bundle.main.bundleURL, to: AppInstaller.applicationsCopy)
+        } catch AppInstaller.InstallError.nameTaken {
+            InstallAlert.nameTaken()
+            NSApp.terminate(nil)
+            return
+        } catch {
+            Log.install.error("couldn't install: \(error.localizedDescription, privacy: .public)")
+            InstallAlert.failed()
+            start()
+            return
+        }
+        do {
+            try await AppInstaller.open(AppInstaller.applicationsCopy)
+        } catch {
+            Log.install.error("installed, but couldn't open it: \(error.localizedDescription, privacy: .public)")
+            InstallAlert.installedButNotOpened()
+        }
+        NSApp.terminate(nil)
+    }
+
+    private func start() {
+        // First, so it never runs beside another copy: they would write the same history.
+        guard RunningCopies.quitEarlier() else {
+            NSApp.terminate(nil)
+            return
+        }
+        started = true
         // Before the first copy can land, so a fresh install is still empty when it is looked at.
         store.seedDefaultPinboard(settings)
         let clipboardMonitor = ClipboardMonitor(store: store)
@@ -124,7 +179,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    /// Opened again while it runs, from Applications, Spotlight or the Dock: the status menu, with Quit and
+    /// Check for Updates in it. It is the way to them when the menu-bar icon has no room, or isn't known to
+    /// take a right click. While an alert waits for an answer it comes to the front instead: the menu
+    /// wouldn't respond beside it.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let alert = NSApp.modalWindow {
+            NSApp.activate()
+            alert.makeKeyAndOrderFront(nil)
+            return false
+        }
+        statusMenu?.show(under: statusItem?.button)
+        return true
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        guard started else { return }
         // Flush any debounced save synchronously so we never lose recent history.
         store.flush()
     }

@@ -117,6 +117,19 @@
 "Cancel" = "取消";
 "Reset to default" = "恢复默认";
 
+/* Opened from the disk image */
+"Install Trove in Applications?" = "把 Trove 安装到「应用程序」？";
+"It opens by itself once installed." = "装好后会自动打开。";
+"Replaces version %@ with %@. Your history and settings stay as they are." = "会把现在的 %@ 换成 %@，历史和设置都不变。";
+"Install" = "安装";
+"Not Now" = "暂不安装";
+"Trove couldn't be installed" = "没能安装 Trove";
+"Drag Trove from the disk image into the Applications folder instead." = "请把安装包窗口里的 Trove 拖进「应用程序」文件夹。";
+"Applications has another Trove" = "「应用程序」里已有另一个 Trove";
+"It's a different app with the same name. Rename or move it, then open this one again." = "它是同名的另一个应用。把它改名或移走，再打开这一个。";
+"Trove is installed" = "Trove 已经装好";
+"Open it from the Applications folder." = "请从「应用程序」里打开它。";
+
 /* Welcome window */
 "Welcome to Trove" = "欢迎使用 Trove";
 "Everything you copy, one shortcut away." = "复制过的内容，一个快捷键就能找回。";
@@ -129,6 +142,8 @@
 "Return or a click puts it into the field you were typing in." = "回车或点击，内容会粘贴进你刚才的输入框。";
 "Pin what you reuse" = "常用的就置顶";
 "Pinned clips come first. Pinned clips and clips in a pinboard are never cleared." = "置顶的排在最前。置顶的和收藏板里的内容都不会被清理。";
+"Right-click the menu bar icon" = "右键点菜单栏图标";
+"Settings, updates and Quit are there." = "设置、更新和退出都在那里。";
 "Try It" = "试一试";
 "Copy some text in any app" = "在任何应用里复制一段文字";
 "It goes into your clipboard history on its own." = "它会自动收进剪贴板历史。";

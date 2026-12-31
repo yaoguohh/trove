@@ -117,6 +117,19 @@
 "Cancel" = "Cancel";
 "Reset to default" = "Reset to default";
 
+/* Opened from the disk image */
+"Install Trove in Applications?" = "Install Trove in Applications?";
+"It opens by itself once installed." = "It opens by itself once installed.";
+"Replaces version %@ with %@. Your history and settings stay as they are." = "Replaces version %@ with %@. Your history and settings stay as they are.";
+"Install" = "Install";
+"Not Now" = "Not Now";
+"Trove couldn't be installed" = "Trove couldn't be installed";
+"Drag Trove from the disk image into the Applications folder instead." = "Drag Trove from the disk image into the Applications folder instead.";
+"Applications has another Trove" = "Applications has another Trove";
+"It's a different app with the same name. Rename or move it, then open this one again." = "It's a different app with the same name. Rename or move it, then open this one again.";
+"Trove is installed" = "Trove is installed";
+"Open it from the Applications folder." = "Open it from the Applications folder.";
+
 /* Welcome window */
 "Welcome to Trove" = "Welcome to Trove";
 "Everything you copy, one shortcut away." = "Everything you copy, one shortcut away.";
@@ -128,6 +141,8 @@
 "Return or a click puts it into the field you were typing in." = "Return or a click puts it into the field you were typing in.";
 "Pin what you reuse" = "Pin what you reuse";
 "Pinned clips come first. Pinned clips and clips in a pinboard are never cleared." = "Pinned clips come first. Pinned clips and clips in a pinboard are never cleared.";
+"Right-click the menu bar icon" = "Right-click the menu bar icon";
+"Settings, updates and Quit are there." = "Settings, updates and Quit are there.";
 "Try It" = "Try It";
 "Copy some text in any app" = "Copy some text in any app";
 "It goes into your clipboard history on its own." = "It goes into your clipboard history on its own.";

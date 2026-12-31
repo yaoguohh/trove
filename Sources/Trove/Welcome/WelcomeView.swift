@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The welcome window's content: Trove's icon and a headline, three lines on how Trove is used (fresh
+/// The welcome window's content: Trove's icon and a headline, four lines on how Trove is used (fresh
 /// install only; once Accessibility is granted, two steps to try it in their place), then the two
 /// permissions with their live state and the action that fixes each.
 struct WelcomeView: View {
@@ -105,6 +105,9 @@ struct WelcomeView: View {
             feature(icon: "pin.fill",
                     title: String(localized: "Pin what you reuse", bundle: .module),
                     detail: String(localized: "Pinned clips come first. Pinned clips and clips in a pinboard are never cleared.", bundle: .module))
+            feature(icon: "menubar.rectangle",
+                    title: String(localized: "Right-click the menu bar icon", bundle: .module),
+                    detail: String(localized: "Settings, updates and Quit are there.", bundle: .module))
         }
     }
 

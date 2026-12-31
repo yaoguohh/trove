@@ -24,7 +24,7 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 
 ## 模块
 
-源码在 `Sources/Trove/` 下按职责分为 15 个目录，测试在 `Tests/TroveTests/` 下用同样的目录。界面文案在
+源码在 `Sources/Trove/` 下按职责分为 16 个目录，测试在 `Tests/TroveTests/` 下用同样的目录。界面文案在
 `Sources/Trove/Localization/`（每种语言一个 `.lproj`），SwiftPM 把它打成资源包 `Trove_Trove.bundle`，代码用
 `bundle: .module` 读取；`AppInfo.language` 是这个资源包选中的语言。
 
@@ -44,6 +44,7 @@ Sparkle（自动更新）和 PermissionFlow（辅助功能授权引导）。
 | `SourceApp/` | 来源应用的图标，取不到时的身份色与首字母 | `SourceAppIconProvider`、`SourceAppStyle` |
 | `Design/` | 视觉令牌与共用的视觉组件 | `Theme`、`ThemeModifiers`、`ToolbarIconButtonStyle`、`Toast`、`Hovering`（悬停状态，组件样张能从外面打开）、`TextLines`、`InkBand`（一行字按哪一带居中）、`PinboardColor`、`ImageUnavailableView`、`AppIconImage`、`TroveMark`（应用图标和菜单栏图标共用的图形） |
 | `Welcome/` | 欢迎窗口与权限引导 | `WelcomeController`、`WelcomeView`、`PermissionStatus`、`PermissionGuide`、`TryItProgress` |
+| `Install/` | 从安装包里打开时装进「应用程序」，让先打开的 Trove 退出 | `AppInstaller`、`RunningCopies`、`InstallAlert` |
 | `App/` | 组合根、菜单栏图标、状态菜单、自动更新 | `AppDelegate`、`MenuBarIcon`、`StatusMenuController`、`StatusMenuView`、`OpenAtLogin`、`UpdaterController`、`UpdateReminder` |
 
 ### 依赖方向
@@ -87,6 +88,15 @@ Welcome ──────────▶ Design
 | 授权引导浮窗 | `PermissionGuide` | 引导期间每秒检查是否已授权，授权后收起浮窗 |
 
 ## 主流程
+
+### 打开 Trove → 开始运行
+
+1. `AppInstaller.needsInstalling` 看 Trove 是不是在只读的地方运行（安装包映像，或系统隔离刚下载的应用的位置）。不是就直接到第 3 步。
+2. 是就问要不要装进「应用程序」。装：先打开的 Trove 退出，新的一份替换进去并打开，这一份退出。暂不安装：
+   这一份退出。没装成时提示改用拖的，就地运行。那里是同名的别的应用时不替换，说明以后退出。
+3. `RunningCopies.quitEarlier` 让先打开的 Trove 退出，等它存完，才读历史、开始记录。同时只有一份在写
+   `history.json`（决定见[分发与更新](adr/distribution.md)）。
+4. 已在运行时再打开一次，系统只通知正在运行的那份，它弹出状态菜单（决定见[菜单栏与设置](adr/menu-bar-and-settings.md)）。
 
 ### 复制 → 入库
 

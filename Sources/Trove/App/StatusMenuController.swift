@@ -21,8 +21,12 @@ final class StatusMenuController {
     private var mouseMonitor: Any?
     private var resignObserver: NSObjectProtocol?
     /// When the menu last closed — so the click that dismissed it (via the monitor) doesn't re-open it
-    /// when the status-item action fires right after.
-    private var lastClosed: Date?
+    /// when the status-item action, or the Dock icon's, fires right after.
+    /// In uptime, which a change of the system clock leaves alone.
+    private var lastClosed: TimeInterval?
+    private var closedByThisClick: Bool {
+        lastClosed.map { ProcessInfo.processInfo.systemUptime - $0 < 0.3 } ?? false
+    }
 
     init(
         store: ClipStore,
@@ -51,7 +55,13 @@ final class StatusMenuController {
             close(fading: true)
             return
         }
-        if let lastClosed, Date().timeIntervalSince(lastClosed) < 0.2 { return }
+        if closedByThisClick { return }
+        open(under: button)
+    }
+
+    /// Opens the menu if it isn't open, whether or not the icon can be seen.
+    func show(under button: NSStatusBarButton?) {
+        guard panel == nil, !closedByThisClick else { return }
         open(under: button)
     }
 
@@ -70,7 +80,7 @@ final class StatusMenuController {
         }
         let closing = panel
         panel = nil
-        lastClosed = Date()
+        lastClosed = ProcessInfo.processInfo.systemUptime
         guard let closing else { return }
         // Shown once: the next menu has the switch back, to try again with. Not one that arrives during the
         // fade, which this menu didn't show; and not before the menu is gone, or its row would change.
@@ -95,8 +105,21 @@ final class StatusMenuController {
         })
     }
 
-    private func open(under button: NSStatusBarButton) {
-        guard let iconWindow = button.window else { return }
+    /// Straight down from the icon, centered on it. With no icon on screen (the menu bar has no room for
+    /// it), under the menu bar at the right end, where the icons are. Always fully on screen.
+    nonisolated static func frame(size: NSSize, under icon: NSRect?, in visible: NSRect) -> NSRect {
+        let x = icon.map { $0.midX - size.width / 2 } ?? visible.maxX
+        let top = (icon?.minY ?? visible.maxY) - 4
+        return NSRect(
+            x: min(max(x, visible.minX + 8), visible.maxX - size.width - 8),
+            y: max(top - size.height, visible.minY),
+            width: size.width,
+            height: size.height
+        )
+    }
+
+    private func open(under button: NSStatusBarButton?) {
+        let iconWindow = button?.window
         let view = StatusMenuView(
             settings: settings,
             // Read now, and after each change from the menu: a change in System Settings shows the next
@@ -149,13 +172,12 @@ final class StatusMenuController {
         panel.hidesOnDeactivate = false           // dismissed explicitly via the resign-active observer
         panel.animationBehavior = .none           // faded in below and out in `close`
 
-        // Drop straight down from the icon, centered on it, clamped fully on-screen.
-        let iconFrame = iconWindow.frame
-        var origin = NSPoint(x: iconFrame.midX - size.width / 2, y: iconFrame.minY - 4 - size.height)
-        if let visible = (iconWindow.screen ?? NSScreen.main)?.visibleFrame {
-            origin.x = min(max(origin.x, visible.minX + 8), visible.maxX - size.width - 8)
+        if let screen = iconWindow?.screen ?? NSScreen.main {
+            // An icon the menu bar has no room for still counts as visible to AppKit; only its place, off
+            // the screen's left end, tells.
+            let icon = iconWindow.map(\.frame).flatMap { screen.frame.contains($0) ? $0 : nil }
+            panel.setFrame(Self.frame(size: size, under: icon, in: screen.visibleFrame), display: false)
         }
-        panel.setFrame(NSRect(origin: origin, size: size), display: false)
         self.panel = panel
 
         // Activate so the buttons are clickable and Esc (the view's onExitCommand) reaches a key window.

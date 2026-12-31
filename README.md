@@ -60,21 +60,25 @@ Mouse: left-click the menu-bar icon to open or close the panel, right-click it f
 ## Install
 
 Download the latest `Trove.dmg` from the [Releases](https://github.com/yaoguohh/trove/releases)
-page, open it, and drag `Trove.app` into the `Applications` folder.
+page, open it, and double-click Trove inside: it offers to install itself in `Applications`. To update
+an installed Trove by hand, do the same — the running one quits by itself and your history stays.
+
+Dragging it into `Applications` works too, but Finder won't replace a Trove that is running: quit it
+first (right-click the menu-bar icon → **Quit**).
 
 ### First launch (important)
 
 Trove is currently **not notarized by Apple** (no paid Developer account yet), so on first launch
 macOS Gatekeeper will block it. This is a **one-time** step:
 
-1. Double-click `Trove.app` — macOS says it "cannot be opened".
-2. Open **System Settings → Privacy & Security**, scroll to the Security section, and click
-   **“Open Anyway”** next to Trove. Confirm with your password.
+1. Double-click Trove — macOS says "Trove" Not Opened (on macOS 14, that it "cannot be opened"). Close that message.
+2. In the disk image's window, double-click the gear icon and choose **Open**: System Settings opens at
+   **Privacy & Security → Security**. Click **“Open Anyway”** next to Trove and confirm with your password.
 
-(Terminal alternative: `xattr -dr com.apple.quarantine /Applications/Trove.app`.)
+(Terminal alternative, before opening the disk image: `xattr -d com.apple.quarantine ~/Downloads/Trove.dmg`.)
 
-After that one approval, **Gatekeeper won't block future updates** — Sparkle downloads them over its
-own connection and they never get quarantined.
+After that one approval, **Gatekeeper won't block updates made from inside Trove** — Sparkle downloads
+them over its own connection and they never get quarantined.
 
 Trove asks for two permissions. On first launch a welcome window lists both with their status, and
 the menu-bar menu shows a warning row while either is missing:
@@ -117,6 +121,8 @@ Trove checks for updates automatically in the background and via **menu bar → 
 Updates”**, using Sparkle with EdDSA-signed appcasts (independent of Apple notarization). When a
 background check finds a new version, no window pops up: the menu-bar icon gets a dot, an **↑ Update**
 button appears at the top of the menu-bar menu (right-click the icon), and clicking it shows the update.
+
+Can't find the icon — a full menu bar can hide it? Open Trove again from `Applications`: the same menu appears.
 
 ## Build (from source)
 

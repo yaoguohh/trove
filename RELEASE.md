@@ -87,7 +87,7 @@ codesign --verify --deep --strict --verbose=2 .build/Trove.app   # must say "val
 ### 3. Build the .dmg and generate the appcast
 
 ```bash
-bash scripts/make-dmg.sh            # → dist/Trove.dmg (CI uses the same script)
+bash scripts/make-dmg.sh            # → dist/Trove.dmg (CI uses the same script; Python 3.11+, network)
 
 # Reads the private key from your Keychain, writes appcast.xml with sparkle:edSignature + deltas.
 # --download-url-prefix makes each enclosure point at the GitHub Release download URL.
